@@ -1,5 +1,6 @@
 #!/bin/sh
 # Name: Remote
 # Author: inktop
-# Tap to turn SSH over Wi-Fi on. Tap again to turn it off.
-exec sh /mnt/us/inktop/connect.sh toggle
+# DontUseFBInk
+# Opens Remote's page, where SSH over Wi-Fi is turned on and off. Closing the page changes nothing.
+exec sh /mnt/us/inktop/ui/open.sh remote

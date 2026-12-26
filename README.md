@@ -20,7 +20,7 @@ The project covers embedded Linux, e-ink interface design, USB networking and se
 
 **Planned**
 - Real windows for Remote, an approval popup for laptops, then SSH over the USB cable
-- Home screen with wallpaper, clock and icons
+- Home screen with wallpaper, clock, weather and icons, in place of Amazon's
 - File manager, with "set as wallpaper"
 - Browser that can save pictures
 - Terminal with paste, and saved commands

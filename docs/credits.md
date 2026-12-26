@@ -12,3 +12,13 @@ No code from these projects is in this repository so far. If that changes, the s
 - [KindleModding wiki](https://kindlemodding.org): window titles, services, build tools
 
 A project without a licence named here has not been checked yet. Check it before reusing anything.
+
+## Data
+- Weather, planned for the home: [Open-Meteo](https://open-meteo.com), CC BY 4.0.
+
+## Wallpapers
+- "Ridges" (`wallpapers/ridges.png`), the default wallpaper, made for Inktop. `wallpapers/` is a local folder that git ignores, so
+  the picture is not in the repository.
+
+## Icons
+- The 14 app and weather icons in `docs/design/icons/`, made for Inktop.

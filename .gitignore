@@ -13,3 +13,7 @@ check.txt
 check*.txt
 *host_key*
 connect.log
+__pycache__/
+
+# Wallpapers stay on this laptop and the Kindle
+/wallpapers/

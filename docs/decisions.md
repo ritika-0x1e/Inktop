@@ -23,6 +23,9 @@ All by the owner unless marked "proposed".
 | 2026-12-26 | SSH over Wi-Fi first, by key only and off by default. The cable is a backup, added later (decision card). This changes the order of "any laptop can connect by cable" above |
 | 2026-12-26 | The approval popup has three choices: Allow once, Always allow, Deny |
 | 2026-12-26 | The full environment has light and dark mode and follows the Kindle's own setting, with no separate switch |
+| 2026-12-26 | Weather is part of the first home, next to the clock |
+| 2026-12-26 | Order after Remote, suggested by the owner: replace Amazon's home with ours and the basics first, then add Files, browser, daily app and lock-screen dashboard one by one |
+| 2026-12-26 | Home icons are four in a row, and the block is centred on the screen both ways |
 
 ## Set by the planning chat, the owner can change them
 | Date | Choice |
@@ -32,6 +35,7 @@ All by the owner unless marked "proposed".
 | 2026-12-26 | The window base is part of step 1 and holds only what Remote needs |
 | 2026-12-26 | Remote has four screens: off, starting, on, problem. Closing the page leaves Remote on |
 | 2026-12-26 | The look in [ui.md](ui.md): white page, black text, rounded outlines, no solid title bar |
+| 2026-12-26 | Home: icon order, one small file per app, All apps and Wallpaper buttons only when they work, takeover until the next restart, "Kindle home" pauses it. Details in [home.md](home.md) |
 
 ## Proposed, waiting for the owner
 - Terminal icon opens kTerm; Read opens KOReader.

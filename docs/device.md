@@ -19,12 +19,14 @@
 - `/tmp` is a link to `/var/tmp`, kept in memory, with 56 MB free. Programs run from there.
 - `openssl`, `sha256sum` and `base64` are there. `ssh-keygen` and `dropbearkey` are not.
 - While a laptop has the drive, `driveModeState` of `com.lab126.volumd` is 1 and `/mnt/base-us` is gone. `/mnt/us` stays listed.
-- GTK 2.20, X11 and the awesome window manager are there. KOReader's LuaJIT can load GTK and create a window object in about
-  0.6 seconds; no window has been shown yet.
+- GTK 2.20, X11 and the awesome window manager are there. KOReader's LuaJIT shows GTK windows and
+  popups that keep the status bar and take touches. Results are in [ui.md](ui.md).
 - The library launcher prints "Done running" and a script's output itself, unless the script has the line `# DontUseFBInk`. It stays
   in front until the script ends.
+- Dark mode inverts the whole display. It is `epdcMode` of `com.lab126.winmgr`: `Y8` off, `Y8INV` on. Event: `nightModeStateChanged`.
 - `eips` paints on the screen but is not a window: touches reach the app underneath.
 - Asking `com.lab126.appmgrd` to start `app://com.lab126.booklet.home` brings Amazon's home back.
+- `volumd` starts the cable's network driver with `modprobe g_ether`. The firewall already lets everything in over `usb0`.
 
 ## Open questions
 - Does setting `useUsbForNetwork` to 1 really turn the cable into a network on this firmware?
@@ -40,7 +42,8 @@
 ## From other projects, not tried here
 - Window title `L:A_N:application_PC:T_ID:<id>` keeps the status bar. kTerm uses `PC:N`, which hides it.
 - `lipc-wait-event` on `com.lab126.appmgrd` may report `appActivating`. Folio uses this on newer firmware.
-- KOReader hides Amazon's bar and opens `com.lab126.booklet.home` on exit. Our home must handle that.
+- KOReader's start script pauses the window manager (`awesome`) while it runs, and opens `com.lab126.booklet.home` on exit. Our home
+  must handle both.
 - The Paperwhite 4 uses `g_mass_storage` for the drive and `g_ether` for the network.
 - In Inkwell, `src/linux/boot.sh` (start, fallback, USB) and `src/ui/eink.h` (screen, touch) are the parts to learn from.
 

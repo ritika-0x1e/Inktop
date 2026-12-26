@@ -1,0 +1,183 @@
+-- Remote's page: off, starting, on, problem. Opened by open.sh.
+-- The work is done by connect.sh, which writes what is going on to a small file. This page only shows that file and starts connect.sh,
+-- so closing the page, or a crash of it, changes nothing about Remote.
+local here = arg[0]:match("^(.*)/[^/]*$") or "."
+package.path = here .. "/?.lua"
+local ui = require("ui")
+
+local LIST = (os.getenv("INKTOP_HOME") or "/mnt/us/inktop") .. "/keys/authorized_keys"
+local STATE = (os.getenv("INKTOP_TMP") or "/tmp") .. "/inktop-remote.state"
+local BACKEND = "sh '" .. here .. "/connect.sh' "
+local PATIENCE = tonumber(os.getenv("INKTOP_PATIENCE")) or 60      -- seconds before the page stops waiting for connect.sh
+local OLD = 12 * 3600                                              -- a reason older than this is not shown any more
+
+local function read(path) local f = io.open(path); local s = f and f:read("*a"); if f then f:close() end; return s end
+local function uptime() return tonumber(read("/proc/uptime"):match("^[%d.]+")) end
+
+local function read_state()
+    local raw, s = read(STATE) or "", { state = "off" }
+    for name, value in raw:gmatch("(%w+)=([^\n]*)\n") do s[name] = value end
+    s.raw = raw
+    return s
+end
+
+local function gone(s)                      -- connect.sh died before it could say how it ended?
+    if s.state == "off" or s.state == "problem" then return false end
+    local command = read("/proc/" .. (s.pid or "none") .. "/cmdline") or ""
+    return not command:find("connect.sh", 1, true) and read_state().raw == s.raw       -- it may just have finished normally
+end
+
+local wifi, laptops, age = nil, {}, 99
+local function look_around()                -- the Wi-Fi, and the laptops that are always allowed
+    local list = read(LIST)
+    if list then
+        laptops = {}
+        for line in (list .. "\n"):gmatch("([^\n]*)\n") do
+            local key, name = line:match("^ssh%-ed25519 ([%w+/=]+) *(.*)$")
+            if key then laptops[#laptops + 1] = { key = key, name = name ~= "" and name or "No name" } end
+        end
+    end
+    local p = io.popen(BACKEND .. "wifi 2>/dev/null")
+    wifi = p and p:read("*l") or ""
+    if p then p:close() end
+    age = 0
+end
+
+local waiting                               -- after a tap: { want, raw, since }, until connect.sh answers
+local win, refresh = ui.page(), nil
+local function order(what)
+    waiting = { want = what:match("^%a+"), raw = read_state().raw, since = uptime() }
+    os.execute("setsid " .. BACKEND .. what .. " < /dev/null > /dev/null 2>&1 &")
+    refresh()
+end
+local by_cable = false                      -- chosen on the Off screen
+local function turn_on() order(by_cable and "on cable" or "on") end
+local function turn_off() order("off") end
+local function close() ui.quit() end
+local function switch_link() by_cable = not by_cable; refresh() end
+
+local view = { name = "main" }              -- main, list, or remove (one laptop)
+local function go(name, laptop, page) return function() view = { name = name, laptop = laptop, page = page }; age = 99; refresh() end end
+local show_main, show_list = go("main"), go("list", nil, 1)
+local chosen = {}                           -- one function for each laptop, so that its row stays the same row
+local function choose(l) chosen[l.key] = chosen[l.key] or go("remove", l); return chosen[l.key] end
+local pages = {}
+local function show_page(n) pages[n] = pages[n] or go("list", nil, n); return pages[n] end
+local function remove()
+    os.execute(BACKEND .. "remove '" .. view.laptop.key .. "' < /dev/null > /dev/null 2>&1")
+    show_list()
+end
+
+local clocks = {}
+local function clock(at)                    -- seconds since the Kindle started, as a time of day
+    clocks[at] = clocks[at] or os.date("%H:%M", math.floor(os.time() + tonumber(at) - uptime() + 0.5))
+    return clocks[at]
+end
+local function count(n) return n == 1 and "1 laptop" or n .. " laptops" end
+local function add_text(w, s) if s and s ~= "" then w:text(s) end end
+
+local ARROW = "  \226\128\186"                -- a small arrow: this row can be tapped
+local function laptops_row(w) w:row("Allowed laptops", (#laptops == 0 and "None" or tostring(#laptops)) .. ARROW, show_list) end
+
+local screens = {}
+function screens.off(w, s)
+    w:title("Remote is off")
+    if s.reason and s.reason ~= "" and uptime() - (tonumber(s.at) or 0) < OLD then
+        w:text("It turned off at " .. (s.clock or "?") .. ". " .. s.reason)
+        add_text(w, s.hint)
+    end
+    if s.replug == "1" and uptime() - (tonumber(s.at) or 0) < OLD then w:text("To use the cable as a drive, unplug it and plug it in again.") end
+    w:text("Remote lets a laptop you allow open a terminal on this Kindle. While it is off, no laptop can connect or ask.")
+    w:row("Connect over", (by_cable and "USB cable" or "Wi-Fi") .. ARROW, switch_link)
+    if not by_cable then w:row("Wi-Fi", wifi ~= "" and wifi or "Not connected") end
+    laptops_row(w)
+    if by_cable then w:small("Unplug the cable before you turn it on. While Remote is on, the cable is a network and not a drive.") end
+    w:button("Close", close)
+    w:main("Turn on", turn_on)
+end
+function screens.starting(w) w:title("Remote"); w:text("Starting...") end
+function screens.stopping(w) w:title("Remote"); w:text("Turning off...") end
+function screens.on(w, s)
+    local n = tonumber(s.laptops) or 0
+    w:title("Remote is on")
+    w:text("On the laptop, in the Inktop folder, run:")
+    w:command("./laptop/connect.sh " .. (s.link == "cable" and "cable" or s.address or "?"))
+    if s.link == "cable" then w:row("Connect over", "USB cable") else w:row("Wi-Fi", s.wifi ~= "" and s.wifi or "Unknown") end
+    w:row("Connected", n == 0 and "No laptop" or count(n))
+    if n == 0 and tonumber(s.ends) then w:row("Turns off by itself", "At " .. clock(s.ends) .. " if no laptop connects")
+    else w:row("Turns off by itself", (s.minutes or "?") .. " min after the last one leaves") end
+    laptops_row(w)
+    if s.link == "cable" then w:small("Plug the cable in now, if it is not in yet.") end
+    w:small("A new laptop asks first: a popup opens here with a 6-digit code to compare.")
+    w:button("Close, keep it on", close)
+    w:main("Turn off", turn_off)
+end
+function screens.problem(w, s)
+    w:title(s.stuck and "Remote is not fully off" or "Remote did not start")
+    add_text(w, s.reason); add_text(w, s.hint)
+    w:button("Close", close)
+    w:main("Try again", s.stuck and turn_off or turn_on)
+end
+
+local PER_PAGE = 9
+function screens.list(w)
+    local last = math.max(1, math.ceil(#laptops / PER_PAGE))
+    local page = math.min(view.page or 1, last)
+    w:title("Allowed laptops")
+    w:text(#laptops == 0 and "None yet. Turn Remote on and connect from a laptop: it then asks here."
+        or "These connect without asking while Remote is on. Tap one to remove it.")
+    for n = (page - 1) * PER_PAGE + 1, math.min(#laptops, page * PER_PAGE) do w:row(laptops[n].name, "Remove" .. ARROW, choose(laptops[n])) end
+    w:button("Back", show_main)
+    if last > 1 then w:button("Page " .. page .. " of " .. last .. ARROW, show_page(page % last + 1)) end
+end
+function screens.remove(w)
+    w:title("Remove this laptop?")
+    w:row("Name", view.laptop.name)
+    w:text("Its open sessions end now. To connect again it has to ask, and you decide in the popup.")
+    w:button("Cancel", show_list)
+    w:main("Remove", remove)
+end
+
+local function current()                    -- which screen, and what it needs
+    local s = read_state()
+    if waiting then
+        local answered = s.raw ~= waiting.raw and not (waiting.want == "off" and s.state == "on")
+        if answered or (waiting.want == "on" and s.state == "on") then waiting = nil
+        elseif uptime() - waiting.since < PATIENCE then return waiting.want == "on" and "starting" or "stopping", s
+        else
+            return "problem", { stuck = waiting.want == "off" or nil, reason = "Remote did not answer.",
+                hint = "Try again. If that does not help, restart the Kindle: hold power about 40 seconds." }
+        end
+    end
+    if gone(s) then order("off"); return "stopping", s end          -- clean up what is left; it then says why
+    return screens[s.state] and s.state or "off", s
+end
+
+local shown
+function refresh()
+    local name, s = current()
+    local calm = name == "off" or name == "on"
+    if not calm then view = { name = "main" } end                   -- news goes before the list
+    if calm and (not wifi or age >= 5) then look_around() end
+    age = age + 1
+    local key = { name, s.raw or s.reason }
+    if calm then
+        for _, l in ipairs(laptops) do key[#key + 1] = l.key .. l.name end
+        key[#key + 1] = wifi .. tostring(by_cable)
+    end
+    if view.name ~= "main" then key[1], key[2] = view.name .. (view.page or view.laptop.key), ""; name = view.name end
+    key = table.concat(key, "\n")
+    if key == shown then return end
+    shown = key
+    win:change(function(w) screens[name](w, s) end)
+end
+local function tick() refresh(); ui.after(1000, tick) end
+
+-- An old problem that left nothing behind is not news when the page is opened again.
+local first = read_state()
+if first.state == "problem" and not first.stuck then os.remove(STATE) end
+if os.getenv("INKTOP_UI_TRACE") then dofile(os.getenv("INKTOP_UI_TRACE"))(ui) end          -- for tests
+refresh()
+ui.after(1000, tick)
+win:show()
+ui.run()

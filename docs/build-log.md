@@ -5,24 +5,73 @@ Written by Claude Code. Newest first. Say what was tested on the Kindle and what
 ## For the docs
 Corrections for the planning chat to make in the other docs. Remove a line once it is done.
 
-- connect.md: the port is 2022, because KOReader's own SSH server uses 2222.
-- connect.md: laptops' keys and the Kindle's own key are in `/mnt/us/inktop/keys/`. Install with `laptop/install-remote.sh`,
-  remove with `laptop/uninstall-remote.sh`, both with the Kindle plugged in as a USB drive.
-- connect.md: `kindle/inktop/connect.sh` is now the Wi-Fi version. The cable draft is in git, in commit 8523183.
-- connect.md: `scp` and `sftp` use a settings file that `connect.sh` writes, for example
-  `scp -F ~/.ssh/inktop_config picture.png inktop:/mnt/us/`.
-- README.md: SSH over Wi-Fi has now run on one Paperwhite 4. It is still an early version.
-- connect.md: for `ssh inktop-kindle`, put `Include ~/.ssh/inktop_config` at the top of `~/.ssh/config`.
-- ui.md: "Nothing here is built yet" is out of date. The start of the window base is in `kindle/inktop/ui/`.
-- ui.md: the window manager puts a page at 0,101 with a size of 1072x1347 on this Kindle, below the status bar.
-- ui.md: the first-window test is done. The owner accepts opening in 2.1 to 2.3 s for now, against the target of 2 s.
-- ui.md: dark mode inverts the whole display, our windows included, so we must not invert again. Pictures stay normal if we
-  invert them ourselves first; `ui.lua` does that.
-- ui.md and device.md: dark mode is read from `epdcMode` of `com.lab126.winmgr` (`Y8` off, `Y8INV` on), and the event
-  `nightModeStateChanged` tells when it changes.
-- device.md: add the Remote Check results below (`wlan0`, `/tmp` is a link into memory, the firewall, `driveModeState`).
+- connect.md and ui.md: the approval popup, the list of allowed laptops and the cable are built, see below. What differs from the docs:
+  - The 6-digit code comes from both keys and a random number from each side, not from the laptop's key alone. A code from the key
+    alone could be copied: a computer finds another key with the same 6 digits within seconds.
+  - That code also covers the Kindle's own key, so nobody compares the long SHA256 code any more. The On screen no longer shows it, and
+    the text size for long codes is gone from the style file.
+  - "Allow once" really is one connection. `scp` after it asks again. It cannot forward ports.
+  - `laptop/add-laptop.sh` is removed: a new laptop just runs `./laptop/connect.sh`. Asking uses `laptop/ask.sh` and port 2023.
+  - If the popup breaks: kTerm on the Kindle does not turn approval off, it answers the one laptop that asks, with
+    `sh /mnt/us/inktop/connect.sh answer once` (or `always`, `deny`).
+  - The Off screen has a row "Connect over", Wi-Fi or USB cable. Both On and Off have a row "Allowed laptops". Rows with an arrow can be
+    tapped. A popup takes no taps in its first second.
+  - The laptop recognises a Kindle on the cable by the hardware address Amazon's driver gives it, not by USB id.
+- connect.md, README.md and device.md: this Kindle's Wi-Fi only has 2.4 GHz (channels 1 to 13), and its Wi-Fi program offers no WPA3.
+  So a phone hotspot has to be set to 2.4 GHz and WPA2. A 5 GHz hotspot is not listed at all.
+- connect.md and device.md: the Kindle drops Wi-Fi by itself within a second of opening its drive to a computer.
+- device.md: the network driver is started by `volumd` with `modprobe g_ether`. The firewall already lets everything in over `usb0`.
 
 ## 2026-12-26
+- **Approval popup and list of allowed laptops: passed on the Kindle.** Removing the laptop, then Deny, Allow once and Always allow all
+  worked, says the owner; the Kindle's log shows the same three answers.
+- **30 minutes and staying awake: running.** Remote was turned on over Wi-Fi at about 22:18, with nothing connected.
+- **Uninstall and install again: passed on the Kindle.** It removed exactly Remote's 9 files and its log, and kept the list of laptops and the Kindle's key,
+  as answered. `check.txt` and `check-remote.txt` from the old checks stay, because this script did not put them there. Remote was gone from the
+  library; after installing again it opened and turned on.
+- **USB cable network: passed on the Kindle, with one limit.** The laptop got a terminal over the cable, and turning off with the
+  cable still in ended it. The drive comes back only after unplugging and plugging in again. The Off page now says so (that text is only
+  tested on the laptop). A fake plug-in signal might avoid it; not tried, as it could confuse Amazon's software.
+  First try, stopped on the laptop: `connect.sh` added the network for all users of the laptop, and that asked for an
+  administrator's password. It now adds it for this user only.
+- **Phone hotspot and changed address: passed on the Kindle.** Remote turned off by itself when the network changed. At first the Kindle did not list the
+  hotspot; after changing the phone's settings (advice: 2.4 GHz and WPA2) it did. The first try to connect used
+  the home Wi-Fi's address and failed; with the address Remote showed it worked. The laptop's message now says to use that one.
+- **Cable plugged in while Remote is on over Wi-Fi: Remote turned off by itself, on the Kindle.** The Kindle's system log shows the drive
+  opening and Wi-Fi dropping within 1 second, and the sleep setting back at 0 after 5 seconds. Because Wi-Fi goes first, the laptop gets
+  no goodbye: the open terminal froze, and ended with "Broken pipe" after unplugging. Remote's page gave the
+  cable as the reason. Tried again with the fix below: the terminal ended by itself and said the Kindle can't be reached.
+- **A laptop that changes networks: found on the Kindle and fixed.** The laptop's half of the
+  fix was seen working in the cable test; the Kindle's half is only tested on the laptop. The terminal froze for about 45
+  seconds, then ended with a timeout. Now it ends after about 15 to 20 seconds and says what to check. The Kindle also drops such a laptop
+  after about a minute; before, it could count as connected for hours, and the 30 minutes would not start.
+  Laptop tests now: 122 of the connection, 54 of the page, list and popup, 8 of the first-window test.
+- **The rest of Remote is built: approval popup, list of allowed laptops, and the cable. Tested on the laptop, installed on the Kindle,
+  not used there yet.** The owner asked to finish it all first and test it together.
+  - `ui/ask.lua` listens for new laptops while Remote is on; `ui/approve.lua` is the popup; `connect.sh` keeps the list. One request at a
+    time, 10 seconds of rest after a Deny. Removing a laptop ends its sessions.
+  - The cable: `connect.sh on cable` asks Amazon's `volumd` for the network, and gives the drive back as the very last step, after the log
+    is saved. It does not start while a computer is connected. **Switching has never been tried on this Kindle.** UsbNetLite's
+    source warns that two other models could crash when switching back while unplugged; whether this one can is not known.
+  - Laptop tests: 116 checks with real SSH logins, 53 of the page, list and popup, 8 of the first-window test; also with BusyBox's tools.
+  - On the Kindle, only this was tried: the listener starts and answers a well-formed request, on 127.0.0.1, and
+    denies it when nobody can be asked.
+- **Open test 1, off by tap with a session open: passed on the Kindle.** The owner saw all screens as planned and nothing cut off.
+  The session ended when Remote turned off, and new connections were refused. The sleep setting was back at 0 afterwards.
+  - Changed after it, at the owner's wish: two thin buttons side by side, and "Turn off" only.
+- **Remote's page: built, tested on the laptop, and running on the Kindle.** Off, starting, on and problem, on the window base.
+  - `connect.sh` no longer paints on the screen or uses timers. It writes what is going on to `/tmp/inktop-remote.state`;
+    `ui/remote.lua` shows that file and starts `connect.sh on` or `off`. So closing the page, or a crash of it, leaves Remote on.
+  - The page looks once a second and draws only what changed: laptops coming and going, the time it will turn off, and Off with the
+    reason when it turns off by itself. If the background part dies, the page turns off what is left and says so.
+  - Laptops are counted by login, not by connection: two sessions from one laptop count once, and a login that fails does not
+    count. The 30 minutes now also start from the last real login.
+  - The SSH server's messages were lost, because it drops them when it goes to the background by itself. It now stays in the
+    foreground of its own process, and they are in the log. That log stays on the Kindle, and holds laptops' addresses.
+  - Without KOReader the page cannot open: tapping Remote then does nothing visible. The installer checks for it.
+  - Laptop tests: 74 checks with real SSH logins, also with BusyBox's text tools; 32 of the page with a stand-in for `connect.sh`;
+    8 of the first-window test. The page also ran with the real `connect.sh`: on, a laptop, a crash, off, a changed address.
+- Window Test was deleted from the Kindle: the library item, `window-test.lua` and its files in `/tmp`.
 - **First-window test on the Kindle, third round: the popup shows over home and over kTerm. The opening time is just missed.**
   - Popup, started from the background: in the middle and 880x480 both times, 0.5 s over home and 0.6 s over kTerm. Close worked both
     times, and the same app was in front afterwards.

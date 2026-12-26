@@ -9,7 +9,7 @@
 - System page: battery, storage, memory and running programs. In the first version of the [home](home.md).
 
 ## Suggested
-- Calculator and weather.
+- Calculator. Weather is now part of the [home](home.md#weather).
 - Linux tools: a small Alpine Linux kept in one file on the Kindle's drive and opened from the Terminal, for installing tools
   such as Git and Python. Not decided. See [research](research.md#small-linux-distributions).
 - Send files or a link from the phone or laptop.
