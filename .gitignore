@@ -1,0 +1,15 @@
+.DS_Store
+# Private keys and login details
+*.key
+*.pem
+id_*
+authorized_keys
+wifi.conf
+.env
+
+# Local notes and Kindle Check results, which can hold device details
+CLAUDE.local.md
+check.txt
+check*.txt
+host_key*
+connect.log
