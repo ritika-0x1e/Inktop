@@ -16,10 +16,23 @@ All by the owner unless marked "proposed".
 | 2026-12-26 | Make it public and usable by other people |
 | 2026-12-26 | The name is **Inktop**: "a lightweight desktop environment for jailbroken Kindles, with a vintage, analogue feel" |
 | 2026-12-26 | Licence later. Build first, publish after |
+| 2026-12-26 | Files is extensible: things done often in the terminal or over SSH can be added as actions |
+| 2026-12-26 | Remote (on/off for SSH) and System join the first icons. While Remote is off, no laptop can connect or ask |
+| 2026-12-26 | The clock is only the time and date on the home screen. No clock app, timer, stopwatch or Pomodoro |
+| 2026-12-26 | The dashboard is part of the Kindle side, not of the task app: a lock-screen wallpaper with widgets from the Kindle, KOReader and the task app. The app syncs with Drive; the dashboard only asks the app |
+| 2026-12-26 | SSH over Wi-Fi first, by key only and off by default. The cable is a backup, added later (decision card). This changes the order of "any laptop can connect by cable" above |
+| 2026-12-26 | The approval popup has three choices: Allow once, Always allow, Deny |
+| 2026-12-26 | The full environment has light and dark mode and follows the Kindle's own setting, with no separate switch |
+
+## Set by the planning chat, the owner can change them
+| Date | Choice |
+| --- | --- |
+| 2026-12-26 | Lua with GTK for Remote and the approval popup. Home and Files are decided after measuring |
+| 2026-12-26 | KOReader is required for now, also in the first public release |
+| 2026-12-26 | The window base is part of step 1 and holds only what Remote needs |
+| 2026-12-26 | Remote has four screens: off, starting, on, problem. Closing the page leaves Remote on |
+| 2026-12-26 | The look in [ui.md](ui.md): white page, black text, rounded outlines, no solid title bar |
 
 ## Proposed, waiting for the owner
-- Approved laptops connect straight away; "ask every time" is a setting.
 - Terminal icon opens kTerm; Read opens KOReader.
-- Popup choices: "Allow for 1 hour" or "Always".
-- First SSH step over home Wi-Fi through KOReader's server, for building only.
 - After the home takes over: Send to Kindle, saved commands, our terminal, then trying KOBrowser.

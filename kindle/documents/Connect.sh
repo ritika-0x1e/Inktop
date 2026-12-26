@@ -1,5 +1,5 @@
 #!/bin/sh
-# Name: Connect
+# Name: Remote
 # Author: inktop
-# Tap to turn SSH over the USB cable on. Tap again to turn it off.
-sh /mnt/us/inktop/connect.sh toggle
+# Tap to turn SSH over Wi-Fi on. Tap again to turn it off.
+exec sh /mnt/us/inktop/connect.sh toggle

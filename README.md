@@ -7,24 +7,25 @@ A custom home screen takes the place of Amazon's library and recommendations, wi
 choose. From there you can manage files, run commands in a terminal, browse the web, read in KOReader and keep track of daily
 tasks. It runs on top of Amazon's interface instead of removing it, so the status bar, settings and Wi-Fi keep working.
 
-Inktop also makes the Kindle reachable from a laptop. One tap turns the USB cable into a private network link for SSH, with
-key-only login and an approval popup on the Kindle before anyone gets in.
+Inktop also makes the Kindle reachable from a laptop. One tap turns on SSH over Wi-Fi, with key-only login and an approval
+popup on the Kindle before anyone gets in. A private link over the USB cable is planned as a backup.
 
 The project covers embedded Linux, e-ink interface design, USB networking and secure remote access.
 
 ## Status: early development
 
 **Working now**
-- Nothing has run on a real Kindle yet. There is nothing ready to install.
-- Written and checked on a computer only: a read-only check script, and the first version of SSH over the USB cable.
+- Kindle Check, a read-only script that reports what a Kindle has. It has run on one Paperwhite 4.
+- There is nothing ready to install yet. SSH over Wi-Fi is an early version that has run on that Kindle.
 
 **Planned**
-- Approval popup for laptops
+- Real windows for Remote, an approval popup for laptops, then SSH over the USB cable
 - Home screen with wallpaper, clock and icons
 - File manager, with "set as wallpaper"
 - Browser that can save pictures
 - Terminal with paste, and saved commands
-- Daily tasks, later shown on the lock screen
+- Lock-screen dashboard with clock, calendar and current book
+- Daily tasks, synced with a phone
 
 ## Which Kindles
 | Model | Firmware | State |
@@ -34,6 +35,7 @@ The project covers embedded Linux, e-ink interface design, USB networking and se
 The first target is the Paperwhite 10th generation (Paperwhite 4) on firmware 5.15.1.1.
 
 You need a Kindle that is **already jailbroken**. This project does not do that; see https://kindlemodding.org.
+[KOReader](https://koreader.rocks) must be installed too: Inktop uses its SSH server, and will use its Lua to draw windows.
 
 ## Risk
 Changing a jailbroken Kindle can break it. Use this at your own risk, and never update the firmware without checking

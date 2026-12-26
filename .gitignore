@@ -11,5 +11,5 @@ wifi.conf
 CLAUDE.local.md
 check.txt
 check*.txt
-host_key*
+*host_key*
 connect.log

@@ -5,13 +5,156 @@ Written by Claude Code. Newest first. Say what was tested on the Kindle and what
 ## For the docs
 Corrections for the planning chat to make in the other docs. Remove a line once it is done.
 
-- README and plan: Connect over the cable is now written too, not only Kindle Check. Not run on a Kindle.
-- connect.md: the first version goes straight to the cable. SSH over Wi-Fi was not built, because it has no yes yet.
-- connect.md: until the approve popup exists, a laptop is added with `laptop/add-laptop.sh` while the Kindle is a USB drive.
+- connect.md: the port is 2022, because KOReader's own SSH server uses 2222.
+- connect.md: laptops' keys and the Kindle's own key are in `/mnt/us/inktop/keys/`. Install with `laptop/install-remote.sh`,
+  remove with `laptop/uninstall-remote.sh`, both with the Kindle plugged in as a USB drive.
+- connect.md: `kindle/inktop/connect.sh` is now the Wi-Fi version. The cable draft is in git, in commit 8523183.
+- connect.md: `scp` and `sftp` use a settings file that `connect.sh` writes, for example
+  `scp -F ~/.ssh/inktop_config picture.png inktop:/mnt/us/`.
+- README.md: SSH over Wi-Fi has now run on one Paperwhite 4. It is still an early version.
+- connect.md: for `ssh inktop-kindle`, put `Include ~/.ssh/inktop_config` at the top of `~/.ssh/config`.
+- ui.md: "Nothing here is built yet" is out of date. The start of the window base is in `kindle/inktop/ui/`.
+- ui.md: the window manager puts a page at 0,101 with a size of 1072x1347 on this Kindle, below the status bar.
+- ui.md: the first-window test is done. The owner accepts opening in 2.1 to 2.3 s for now, against the target of 2 s.
+- ui.md: dark mode inverts the whole display, our windows included, so we must not invert again. Pictures stay normal if we
+  invert them ourselves first; `ui.lua` does that.
+- ui.md and device.md: dark mode is read from `epdcMode` of `com.lab126.winmgr` (`Y8` off, `Y8INV` on), and the event
+  `nightModeStateChanged` tells when it changes.
+- device.md: add the Remote Check results below (`wlan0`, `/tmp` is a link into memory, the firewall, `driveModeState`).
 
 ## 2026-12-26
+- **First-window test on the Kindle, third round: the popup shows over home and over kTerm. The opening time is just missed.**
+  - Popup, started from the background: in the middle and 880x480 both times, 0.5 s over home and 0.6 s over kTerm. Close worked both
+    times, and the same app was in front afterwards.
+  - Touches outside it, over kTerm: 10, and the screen did not change. Over home: not tried, no touch was made there.
+  - Opening the page from a tap: 2.2 s, twice. Just over the target of 2 s. The test's own screen watcher was taking about 40% of the
+    processor, so this is probably too high. `tests/window-watch.lua` can now watch touches only; to be measured again with that.
+  - Memory 1.6 MB not shared with others. The inverted button is in screen memory after 40 to 89 ms.
+  - Run again with touches watched only: the page opened 2.1 s after the tap (one run), still just over the target. The launcher takes
+    the first 0.6 s, before our script starts.
+  - Popup over home again: 14 touches outside it, none reached our window, and home was still the app in front afterwards.
+  - The owner saw nothing open behind the popup.
+  - Opening again from a tap, touches watched only: 2.1 s with dark mode off and 2.3 s with it on. So 2.1 to 2.3 s in three runs: the
+    target of 2 s is **missed**.
+  - Dark mode, switched from Amazon's own panel over our open page, on and then off: our window stayed open and Close worked after both.
+    No touch in the panel reached our page.
+  - The setting reads `Y8INV` when on and `Y8` when off. The event `nightModeStateChanged` came both times, and our window knew the new
+    setting about 0.1 s after the display changed. The page also opened with dark mode already on, and knew it.
+  - Seen by the owner in dark mode: the picture we correct looked normal. The owner did not describe the plain picture or the text.
+  - The owner accepts the opening time for now. The test is finished.
+- **Dark mode, read from the Kindle's window manager (tried in the third round above):** `epdcMode` of `com.lab126.winmgr` holds it and reads `Y8` now, with
+  dark mode off. Setting it changes the display's grey mode for the whole screen, refreshes everything, and sends the event
+  `nightModeStateChanged`. So our windows should be inverted too, and only pictures need correcting. The first-window test checks it.
+- **First-window test on the Kindle, second round: parts 1 and 2 pass except the opening time.** Paused there by the owner.
+  - One tap on Close closed the page. All 38 touches reached our window, none went through. Home was never seen in between.
+  - The library came back exactly as before, 1.5 s after Close and 1.3 s after `kill -9`.
+  - Memory, measured from outside: 7.3 MB in use, 1.5 MB of it not shared with others. Target 30 MB: met.
+  - Tap: the inverted button is in screen memory after about 50 ms. The delay of the e-ink itself is not measured.
+  - Opening took 2.7 s from the touch: missed. The page was drawn twice, and loading the fonts held it up. Changed: it asks for its
+    real size before drawing, and loads the fonts while the window manager works. Started from the laptop, three times, it now takes
+    0.6 to 0.7 s and draws once. **Not measured from a real tap yet**; the launcher adds 0.5 to 0.7 s.
+  - Still to run: opening from a tap, the popup over home and over kTerm, and dark mode.
+- **First-window test, first round: part 1 was run twice on the Kindle. It failed; stopped there.** Parts 2 to 6 (kill, popups, dark mode) not run yet.
+  - Failed: Close lay past the bottom edge, and only its top line showed. The window manager moves the page 101 px down, below the
+    status bar, and shortens it from 1448 to 1347 after it was drawn; our window did not notice. Fixed, and `tests/test-window.py` now
+    imitates it: 8 checks pass on the laptop. Tested on the Kindle in the second round.
+  - Opening: 1.6 and 1.7 s from the start of our script, but 2.3 s from the touch, because the launcher takes about 0.7 s first. The
+    target of 2 s is met only without the launcher. About 1.2 s of it is between creating the window and its first drawing.
+  - Tap: a touch reaches us in 2 to 9 ms and the inverted button is in screen memory 27 to 53 ms later. The e-ink itself cannot be
+    measured this way.
+  - Memory: the window's own count says 2 MB. That is less than on the laptop (10 MB), so it is not trusted until checked another way.
+  - Home never came back in between, going by checksums of the screen: library, a blank white screen for about 1.2 s, our window.
+  - Touches: all 18 in the first run reached our window. In the second, 14 of 16 did; the other two are
+    unexplained; the owner saw no panel open. It did not happen again in the second round. The library came back after Close both times.
+- First-window test as first written, before it was run: `kindle/inktop/ui/` holds the start of the window base (`ui.lua`: page, popup,
+  text, button), the look (`style.lua`) and the test (`window-test.lua`). The library item is `Window Test`. It runs from a copy in
+  `/tmp`, so that `/mnt/us` stays free for the laptop and KOReader's own libraries stay out of the window.
+  On the laptop, in a nested screen: the page and popup open, Close inverts and closes, sliding off Close does nothing, about 10 MB.
+- **The timed messages were run on the Kindle, and they are not good enough.** Home does come back by itself, but the order is:
+  "Done running" from the launcher, home, the address and code, home again. A touch in between still opens things. The owner
+  rejected this. Remote needs a real window with buttons, not painted text and timers.
+  - The launcher prints the script's output with FBInk unless the script has the line `# DontUseFBInk`.
+  - It also stays the app in front until its script ends, so a window should be opened by that script itself.
+  - GTK 2, X11 and the awesome window manager are on the Kindle. No compiler for the Kindle is set up on the laptop.
+- **Turning Remote off with two sessions open was tested on the Kindle**, started from the laptop, not by a tap: both sessions ended, the
+  sleep setting went back to 0, and no firewall rule, process or folder was left.
+- After Remote was turned off and tapped on again, the laptop reconnected without asking about the code: the Kindle kept its key.
+- Kindle Check and Remote Check were removed from the Kindle at the owner's request. They stay in the repository.
+- **Fault found on the Kindle:** "Remote is ON" stayed on a white screen, while touches still reached the home app under it and
+  opened things. The text is painted with `eips`, which is not a window. Asking `com.lab126.appmgrd` to start
+  `app://com.lab126.booklet.home` changed the picture (checked by comparing the screen memory) with Remote still on.
+  Remote now does that itself: after about 45 seconds for the address and code, 13 for other messages, and only while the home app is
+  in front. 55 checks passed on the laptop; for the Kindle see above. Until the text goes, touches still pass
+  through it. The approval popup needs a real window for this reason.
+- **Remote was run on the Kindle for the first time, over home Wi-Fi, and works.** Tested there:
+  - One tap turns it on. The fingerprint on the Kindle and on the laptop were the same. A terminal opens as root.
+  - A key that was not added is refused. Passwords are not offered; the only way in is a key.
+  - `scp`, old-style `scp -O` and `sftp` copy a file to the Kindle unchanged, and `scp` copies one back.
+  - It listens on the Wi-Fi address only, with one incoming and one outgoing firewall rule. The keep-awake setting reads 1.
+    216 MB of memory is available with it on.
+  - Not tested yet: turning it off with a session open, the sleep setting afterwards, a phone hotspot, a changed address, plugging in
+    the cable while it is on, the 30 minutes, uninstalling, and whether the Kindle really stays awake.
+- The laptop's settings file also answers to `inktop-kindle`. With one `Include` line in `~/.ssh/config`, plain `ssh inktop-kindle` works.
+- **Remote over Wi-Fi, version 1, is written.** Run on the Kindle later, see above. No popup and no cable network.
+  - `kindle/inktop/connect.sh` replaces the cable draft. It runs from `/tmp`. A background part, the monitor, turns Remote off when:
+    it is tapped again, the address changes, Wi-Fi is lost, a computer takes the cable, the server stops, or nobody has been
+    connected for 30 minutes in a row. It then ends all sessions, closes the firewall and restores the sleep setting, and names
+    anything it could not undo.
+  - The Kindle makes its own key before the first connection and shows its fingerprint, worked out with `openssl`.
+  - `kindle/inktop/device.conf` holds the model, firmware, Wi-Fi interface and port. Anything else is refused.
+  - `laptop/`: `connect.sh` and `add-laptop.sh` rewritten, `install-remote.sh` and `uninstall-remote.sh` new.
+  - Review points 1, 2, 3 (without the USB switch), 4, 5, 6, 7 and 9 below are dealt with. Point 8 is only about the cable.
+  - Tests: 50 checks passed at first on the laptop, with real logins to KOReader's version of dropbear, built by `tests/build-dropbear.sh`
+    (2026.95; the Kindle has 2026.92). They pass again with BusyBox text tools. The Kindle's own commands are stand-ins.
+  - Not confirmed yet: that setting `preventScreenSaver` keeps it awake.
+  - A program started over SSH that detaches itself completely can outlive "off". Its connection does not.
+- **Remote Check was run on the Kindle, first version. The USB part failed; the rest worked.** It showed:
+  - `wlan0` is the Wi-Fi interface and `ifconfig` gives its address. `cmState` of `com.lab126.wifid` reads CONNECTED.
+  - `preventScreenSaver` can be read and set; it reads 0. Setting it was not tried.
+  - `/tmp` is a link to `/var/tmp`, in memory, 56 MB free. KOReader's dropbear 2026.92 starts from there.
+  - `openssl`, `sha256sum` and `base64` are there and give the right result. There is no `ssh-keygen` or `dropbearkey`.
+  - The firewall drops incoming connections unless a rule allows them. Port 2022 is free.
+  - USB without a cable: the controller's state is "not attached", and `driveModeState` of `com.lab126.volumd` is 0.
+  - The library drew over the message asking for the cable, and a change in free space made the script stop early. Both were fixed.
+- **Remote Check, fixed version, was run on the Kindle and finished, with the cable in the laptop.** While the laptop has the drive:
+  - the controller's state is "configured", `driveModeState` is 1, `userstoreIsAvailable` is 0, and `/mnt/base-us` is gone.
+  - `/mnt/us` stays in the list of mounts, so it says nothing. Remote used it as one of three signs; it now uses `/mnt/base-us`.
+  - After ejecting, with the cable still in, the drive is back but the controller still says "configured". Remote treats that as
+    connected, so the owner has to unplug first. Unplugged, all of it returns to normal.
+- After that, Remote's lasting messages are drawn again after 5 seconds, because the library would have covered the address and code
+  too. It also asks `driveModeState`. 53 checks pass on the laptop.
+- **Kindle Check was run on the Kindle** by tapping it in the library, and it finished. Only reading was tested. It showed:
+  - Firmware 5.15.1.1, kernel 4.1.15-lab126, armv7l. Library launchers run as root.
+  - Board `amzn,imx6sll-rex`, visible screen 1072x1448, 8-bit grey, rotation value 3. This fits a Paperwhite 4. The Kindle does not
+    give its sales name; the match comes from board plus screen size, because other models can share the board.
+  - Memory: 490 MB, 218 MB available with Amazon's interface running. `/mnt/us`: 6.2 GB, 6.1 GB free.
+  - `g_ether` and `g_mass_storage` are both there as modules. `g_mass_storage` was loaded.
+  - `useUsbForNetwork` exists and reads 0. Setting it to 1 has not been tried.
+  - KOReader's `dropbear`, terminal devices, and all six commands Remote needs are there.
+  - Registered app names: Settings `com.lab126.booklet.settings`, browser `com.lab126.browser`, Amazon's home `com.lab126.booklet.home`
+    and `com.lab126.KPPMainApp`, picture viewer `com.lab126.booklet.imageviewer`. Registered only; opening them was not tried.
+  - Only the renamed updaters, `otaupd.bck` and `otav3.bck`, are in `/usr/bin`. `lab126_gui` is running.
+  - Plain `date` prints a garbled time zone. The clock should ask for the parts it needs, such as `date +%H:%M`.
+- Kindle Check reviewed. Every command only reads; the one file it writes is `/mnt/us/inktop/check.txt`. Added: which user it runs
+  as, model name, visible screen size, terminal devices, and whether the tools Remote needs exist. Dry run on the laptop: a missing
+  command is noted in the file and the rest continues. Then run on the Kindle, see above.
+- Remote draft reviewed, not changed and not run on the Kindle. The 14 laptop checks still pass, but they use stand-ins. Compared with
+  the current public source of KOReader's SSH server and UsbNetLite. To fix in step 1, before its first run:
+  1. No model or firmware check: it only looks for `g_ether`, so it would change USB on an untested Kindle.
+  2. Turning off stops the SSH listener but not sessions already open. Their processes stay behind.
+  3. After switching back to the drive, the script, and any open session, may still be using `/mnt/us`, and it still writes
+     `connect.log` there. The laptop may own the drive by then. Run from `/tmp` and finish writing before the switch.
+  4. The idle timer looks once every 30 minutes, so it can switch off seconds after someone disconnects. The "30 to 60 minutes
+     with nobody connected" written below is wrong: it is 0 to 30 minutes after the last disconnect.
+  5. Failure messages say the cable is a normal drive again even when the switch back did not work.
+  6. "Details are in connect.log" is wrong: without `-E` the SSH server writes to the system log.
+  7. `-r host_key` does nothing useful. The server makes its keys in `ssh/settings/SSH/dropbear_*_host_key`, which the
+     `host_key*` line in `.gitignore` does not match.
+  8. `laptop/connect.sh` also accepts USB id 0525:a4a2, which any Linux gadget can use, not only a Kindle.
+  9. No uninstall script yet. The IP address and USB details are not in a device settings file.
+  Only the Kindle can answer: does the cable switch work on 5.15.1.1, and does `usb0` keep its address when the cable is plugged in later?
 - Renamed to Inktop everywhere, including the folder on the Kindle (`/mnt/us/inktop`). Checks run again and pass.
-- Connect, first version: `kindle/inktop/connect.sh`, a **Connect** library item, `laptop/connect.sh` and `laptop/add-laptop.sh`
+- Connect, first version: `kindle/inktop/connect.sh`, a **Remote** library item (first named Connect), `laptop/connect.sh` and `laptop/add-laptop.sh`
   (Linux with NetworkManager only). Tap to turn on, tap to turn off. Off by itself after 30 to 60 minutes with nobody connected.
   Keys only, on the cable's address only. If a step fails it switches back to the USB drive. A restart also does.
 - `tests/test-connect.sh`: 14 checks pass on the laptop, using stand-ins for the Kindle's commands. Not run on the Kindle.

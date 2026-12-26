@@ -24,17 +24,31 @@ Decision (2026-12-26): do not copy Inkwell. Build our own on Amazon's base; lear
 | --- | --- | --- |
 | SSH login | Yes | KOReader's SSH server; KOSSH2 already runs it from a library tap |
 | SSH over the cable | Likely | UsbNetLite does it through Amazon's own USB switch; its release is for 5.16.3+, so test ours |
-| Script for any laptop | Mostly | Linux, Mac and Windows have SSH; plug in, tap Connect, one-time key setup stay manual |
+| Script for any laptop | Mostly | Linux, Mac and Windows have SSH; joining the same network, tapping Remote and the one-time key setup stay manual |
 | Own home with Amazon's status bar | Yes | Window titles with `PC:T` keep the top bar |
 | Home returns after an app or Home press | Unknown | No documented method found; patching Amazon's home is risky |
 | Icons for KOReader, kTerm, Browser | Yes | All can be started by command |
-| Icon for Amazon's Settings | Likely | Same method, exact name to confirm |
+| Icon for Amazon's Settings | Likely | Same method. The registered name is `com.lab126.booklet.settings`; opening it is not tested yet |
 | Files, home wallpaper | Yes | Ordinary file access from our own app |
 | Saving images in Amazon's browser | Probably not | Manuals list only book and text files; use "save image from link" |
 | Lock screen picture or dashboard | Likely | Others do it, on newer firmware or with KOReader |
 | Task app, simple games | Yes | Ordinary apps; must be built for `kindlepw2` (firmware below 5.16.3) |
 | Open at power-on | Likely | Do last, with a way to skip |
 | Smooth animation or video | No | E-ink refresh is slow |
+
+## Small Linux distributions
+Checked 2026-12-26 from published pages, not on this Kindle.
+- PC distributions such as Puppy are made for Intel and AMD processors. They do not run on this 32-bit ARM Kindle.
+- ARM ones can run beside Amazon's system through `chroot`: the whole distribution sits in one file and shares the Kindle's kernel.
+- https://github.com/Sqrilizz/kindle-linux-chroot (MIT): 256 MB image by default for Alpine, 1024 MB for Debian. Its author tested
+  only the basic Kindle 10th generation, and lists the Paperwhite 4 as expected to work but unverified.
+- https://github.com/stefexec/kindle-alpine (MIT): lists the Paperwhite 4 on firmware 5.10 to 5.16 as supported. Not checked by us.
+- Full desktops are tight in 512 MB of memory and are made for a mouse.
+- Never plug in as a USB drive while the image is open: the storage can be corrupted, as https://github.com/schuhumi/alpine_kindle
+  warns.
+- Ready-made images can come with a known default password, so ours would be built without one.
+
+Decision unchanged: Inktop stays our own light home on Amazon's interface.
 
 ## What others have built
 - Inkwell: https://github.com/pragyaangaur/inkwell

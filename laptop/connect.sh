@@ -1,43 +1,49 @@
 #!/bin/sh
-# Opens a terminal on the Kindle over the USB cable. Linux with NetworkManager for now.
-# Tap Connect on the Kindle and plug in the cable first.
-# Extra words are run on the Kindle: ./connect.sh free -m
+# Opens a terminal on the Kindle over Wi-Fi. Tap Remote on the Kindle first; it shows the address.
+#   ./connect.sh 192.0.2.10            connect, and remember the address
+#   ./connect.sh                       connect to the last address
+#   ./connect.sh 192.0.2.10 free -m    run one command there. The address can be left out here too
+# After that, scp and sftp work with the same settings:
+#   scp -F ~/.ssh/inktop_config picture.png inktop:/mnt/us/
+#   sftp -F ~/.ssh/inktop_config inktop
+# For plain "ssh inktop-kindle", put this line at the top of ~/.ssh/config:
+#   Include ~/.ssh/inktop_config
 
-KINDLE=192.168.15.244
-LAPTOP=192.168.15.201
-PROFILE=inktop
-KEY="${INKTOP_KEY:-$HOME/.ssh/inktop}"
+SSH_DIR="$HOME/.ssh"
+KEY="${INKTOP_KEY:-$SSH_DIR/inktop}"
+CONFIG="$SSH_DIR/inktop_config"
+PORT="${INKTOP_PORT:-2022}"                      # the same as in kindle/inktop/device.conf
 
-[ "$(uname)" = Linux ] || { echo "This script supports Linux only so far."; exit 1; }
 [ -f "$KEY" ] || { echo "No Kindle key at $KEY. Run add-laptop.sh first."; exit 1; }
 
-find_kindle() {  # the network interface whose USB maker is Amazon (1949)
-    for i in /sys/class/net/*; do
-        d="$(readlink -f "$i/device" 2>/dev/null)" || continue
-        while [ -n "$d" ] && [ "$d" != / ]; do
-            if [ -f "$d/idVendor" ]; then
-                case "$(cat "$d/idVendor"):$(cat "$d/idProduct")" in 1949:* | 0525:a4a2) basename "$i"; return 0 ;; esac
-                break
-            fi
-            d="$(dirname "$d")"
-        done
-    done
-    return 1
-}
+if echo "$1" | grep -qE '^([0-9]{1,3}\.){3}[0-9]{1,3}$'; then
+    ADDRESS="$1"; shift
+else
+    ADDRESS="$(sed -n 's/^ *HostName //p' "$CONFIG" 2>/dev/null)"
+    [ -n "$ADDRESS" ] || { echo "Usage: $0 <address shown on the Kindle>"; exit 1; }
+fi
 
-echo "Looking for the Kindle on the USB cable..."
-n=0
-until IFACE="$(find_kindle)"; do
-    n=$((n + 1))
-    [ $n -gt 20 ] && { echo "Not found. Is Connect on, and the cable plugged in?"; exit 1; }
-    sleep 1
-done
-echo "Found it: $IFACE"
+# HostKeyAlias: the Kindle's key is kept under one name, so another device at this address is refused.
+( umask 077; cat > "$CONFIG" ) <<C || exit 1
+# Written by Inktop's connect.sh each time it runs.
+Host inktop inktop-kindle
+    HostName $ADDRESS
+    Port $PORT
+    User ${INKTOP_USER:-root}
+    IdentityFile "$KEY"
+    IdentitiesOnly yes
+    IdentityAgent none
+    PasswordAuthentication no
+    KbdInteractiveAuthentication no
+    HostKeyAlias inktop-kindle
+    HostKeyAlgorithms ssh-ed25519
+    UserKnownHostsFile "$SSH_DIR/inktop_known_hosts"
+    GlobalKnownHostsFile /dev/null
+    StrictHostKeyChecking ask
+    ConnectTimeout 10
+    ServerAliveInterval 15
+C
 
-nmcli -t -f NAME connection show | grep -qx "$PROFILE" ||
-    nmcli connection add type ethernet con-name "$PROFILE" ifname "*" connection.autoconnect no \
-        ipv4.method manual ipv4.addresses "$LAPTOP/24" ipv4.never-default yes ipv6.method disabled > /dev/null || exit 1
-nmcli connection up "$PROFILE" ifname "$IFACE" > /dev/null || exit 1
-
-exec ssh -i "$KEY" -o IdentitiesOnly=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new \
-    -o UserKnownHostsFile="$HOME/.ssh/inktop_known_hosts" "root@$KINDLE" "$@"
+[ -s "$SSH_DIR/inktop_known_hosts" ] ||
+    echo "First connection: say yes only if the SHA256 code below is the same as on the Kindle."
+exec ssh -F "$CONFIG" inktop "$@"

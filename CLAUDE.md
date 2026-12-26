@@ -26,7 +26,7 @@ about 220 MB of memory available, slow greyscale e-ink screen, BusyBox shell. `/
 - Start anything at power-on before the plan reaches that step.
 - Write outside `/mnt/us`, or restart the Kindle, without asking the owner first. For system files, also write down how to undo it.
 - Run `stop lab126_gui` from kTerm on its own. kTerm runs inside that interface and closes with it.
-- Use a shared or default SSH password, or turn on SSH over Wi-Fi before the owner says yes to it.
+- Use a shared or default SSH password, or allow password login at all. SSH over Wi-Fi is approved (2026-12-26): keys only, off by default, only while Remote is on.
 - Use `sudo` without asking.
 - Put private keys, passwords or Wi-Fi details in git.
 - Touch `koreader/`, `kmc/`, `libkh/` or `system/` on the Kindle's drive unless the step needs it.
