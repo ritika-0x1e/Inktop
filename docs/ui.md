@@ -44,12 +44,12 @@ Wanted by the owner: Inktop follows the Kindle's own dark mode setting. It has n
 - Icons are drawn in the text colour, or have a version that works on dark.
 - The style file names colours by role: page, text, border, main button, main button text. It holds a light and a dark set. Screens
   use the roles, never "black" or "white".
-- Dark mode inverts the whole display, our windows included. So screens always draw with the light set and never invert again. The
-  dark set stays unused on this Kindle.
-- What the eye sees in dark mode: white text on black on every Inktop page, black tiles with a white border, and the home's wallpaper darkened. See
-  [home](home.md#version-2-from-the-owners-test-on-2026-12-27).
-- Photos in the Gallery and pictures on web pages keep their true tones in both modes.
-- Pictures and wallpapers would turn into negatives. `ui.lua` inverts them first, so they look normal.
+- **The theme goes dark, pictures stay as they are** (owner, 2026-12-27): wallpaper, Gallery, pictures on web pages, covers and previews look the same in both modes, without a negative and without
+  darkening.
+- On this Kindle the display inverts what we draw with colours, our windows included: text, boxes, tiles, icons. So screens always draw with the light set and never invert again. The dark set stays
+  unused here.
+- It does **not** invert pictures that we hand over as finished pixels, seen on the Kindle on 2026-12-27. Whether it does is one setting for each model. See [fixes](fixes.md#1-dark-mode-the-theme-goes-dark-pictures-stay-as-they-are).
+- What the eye sees in dark mode: white text on black on every Inktop page, and black tiles with a white border. See [home](home.md#version-2-from-the-owners-test-on-2026-12-27).
 - The setting is `epdcMode` of `com.lab126.winmgr`: `Y8` is off, `Y8INV` is on. The event `nightModeStateChanged` tells when it changes.
 - Open: apps we did not make, such as KOReader and kTerm, have their own colours. Whether Inktop can switch them along is not known.
 
@@ -106,7 +106,7 @@ Chosen by the owner on 2026-12-27: thin black lines with one or two solid detail
 | Read | Open book with a solid bookmark on the right page |
 | Browser | Globe of lines with a solid dot at the top right |
 | Files | Folder with a tab and one thick line across |
-| Gallery | Upright instant photo: two mountains and a solid sun |
+| Gallery | Picture frame hanging on a nail, with solid mountains (owner's choice, 2026-12-27) |
 | Terminal | Screen on a foot, with `>` and a solid cursor |
 | Remote | Small box with an aerial that ends in a solid ball, a line and a solid dot on its front |
 | System | Half-round gauge with a needle |

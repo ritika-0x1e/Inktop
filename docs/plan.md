@@ -1,7 +1,7 @@
 # Plan
 
 Version 2 is on the owner's Kindle since 2026-12-27, and the first tests worked: closing Remote's page, Amazon's home and back, Verso and back.
-The rest of [morning-test.md](morning-test.md) is still to do. Starting at power-on waits for the owner.
+The owner's test goes on, and what it finds is in [fixes.md](fixes.md). The rest of [morning-test.md](morning-test.md) is still to do. Starting at power-on waits for the owner.
 
 ## Three tracks
 The owner asked for these side by side on 2026-12-27, each with its own Claude Code session. **For each session, "the current step" is the one row that its prompt names.** It reads that
@@ -10,7 +10,7 @@ brief, touches only what the row allows, and leaves the others alone.
 | Track | Brief | Folder and branch | May change | Log |
 | --- | --- | --- | --- | --- |
 | Version 3, part 1: Daily, the phone app alone | [daily-build-1.md](daily-build-1.md) | `inktop`, `main` | `apps/daily/`, `.github/workflows/daily-phone.yml` | `apps/daily/BUILD-LOG.md` |
-| Fixes, round 1 | [fixes.md](fixes.md) | `inktop`, `main` | `kindle/`, `tests/` | `docs/build-log.md` |
+| Fixes, the newest round in the brief, now round 2 | [fixes.md](fixes.md) | `inktop`, `main` | `kindle/`, `tests/` | `docs/build-log.md` |
 | Version 4, part 1: our own tools | [own-tools.md](own-tools.md) | `inktop-v4`, a second folder beside the first, `version-4` | `kindle/`, `laptop/`, `tests/`, `.gitignore` | `docs/build-log-v4.md` |
 
 - The Kindle gets only what is on `main`, so half-finished version 4 work never reaches it.

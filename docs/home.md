@@ -15,14 +15,13 @@ Where this differs from the rest of this page, this counts: the rest describes t
 - **No box behind the clock, date or weather, in light or dark mode** (owner). They stand straight on the wallpaper. This replaces the white panel below.
   - Light mode: the picture as it is. The text is black, or white on a dark picture, each side for itself. Only where the picture is mixed, a thin edge
     in the opposite colour around the letters keeps them readable.
-- **Dark mode really looks dark** (owner: otherwise there is no difference to see).
-  - The wallpaper is the same picture, darkened, not a negative: new grey = (v / 255)^1.25 x 0.42 x 255, rounded to the screen's 16 greys. White becomes about
-    40 % grey. It is made once per wallpaper and saved, not at every start.
-  - Clock, date and weather are always white. Tiles are black with a white border, white icons and white names.
-  - Without a wallpaper the page is black.
+- **In dark mode the theme goes dark and pictures stay as they are** (owner, after testing on 2026-12-27; it replaces the darkened wallpaper).
+  - The wallpaper looks exactly the same in both modes: not a negative, not darkened.
+  - Clock, date and weather are white or black by the picture behind them, as in light mode. Tiles are black with a white border, white icons and white names.
+  - Without a wallpaper the page is black, and clock, date and weather are white.
 - **Weather** (owner): "Updated 11:11" is hidden. A tap on the weather shows it, the next tap hides it, and it also hides when the home is left.
   - A tap does not flash: no inverting and no full refresh. Only the weather's own area is redrawn.
-  - While the line is hidden, the picture, degrees and words are larger and line up in height with the clock and the date. The clock and the grid never move.
+  - Always the small size (owner, after testing): degrees and picture 96, words 34, with the line or without. Nothing changes size or moves on a tap.
   - The tap that shows it also asks for new weather, quietly, if the last one is over 30 minutes old and Wi-Fi is on. The new values replace the old without a flash.
   - Old weather can be seen without a tap: over 3 hours old, a small "from 08:11" stands there in place of the hidden line. After 12 hours it is hidden, as before, and a small
     "No new weather" stands there.
@@ -79,7 +78,7 @@ The owner wants all four as options, with Bold as the default. Sizes are for a 1
 | Dial | 220 px across, no ring, no second hand. Twelve marks with their outer ends on the edge: 18 px long and 9 wide at 12, 3, 6 and 9, the others 10 long and 4 wide. Hour hand 52 long and 11 wide, minute hand 80 long and 7 wide, round ends, a small centre dot. The weekday in bold and the date stand to the right of the dial |
 | Classic | Digits in DM Serif Display, 168 px high, letter spacing -2. The date below |
 
-- Nothing else on the home moves, and the weather keeps its room.
+- Nothing else on the home moves, and the weather keeps its room. Between the status bar and the top of the digits is a clear gap of about 24 px, in every style.
 - **Previews are visible while choosing** (owner). The row opens a page with four live previews of the present time, each on the matching part of the current
   wallpaper, in the current light or dark look, drawn by the same module as the home. The chosen one is marked. A tap selects and saves at
   once; Back returns, and the home and the dashboard use it.
@@ -152,8 +151,7 @@ Details below are set by the planning chat; the owner can change them.
 - One wallpaper, from `/mnt/us/inktop/wallpapers/` on the Kindle. The picker comes with [Files](files.md).
 - A wallpaper is scaled to the screen's width and cropped from the top: the top stays and the bottom is cut.
 - Clock and weather stand straight on the wallpaper when the area behind them is light enough. Otherwise they get a white panel with
-  the tiles' outline (first version; version 2 has no panel). The home chooses this by itself, from the picture as shown on the screen. In dark mode the text is white, so there a light
-  picture needs the panel.
+  the tiles' outline (first version; version 2 has no panel). The home chooses this by itself, from the picture as shown on the screen.
 - On the laptop, wallpapers are in `wallpapers/` in the project folder. Git ignores it, so a fresh clone has none, and pictures
   never go in the repository. The home must look right without a wallpaper, on a plain background.
 - **Remote** opens Remote's page. See [connect](connect.md).
@@ -162,7 +160,7 @@ Details below are set by the planning chat; the owner can change them.
 - The look is the owner's own, not Inkwell's.
 
 ## Behaviour
-- Follows the Kindle's light or dark mode. The wallpaper must not turn into a negative. See [ui](ui.md#light-and-dark).
+- Follows the Kindle's light or dark mode. The wallpaper looks the same in both. See [ui](ui.md#light-and-dark).
 - A tapped tile inverts straight away. Redraw only what changed. No animations.
 - (First version; version 2 has no switch.) Tapping **Inktop** in the library opens it. Taking the place of Amazon's home is a separate switch, the library item **Inktop
   Takeover**, off after installing. With it on, Inktop comes back after every app until the next restart. Amazon's home

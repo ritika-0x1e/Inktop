@@ -69,7 +69,7 @@ Read in the code and in KOReader 2026.07 on the Kindle, 2026-12-27. Four program
 6. Load Inktop again, and nothing else. If the new home does not report itself open within a set time, the old version comes back by itself and says so.
 
 Always:
-- Settings, wallpapers, saved pages, commands and Remote's keys are not touched.
+- Settings, wallpapers, saved pages, commands and Remote's keys are not touched. Nor is the list of folders made in Files, on which the [protected places](files.md#protected-places) depend.
 - The version before is kept.
 - An older version is never accepted, except when the owner chooses Go back.
 - Only Inktop is updated: never Amazon's firmware, KOReader, Verso or kTerm.

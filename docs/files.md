@@ -17,8 +17,8 @@ Files reads both folders each time the menu opens, so a new action shows up with
 
 ## On the screen
 Set by the planning chat; the owner can change it.
-- Opens in `/mnt/us`, which is shown as "Kindle". It cannot go above it. `system`, `koreader`, `kmc`, `libkh`, `inktop` and names
-  starting with a dot are hidden, except `inktop/wallpapers` and `inktop/actions`, shown as "Wallpapers" and "Actions".
+- Opens in `/mnt/us`, which is shown as "Kindle". It cannot go above it. Only [allowed places](#protected-places) can be changed; the others are hidden.
+  `inktop/wallpapers` is shown as "Wallpapers", and `inktop/actions` as "Actions", to look at.
 - Top: the folder's name and a Back row. Then rows of 100 px: a sign for the kind, the name, and size and date. Folders first, then by
   name. Previous and Next buttons with "Page 2 of 5" instead of scrolling. Bottom bar: Select, New folder, Close.
 - A tap opens a folder, a picture (full page, Previous and Next) or a text file (in pages, read only, up to 1 MB). Other files show
@@ -30,6 +30,13 @@ Set by the planning chat; the owner can change it.
 - Never follow a link out of `/mnt/us`. When a computer takes the drive, show "The drive is in use by a computer" and touch nothing.
 - Stop ends the action and everything it started.
 
+## Protected places
+Wanted by the owner on 2026-12-27, so that nothing done in Inktop can break an app or the Kindle. It is to be built, see [fixes](fixes.md#2-protected-places).
+- **Can be changed:** `books`, `documents`, `pictures`, Wallpapers, screenshots in the top folder, and folders made with New folder in Files.
+- **Everything else is protected,** also folders of apps that Inktop has never seen, and in `documents` the apps' own `.sh` files and Amazon's folders.
+- One shared function does every change for Files, Gallery and Browser, and refuses at the moment of the action.
+- **Show system files** shows protected places with a lock, to look at only. There is no way to unlock them here. Terminal, Remote and a computer on the cable are not covered.
+
 ## Gallery
 Asked for by the owner on 2026-12-27; details by the planning chat. Built and tested on a laptop on 2026-12-27, not yet tried on the Kindle. It replaces the Wallpaper app; setting a wallpaper becomes one
 of its functions.
@@ -37,9 +44,10 @@ of its functions.
   test, see [fixes](fixes.md). Small pictures are made once and kept in `/tmp`, with a limit on the space.
 - **Grouped by date** (owner), newest first, with date headings, in pages. The date is the picture's own when it has one, else the file's.
 - A tap opens one on the full page. A swipe or Previous and Next show the next one.
-- The menu of a picture: Set as wallpaper, Rotate, Rename, Move or copy, Details (name, size, date, folder), Delete.
+- The title is always Gallery. Messages stand on a small line below it and go by themselves.
+- The menu of a picture: Set as wallpaper, Rotate (a page with a preview, Turn left, Turn right and Save copy), Rename, Move or copy, Details (name, size, date, folder), Delete.
 - A long press starts selecting several, for Delete or Move.
-- Delete always asks first and says how many, or which one. There is no recycle bin, and the question says so. Rotate saves a copy.
+- Delete always asks first and says how many, or which one. There is no recycle bin, and the question says so.
 - It says which picture is the wallpaper. Deleting that one gives the plain page. "No wallpaper" stays possible.
 - **Find wallpapers** uses [Wallhaven](https://wallhaven.cc)'s search, without an account or key.
   - Only on a tap: nothing is sent before the owner searches. Only the words typed go out.

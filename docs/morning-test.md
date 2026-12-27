@@ -38,10 +38,10 @@ Eject, unplug, restart. The folder `inktop-version-2` can be deleted when all is
 | **Remote** in the library, then Close | As always. The window base below it changed, so look at this first |
 | **Inktop** in the library | Nine small tiles, six across: Read, Browser, Files, Gallery, Terminal, Remote, then System, Settings, Kindle. No box behind clock and weather |
 | Nothing, for 2 minutes | Only the clock changes, and nothing of the old time is left |
-| The weather | A line "Updated ..." appears and the rest gets smaller, without a flash. A second tap hides it |
+| The weather | A line "Updated ..." appears without a flash. A second tap hides it. After round 2 of the fixes nothing changes size |
 | **System**, **About Inktop** | Battery, memory, space and the rows. About says Version 0.2 |
 | **System**, **Reader** | Tap it until it says **Verso**, if you use Verso. The row is there only when both readers are installed |
-| Dark mode on and off in Amazon's top panel, with the home open | One full refresh. Dark: white letters, black tiles, a darkened wallpaper, not a negative |
+| Dark mode on and off in Amazon's top panel, with the home open | One full refresh, black tiles. Failed on 2026-12-27: the wallpaper was a negative. After [round 2](fixes.md) it looks the same in both modes |
 | The tile **Kindle**, wait a minute | Amazon's home, and it stays. Tap Inktop: it is back |
 
 ## 4. Always back to Inktop

@@ -26,8 +26,8 @@ Two things that share their data:
 ### Charging
 - Full screen and landscape (owner): the chosen clock style, large, with weekday, date and weather. Which side is up is a setting.
 - Redrawn every minute, only where it changes, with a full refresh now and then.
-- Behind it is the home's own wallpaper (owner), cropped to fill the landscape screen. In light mode it is softened towards white, to about 55% of its strength. In dark mode it is
-  darkened as on the [home](home.md). So clock, date and weather stay readable on any picture. Prepared once for each wallpaper, side and mode, not at every redraw.
+- Behind it is the home's own wallpaper (owner), cropped to fill the landscape screen. It looks the same in
+  light and dark mode, as on the [home](home.md). Clock, date and weather are white or black by the picture behind them, with a thin edge where it is mixed. Prepared once for each wallpaper and side, not at every redraw.
 
 ### On battery
 The dashboard, portrait, from top to bottom:
@@ -58,12 +58,12 @@ For the lock screen on battery and for Daily, on the Kindle and the phone.
 - **Another background** (owner): there is no choice in System. In the Gallery, a picture's menu has **Set as home** and **Set as dashboard**. The dashboard's picture is used on the lock
   screen on battery and in Daily on the Kindle.
   - Old ticking cloth is in the Gallery as a built-in picture, so it can be chosen again. It cannot be deleted. It is drawn, not stored, so it fits every screen.
-  - A photo is faded towards white in light mode and darkened in dark mode, as behind the clock, and prepared once. Pages keep their solid sheet on it.
+  - A photo looks the same in light and dark mode. Text that stands straight on it is white or black by the picture. Pages keep their solid sheet on it.
   - If the photo is deleted or cannot be read, the stripes come back.
   - The phone app always has the stripes. No background is synced.
 - The layout editor shows its column guides only while a widget is moved or resized, and they look different from the stripes.
 - To test on the Kindle: whether thin, light lines stay clean and leave no ghosts.
-- These are the greys the eye sees. The display inverts in dark mode, see [ui](ui.md#light-and-dark).
+- These are the greys the eye sees. On the Kindle the display inverts drawn colours in dark mode, but not pictures, see [ui](ui.md#light-and-dark).
 - Notes (owner): a solid dot in front, no numbers, wrapped, small but readable (33 px at 1072 px wide). Only open notes, in their order, as many as fit. A
   note that is too long for all the space ends with "...".
 - Calendar and expenses always show the present month. The calendar here shows symbols only, never the names of events.
@@ -125,7 +125,7 @@ Every widget can be turned off, and the dashboard can be arranged by dragging an
 **On and off**, on the Kindle and on the phone, in a page **Widgets** that opens from Sync. Each widget has two switches:
 - **Use it.** Off: no tile, no fetching, no health warning, no question about an account. Its data stays and is back when it is turned on again.
 - **On the lock screen.** Off: still in Daily, but not where others can see it.
-- For someone new, only weather, calendar and notes are on. Expenses and LeetCode start off until they are set up.
+- For someone new, weather, calendar, notes and Exercise are on. Expenses and LeetCode start off until they are set up.
 - When a widget is turned off, the others in its row widen, and an empty row closes up.
 - Weekday, date, weather and "Last synced" have fixed places. Of these only the weather can be switched off.
 
@@ -141,7 +141,7 @@ Every widget can be turned off, and the dashboard can be arranged by dragging an
 | Expenses | 4 or 12 |
 | Notes | 12 or 6 |
 
-- Each widget has a few fixed heights. Notes takes the height that is left.
+- Each widget has a few fixed heights, in `apps/daily/shared/layout.json`. Notes takes the height that is left.
 - Widgets never overlap; one that is in the way moves down. **Start layout** goes back.
 - The editor is a live preview: the real data in the Kindle's shape, in light or dark. It is a draft until **Send to Kindle**. The Kindle takes it at its next sync, and the phone then says
   "On the Kindle since 14:30". Before that it says "Waiting for the Kindle".
@@ -211,12 +211,26 @@ dashboard, Daily on the phone, and switching readers.
   [home](home.md#reading-progress-between-readers).
 - It says what somebody reads, so it is personal: never in the repository, a log or a test, and it goes only to the owner's own Drive.
 
+## Privacy and terms
+Asked for by the owner on 2026-12-27. Part of the build that adds the Google sign-in, and online before the first real sign-in.
+- Google asks every public app that is in production for a [home page and a privacy policy](https://support.google.com/cloud/answer/15549049). While its project is in testing, the sign-in
+  [ends after 7 days](https://support.google.com/cloud/answer/15549945), so the project must be **In production**. `drive.file` is not a sensitive permission.
+- Daily gets three public pages beside the app, readable without signing in: a home page that says what Daily is, a privacy policy and terms. The policy is linked from the home page, from Settings and from the
+  README. The owner's two other apps are the model for the wording.
+- **The policy says plainly:** what is kept on the phone, in the user's own Drive, in the Worker (only the sign-in and the Kindle's key) and on the Kindle; what LeetCode, GitHub and Cloudflare get to see; that
+  nothing is sold, used for ads or read by anyone; how to disconnect and how to delete everything; and that Google's rules for its user data are followed.
+- It also says that notes and calendar entries can contain health information, that they are treated like everything else, and that types can be hidden on the lock screen. It names no event type.
+- The contact link is a setting, because other people run their own copy with their own Google project and Worker.
+- **One policy link for each Google project:** Daily shares the project of the owner's expense app, `expense-track`. Google's screen may therefore show that app's name. Proposed: its policy gets a short
+  section that names Daily and links to Daily's policy. That is a change in another repository and **waits for the owner's yes**.
+- Disconnecting in the expense app withdraws Google's permission for the whole project, so Daily may have to connect again. Daily then says so in plain words and loses nothing.
+
 ## Settings
 Nothing that differs from person to person is in the code (owner). There are two kinds:
 
 | | Build settings | Personal settings |
 | --- | --- | --- |
-| What | Worker address, Google client id, folder names, which widgets start on | LeetCode user name, events and event types, weather place, layout, where totals come from |
+| What | Worker address, Google client id, folder names, which widgets start on | LeetCode user name, look, week start, widgets, event types, weather place, where totals come from. Events and the layout are not in this file: they are data, like notes |
 | Example in the repository | `.env.example` | `config.example.json`, neutral |
 | The real one | `.env`, ignored by git; for the phone's deploy, GitHub Actions variables | Typed in the app or imported from a JSON file, then saved in the user's own Drive |
 
@@ -233,7 +247,7 @@ apps/daily/
   kindle/    the Inktop app and the lock screen's widgets
   shared/    data format, example settings, sizes, icons, sample data for tests
 ```
-- Self-contained, with its own tests. A GitHub Actions workflow deploys only `phone/` and runs only when that folder or `shared/` changes.
+- Self-contained, with its own tests. A GitHub Actions workflow deploys only `phone/` and the files of `shared/` that it needs. It starts by hand until the owner says go.
 - Tests: the same sample data through both sides must give the same result, and pictures of each page from both are compared side by side.
 
 ## Change in the expense app

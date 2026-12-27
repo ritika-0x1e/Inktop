@@ -74,5 +74,100 @@ Working on the Kindle, tried by the owner: closing Remote's page, Amazon's home 
   missing one, and an added folder with a reader's folder inside.
 - **Old versions:** an install that keeps the old version puts it in `inktop/old/`, where no app looks. This is done by whoever installs; the install script needs no change now.
 
+## Round 2, from the owner's test on 2026-12-27
+In this order. Each is wanted by the owner; details by the planning chat. Causes marked "read" come from the code, "seen" from the Kindle.
+
+### 1. Dark mode: the theme goes dark, pictures stay as they are
+- **Owner's rule:** "theme should go dark but the pictures dont flip, they should stay as is". This replaces the darkened wallpaper of version 2.
+- **Fault, seen:** in dark mode a dark wallpaper became nearly white, and the white clock and weather on it could not be read.
+- **Cause, seen:** what the owner saw was, pixel for pixel, the file `/tmp/inktop-wallpaper.inv`. `lib/picture.lua` makes it as a negative, because our docs said that the display inverts
+  everything. Text, boxes and tiles do appear inverted. A picture does not. Why is not proven: pictures reach the X server as finished pixels (`gdk_draw_gray_image` into a pixmap in `ui.lua`,
+  `pixmap_of`), the rest as drawing colours.
+- **Rule for pictures:** wallpaper, Gallery with its small pictures, Browser pictures, covers and previews look exactly the same in both modes. No negative, no darkening. The `.inv` files and
+  the darkening go away, also the second file that `picture.lua` writes and the place in `picture_to_file` that reads it.
+- **Rule for the rest:** pages, bars, buttons, tiles and text go dark, as now.
+- **Clock, date and weather on the home:** white or black by the brightness of the picture behind them, with the thin edge on a mixed picture, the same as in light mode. Without a wallpaper the page
+  is black and they are white.
+  - Careful: `lib/paper.lua` answers with roles ("text" or "page"), and the display turns the roles round in dark mode but not the picture. So choose what the eye should see first, and then the role. The edge
+    and the weather's drawing (`weather-view.lua`, `turned`) follow the same choice.
+- **One setting per model** in `device.conf`: does the display invert pictures? No on this one. Nothing else in the code may assume either.
+- **A test page** in `tests/kindle/`, for the owner: text, a box, a picture in a pixmap and one drawn another way, side by side, with what each should look like. The laptop's nested screen does not invert,
+  so a pass there says little. Tests must imitate the Kindle: invert the drawing colours, not the pictures.
+- **To test on the Kindle:** a dark, a light and a mixed wallpaper and none; switching both ways, with the home in front and with an app in front; Gallery and a picture in Browser in both modes; the
+  clock previews and the dashboard preview.
+
+### 2. Protected places
+- **Fault, seen:** Move and Copy in the Gallery offer `kterm`, `verso`, `extensions`, `audible` and `System Volume Information`. Files can change them too. A wrong tap can break an app.
+- **Cause, read:** `fs.list` hides only `system`, `koreader`, `kmc`, `libkh` and `inktop`. `fs.allowed` only asks whether a path is on the drive and has no link in it. `files.lua` and `gallery.lua` each start
+  their own `mv`, `cp` and `rm`.
+- **One shared function** for every move, copy, rename, delete, new folder and paste, used by Files, Gallery and Browser. It refuses at the moment of the action, not only by hiding. Both ends count: what is
+  changed and where it goes. A folder also counts with all that is in it.
+- **A list of what is allowed, not of what is forbidden,** so an app nobody has heard of is safe too:
+  - `books`, `documents`, `pictures` and Wallpapers, with what is in them;
+  - `screenshot*.png` in the top folder: may be moved or deleted;
+  - folders made with New folder in Files, remembered in Inktop's own `state` folder, kept by updates. When one is renamed or moved in Files, the list follows. A folder in the list that is gone is dropped,
+    so that a later app with the same name is not allowed by accident.
+- **Protected inside `documents`:** every `.sh` file, because it is an app's entry in the library, `dictionaries`, `.sdr` folders, and Amazon's own folders.
+  - When a book is moved, renamed or deleted, its `.sdr` folder goes along with it. That is the one exception.
+- The allowed top folders themselves cannot be renamed, moved or deleted.
+- **Move and Copy** list only allowed places. **Files** hides protected places. A switch **Show system files** in the menu of the top folder shows them with a lock: look only. There is no "unlock anyway".
+- Actions such as Zip, Unzip and Save from link follow the same rule: not offered where they would write into a protected place. The owner's own actions run as they are.
+- **Show in Gallery** only reads, so it stays possible for a folder that is not allowed, as long as round 1 does not rule it out. Its pictures can then be looked at, but not deleted, moved or renamed.
+- **Not covered:** Terminal, Remote and a computer on the cable. Say so in About Inktop.
+- **Known consequence:** a folder that somebody copies to the top of the drive with a computer is protected. Its place is inside `books`, `documents` or `pictures`; the message says so.
+- **Test** with a pretended drive that has all of these and an unknown app's folder: every action, both ends, from Files, Gallery and Browser; a changed name such as `Books` or `pictures/../kterm`; a link; a
+  book with its `.sdr`; a damaged or missing list, which allows less and never more.
+
+### 3. Typing is slow
+- **Seen by the owner** on every keyboard. **Read:** for each letter our page is drawn on three times: the key inverted, the text line, the key back. `window:invert` waits for the X server both times, and
+  `window:change` builds the whole page again in memory.
+- **Seen in the Kindle's log:** a tap's press and release often arrive only 0.1 to 15 ms apart, so the press is probably held back. A second finger comes as button 2, so with two thumbs a letter can be lost.
+- **Measure first:** a log of one key press, switched on only for a test: the touch, the action, the drawing done. The owner types the same word before and after.
+- **Then, in this order, measuring after each:**
+  1. Change only the text line, do not build the page again.
+  2. Draw only the new letter and the cursor. When the text moves because it is too long, the line.
+  3. No inverting of the whole key. At most a small mark.
+  4. Letters that come quickly are drawn together.
+  5. No waiting for the X server.
+- **A separate step that can be left out if it fails:** while our keyboard is open, also read the touch device itself, without taking it away from the others. Then the press and a second thumb are seen at once. The
+  device comes from the device settings. No letter may count twice. It lets go when the keyboard closes, the page ends or crashes, or the Kindle sleeps.
+- A quicker refresh mode only if the driver really offers one.
+- Not ours: kTerm's keyboard, and those of the readers and Amazon.
+- **Test:** 20 letters as fast as possible, two overlapping touches, Delete held and tapped, Shift, a text longer than the line, closing while a finger is down.
+
+### 4. Messages stand below the title
+- **Seen:** after deleting, "Deleted ..." takes the place of the title Gallery and stays until the Gallery is opened again. **Cause, read:** `gallery.lua` uses `note or "Gallery"` as title.
+- **Rule:** the title never changes. A message stands on its own small line below it. Room for the line is always kept, so nothing jumps. It goes at the next tap or after about 4 seconds, without drawing the whole page.
+- While pictures are selected, "3 selected" also stands on that line.
+- Look for the same fault in Files, Browser, System and saved commands. An error that needs an answer stays a page of its own.
+
+### 5. Rotate with a preview
+- **Seen:** Rotate turns once to the right and saves a copy at once. Two turns make two copies.
+- **Rule:** Rotate opens a page with the picture and **Turn left**, **Turn right**, **Cancel** and **Save copy**. Turns happen only on the screen, as often as wanted. Save copy makes one copy, turned as shown. The
+  original stays. Back at the start, Save copy is grey and does nothing. Cancel saves nothing.
+- **Test:** all four positions, five turns to the right, left then right, a photo with a rotation in its own data, a full drive.
+
+### 6. Screenshots
+- **Seen:** touching two opposite corners does nothing, on the home and in apps. In the log such touches came as button 1 and button 2, and no screenshot was started.
+- **Tested once on the Kindle:** `screenshot -f <file>` saves the whole screen as a PNG in 1.6 s.
+- **Rule:** System gets **Screenshot in 5 seconds**. System closes, the counting goes on outside the page, and it works over any app. It saves `/mnt/us/screenshot_<date and time>.png`, which the Gallery shows. No
+  message and no flash inside the picture. A second tap while it counts starts it again, never two.
+- While the Kindle is locked or a computer has the drive, nothing is saved, and System says so the next time it opens.
+- **To test on the Kindle:** over the home, Verso, kTerm and Amazon's home.
+- **After that, only if a test shows the places of both fingers reliably:** two opposite corners in our own pages.
+
+### 7. The weather on the home keeps one size
+- **Owner:** the small size is right. **Rule:** always the small sizes in `weather-view.lua`: degrees 96, picture 96, words 34, with or without the line "Updated". A tap shows and hides only that line.
+  Nothing changes size or moves.
+
+### 8. The Gallery's icon is a hanging frame
+- Chosen by the owner. The drawing is in [design/icons/gallery.svg](design/icons/gallery.svg), already replaced by the planning chat. The home's tile and the title of every Gallery page use this one file.
+- **Test:** it looks right in the tile and in the title, light, dark and tapped. Whatever still draws the old one is gone.
+
+### 9. The clock is too close to the status bar
+- **Rule:** a clear gap of about 24 px at 1072 px wide between the status bar and the real top of the digits, in all four clock styles. Measure the drawn digits, not the font's line. Date and weather move with the
+  clock and stay lined up with it.
+- The grid does not move. The **Done** button of moving tiles must not cover the weather's lowest line. If something does not fit, say so in the log and do not move the grid.
+
 ## Later rounds
 New faults are added here by the planning chat.

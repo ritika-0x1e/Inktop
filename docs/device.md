@@ -23,11 +23,16 @@
   popups that keep the status bar and take touches. Results are in [ui.md](ui.md).
 - The library launcher prints "Done running" and a script's output itself, unless the script has the line `# DontUseFBInk`. It stays
   in front until the script ends.
-- Dark mode inverts the whole display. It is `epdcMode` of `com.lab126.winmgr`, readable and writable: `Y8` off, `Y8INV` on. Event: `nightModeStateChanged`.
+- Dark mode inverts what programs draw with colours, such as text and boxes, also in our windows. A picture that our page hands over as finished pixels is **not** inverted: compared pixel by
+  pixel on 2026-12-27. Why is not known. The setting is `epdcMode` of `com.lab126.winmgr`, readable and writable: `Y8` off, `Y8INV` on. Event: `nightModeStateChanged`.
   - The window manager does the whole switch when it is written: it changes the screen, saves the choice, redraws and sends the event. Amazon's home app contains
     the same names and listens to the same event, so its quick panel should agree. Read from the files on 2026-12-27; writing it ourselves is not tried yet.
   - Amazon's quick panel opened from the top bar over our test window, which kept the status bar. Our home uses the same kind of window; the owner switched dark mode from it on 2026-12-27 with
     our home open, and it worked.
+- Touches, from the Kindle's own log on 2026-12-27: button 1 is the finger. After 0.5 s of holding, button 9 goes down and up at once. Swipes come as buttons 3, 4 and 5. A second finger seems to be
+  button 2. The press of a quick tap often arrives only 0.1 to 15 ms before its release.
+- Screenshots: `/usr/sbin/screenshot -f <file>` saves the whole screen as a grey PNG in 1.6 s, tested once. Without `-f` it saves `/mnt/us/screenshot_<date>.png`. The touch of two opposite corners did
+  not start it.
 - `eips` paints on the screen but is not a window: touches reach the app underneath.
 - Asking `com.lab126.appmgrd` to start `app://com.lab126.booklet.home` brings Amazon's home back.
 - `volumd` starts the cable's network driver with `modprobe g_ether`. The firewall already lets everything in over `usb0`.

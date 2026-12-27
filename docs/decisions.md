@@ -32,12 +32,15 @@ All by the owner unless marked "proposed".
 | 2026-12-27 | Home icons: the line drawings. Clock, weather and separate tiles stay as they are |
 | 2026-12-27 | No Dark mode switch in Inktop: the one in Amazon's quick panel is enough |
 | 2026-12-27 | Home: small square tiles on a grid, six across and as many rows as fit, moved by dragging. Replaces four in a row and the centred block. The owner approved the picture, with the start layout and the name Kindle |
-| 2026-12-27 | Weather: no flash on a tap; the time of the update is hidden until tapped, and the rest fills the space |
+| 2026-12-27 | Weather: no flash on a tap; the time of the update is hidden until tapped. After testing: always the small size, nothing grows |
 | 2026-12-27 | The Settings icon is a gear, similar to Amazon's |
 | 2026-12-27 | No box behind the clock and weather, also in dark mode |
 | 2026-12-27 | Clock styles Bold (default), Dots, Dial and Classic, changed only in System with previews while choosing, the same clock on the home and the dashboard |
-| 2026-12-27 | Dark mode must look clearly different: darkened wallpaper, white clock and weather, black tiles. The owner approved the picture of the home |
+| 2026-12-27 | Dark mode: black tiles and pages. Its darkened wallpaper was replaced the same day, see the next line |
+| 2026-12-27 | After testing: in dark mode the theme goes dark, and pictures and the wallpaper stay exactly as they are |
 | 2026-12-27 | Gallery grouped by date, with delete and the other usual options |
+| 2026-12-27 | Gallery: its icon is a hanging frame, its title never changes, messages stand below it, and Rotate has a preview before it saves a copy |
+| 2026-12-27 | Program and system folders are protected from changes in Inktop, because the release is for other people too. Details in [files.md](files.md#protected-places) |
 
 ## Set by the planning chat, the owner can change them
 | Date | Choice |
