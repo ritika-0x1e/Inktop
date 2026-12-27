@@ -17,8 +17,8 @@ return {
     head = 130,                             -- where the line below a page's title stands
     popup_border = 8,
     popup_width = 960,
-    -- Colours by role, 0 black to 1 white. Screens always use "light": in dark mode the Kindle inverts the whole display by itself,
-    -- and drawing with "dark" would turn it back.
+    -- Colours by role, 0 black to 1 white. Screens always use "light": in dark mode the Kindle's display inverts what is drawn with colours,
+    -- and drawing with "dark" would turn it back. "dark" is for a drawing that goes into a picture file, see ui.to_file: pictures are not inverted.
     light = { page = 1, text = 0, border = 0, main = 0, main_text = 1, faint = 0.6 },
     dark = { page = 0, text = 1, border = 1, main = 1, main_text = 0, faint = 0.4 },     -- faint: lines between rows
 }

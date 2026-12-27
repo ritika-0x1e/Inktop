@@ -36,3 +36,9 @@ inktop/icons/file-text.svg
 inktop/icons/file-image.svg
 inktop/icons/file-archive.svg
 inktop/icons/file-book.svg
+inktop/files/may-write.lua
+inktop/lib/places.lua
+inktop/icons/lock.svg
+inktop/lib/message.lua
+inktop/gallery/turn.lua
+inktop/gallery/rotate-page.lua

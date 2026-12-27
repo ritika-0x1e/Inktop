@@ -11,7 +11,10 @@ uninstall_part home
 old_items
 rm -f "${DRIVE:?}/inktop/home.log" "${DRIVE:?}/inktop/home.log.new"
 if [ -f "$DRIVE/inktop/settings.conf" ]; then
-    if ask "Also remove the settings, with the place for the weather?"; then rm -f "${DRIVE:?}/inktop/settings.conf"; else echo "Settings kept in inktop/settings.conf."; fi
+    if ask "Also remove the settings, with the place for the weather and the list of folders you made at the top?"; then
+        rm -f "${DRIVE:?}/inktop/settings.conf" "${DRIVE:?}/inktop/state/made-folders"          # the list only: the folders themselves stay
+        rmdir "$DRIVE/inktop/state" 2>/dev/null
+    else echo "Settings kept in inktop/settings.conf."; fi
 fi
 if [ -d "$DRIVE/inktop/wallpapers" ]; then
     if ask "Also remove all wallpapers in inktop/wallpapers?"; then rm -rf "${DRIVE:?}/inktop/wallpapers"; else echo "Wallpapers kept in inktop/wallpapers."; fi

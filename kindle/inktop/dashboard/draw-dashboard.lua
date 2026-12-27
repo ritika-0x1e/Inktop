@@ -1,6 +1,6 @@
 -- Draws the dashboard into a file: a grey picture as large as the screen. No page opens and nothing is put on the lock screen.
 -- Usage: luajit draw-dashboard.lua <picture> [<small picture> <how much smaller, such as 0.7> [<wallpaper, made ready by lib/paper.lua>]]
--- In dark mode it is drawn like every page: the display turns black and white around, so the file holds the opposite.
+-- In dark mode the cards and the text are dark and the wallpaper is as it is: the file holds what the eye should see, see ui.to_file.
 -- It writes what is on the picture as text to its output.
 local here = arg[0]:match("^(.*)/[^/]*$") or "."
 package.path = here .. "/?.lua"
@@ -31,13 +31,13 @@ local function draw(p)
     if picture then p:picture(picture, 0, 0) end
 
     -- The clock and the weather, in the same places as on the home
-    for _, part in ipairs(clock.parts(ui, clock.style(settings), now, px(56), px(100))) do
+    for _, part in ipairs(clock.parts(ui, clock.style(settings), now, px(56), px(100 + clock.GAP))) do
         said[#said + 1] = part.text; part.draw(p, paper.look(ui, picture, px(56), px(126), px(460), px(206)))
     end
     if report then
         weather_view.shown = true            -- with the time it is from
         weather_view.put(ui, { put = function(_, i) said[#said + 1] = "weather " .. i.key; i.paint(p) end }, { here = here, report = report, place = true, clock = os.time(),
-            look = paper.look(ui, picture, px(600), px(126), px(416), px(206)), Y = px })
+            look = paper.look(ui, picture, px(600), px(126), px(416), px(206)), Y = function(n) return px(n) + clock.shift(ui, clock.style(settings)) end })
     end
 
     -- As one block from the top; without a book the month stands in the middle of the space
@@ -85,6 +85,5 @@ end
 local good = ui.to_file(arg[1], width, height, 1, draw)
 local words = table.concat(said, "\n")
 if good and arg[2] then good = ui.to_file(arg[2], width, height, tonumber(arg[3]), draw) end
-if good and arg[2] and ui.inverted then good = kindle.write(arg[2] .. ".inv", kindle.read(arg[2])) end          -- ui.lua shows this one in dark mode
 print(words)
 os.exit(good and 0 or 1)

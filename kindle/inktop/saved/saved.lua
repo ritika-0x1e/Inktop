@@ -49,7 +49,7 @@ local function run(c, answer)
     local stop = running.start({ ui = ui, script = c.path, answer = answer, done = function(code, said)
         over, stop_running = true, nil
         if view == away then return end
-        show(screens.text(ui, { icon = ICON, title = c.name .. (code == 0 and "" or code == -1 and ": stopped" or ": did not work"), mono = true, close = home, change = change,
+        show(screens.text(ui, { icon = ICON, title = c.name, line = code ~= 0 and (code == -1 and "Stopped" or "Did not work") or nil, mono = true, close = home, change = change,
             text = said:find("%S") and said or code == 0 and "Done. It said nothing." or "It said nothing. Its result was " .. code .. ".",
             again = not c.confirm and not c.ask and { "Run again", function() run(c) end } or nil }))
     end })

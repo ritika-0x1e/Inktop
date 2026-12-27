@@ -20,7 +20,7 @@ needs_home() {  # of the same version: the parts share files with it
 installed() { [ -f "${DRIVE:?}/inktop/parts/$1.txt" ]; }
 
 old_items() {  # library items of earlier versions and of our checks. Only files that say they are ours
-    for item in "Inktop Takeover" "Kindle Check" "Remote Check" "Window Test"; do
+    for item in "Inktop Takeover" "Kindle Check" "Remote Check" "Window Test" "Dark Mode Test" "Typing Test" "Full Refresh Test"; do
         case "$1" in update) [ "$item" = "Inktop Takeover" ] || continue ;; esac        # an update leaves a check that is in use
         f="${DRIVE:?}/documents/$item.sh"
         if [ -f "$f" ] && grep -qx "# Author: inktop" "$f"; then rm -f "$f" || stop "Could not remove $item."; fi

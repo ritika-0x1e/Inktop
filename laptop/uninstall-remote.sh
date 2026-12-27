@@ -13,7 +13,8 @@ done
 if ! ls "$DRIVE"/inktop/parts/*.txt > /dev/null 2>&1; then         # otherwise the home and other parts still use these
     for f in inktop/device.conf inktop/ui/ui.lua inktop/ui/style.lua; do rm -f "${DRIVE:?}/${f:?}" || exit 1; done
 fi
-for f in "documents/Kindle Check.sh" "documents/Remote Check.sh" "documents/Window Test.sh"; do        # our checks, if they were used
+for item in "Kindle Check" "Remote Check" "Window Test" "Dark Mode Test" "Typing Test" "Full Refresh Test"; do        # our checks, if they were used
+    f="documents/$item.sh"
     if [ -f "$DRIVE/$f" ] && grep -qx "# Author: inktop" "$DRIVE/$f"; then rm -f "${DRIVE:?}/${f:?}" || exit 1; fi
 done
 rm -f "${DRIVE:?}/inktop/check.txt" "${DRIVE:?}/inktop/check-remote.txt" "${DRIVE:?}/inktop/ui/window-test.lua"

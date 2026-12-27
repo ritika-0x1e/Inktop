@@ -24,6 +24,9 @@ void gtk_widget_show(void *);
 void gtk_widget_queue_draw_area(void *, int, int, int, int);
 void *gtk_widget_get_window(void *);
 void gdk_window_get_geometry(void *, int *, int *, int *, int *, int *);
+int gdk_window_get_origin(void *, int *, int *);
+typedef struct { int x, y, width, height; } inktop_rectangle;
+void pango_layout_get_pixel_extents(void *, inktop_rectangle *, inktop_rectangle *);
 void gdk_flush(void);
 void *cairo_image_surface_create(int, int, int);
 void *cairo_create(void *);
@@ -37,6 +40,7 @@ void *gdk_cairo_create(void *);
 void gdk_window_process_all_updates(void);
 void *gdk_display_get_default(void);
 void gdk_display_sync(void *);
+void gdk_display_flush(void *);
 int gdk_screen_width(void);
 int gdk_screen_height(void);
 unsigned long g_signal_connect_data(void *, const char *, void *, void *, void *, int);
@@ -104,6 +108,9 @@ int getpid(void);
 int close(int);
 int usleep(unsigned int);
 int fcntl(int, int, ...);
+int open(const char *, int, ...);
+int ioctl(int, unsigned long, ...);
+typedef struct { uint32_t top, left, width, height, waveform, mode, marker; int temperature; uint32_t flags; int dither, bits; uint32_t other[7], black_white, grey; } inktop_refresh;
 ]]
 local gtk, gdk = ffi.load("libgtk-x11-2.0.so.0"), ffi.load("libgdk-x11-2.0.so.0")
 local gobject, glib = ffi.load("libgobject-2.0.so.0"), ffi.load("libglib-2.0.so.0")
@@ -186,7 +193,10 @@ local function wake_up()
     end
 end
 local lock_turn = 0
-local function set_locked(yes) lock_turn = lock_turn + 1; locked = yes; wake_up() end
+local function set_locked(yes)
+    lock_turn = lock_turn + 1; locked = yes; wake_up()
+    if yes and main_page and main_page.raw then main_page.raw.close() end
+end
 local function watch_lock()                 -- only waits. The shell around it ends the waiting program when the page is gone, however it went
     lock_watched = true
     local _, from = spawn("lipc-wait-event -m -s 0 com.lab126.powerd goingToScreenSaver,outOfScreenSaver 2> /dev/null < /dev/null & w=$!; exec >&-; read x; kill $w 2> /dev/null")
@@ -319,7 +329,7 @@ local function draw_button(cr, b)
     if b.flat then                          -- only its text; what matters most stands in a filled shape
         local filled = (b.main or false) ~= (b.pressed or false)
         if filled then rounded(cr, b.x + px(6), b.y + px(16), b.w - px(12), b.h - px(32), px(style.corner)); ink(cr, "main"); cairo.cairo_fill(cr) end
-        ink(cr, filled and "main_text" or "text")
+        ink(cr, b.off and "faint" or filled and "main_text" or "text")
         return with_layout(cr, b, function(layout, w, h)
             cairo.cairo_move_to(cr, b.x + math.floor((b.w - w) / 2), b.y + math.floor((b.h - h) / 2))
             pangocairo.pango_cairo_show_layout(cr, layout)
@@ -339,6 +349,18 @@ end
 
 -- Free parts -----------------------------------------------------------------------------------------------------------
 -- A grey picture made by lib/picture.lua: its size on a line, then one byte a pixel. It is kept by the X server, not here.
+-- Its file holds what the eye should see, in dark mode too: a picture stays as it is. On a Kindle whose display turns pictures round in dark mode,
+-- like everything else that is drawn, it is handed over the other way round. device.conf says which kind this is, and only this place asks.
+local device_text
+local function device(name)
+    if not device_text then
+        local f = io.open(((arg and arg[0] or ""):match("^(.*)/[^/]*$") or ".") .. "/device.conf")
+        device_text = "\n" .. (f and f:read("*a") or "")
+        if f then f:close() end
+    end
+    return device_text:match("\n" .. name .. "=([%w-]+)")
+end
+local function negative() return device("DISPLAY_INVERTS_PICTURES") == "yes" and ui.inverted or false end
 local pictures = {}                         -- path -> { w, h, pixmap, inverted }
 function ui.forget_picture(path)
     if pictures[path] and pictures[path].pixmap then gobject.g_object_unref(pictures[path].pixmap) end
@@ -351,16 +373,17 @@ function ui.picture_size(path)
     return tonumber(w), tonumber(h)
 end
 local function pixmap_of(path, widget)
-    local inverted = ui.inverted or false
+    local inverted = negative()
     local p = pictures[path]
     if p and p.inverted == inverted then return p end
     ui.forget_picture(path)
     local w, h = ui.picture_size(path)
-    local f = w and w * h > 0 and w <= 4096 and h <= 4096 and io.open(inverted and path .. ".inv" or path, "rb")
+    local f = w and w * h > 0 and w <= 4096 and h <= 4096 and io.open(path, "rb")
     if not f then return nil end
     local data = f:read("*a"); f:close()
     local start = #string.format("P5\n%d %d\n255\n", w, h)
     if #data ~= start + w * h then return nil end
+    if inverted then data = data:sub(1, start) .. data:sub(start + 1):gsub(".", function(c) return string.char(255 - c:byte()) end) end
     local target = gtk.gtk_widget_get_window(widget)
     p = { w = w, h = h, inverted = inverted, pixmap = gdk.gdk_pixmap_new(target, w, h, -1) }
     local gc = gdk.gdk_gc_new(p.pixmap)
@@ -412,7 +435,7 @@ function painter:box(x, y, w, h, look)      -- look: fill and border (roles), li
 end
 local function picture_to_file(cr, path, x, y)          -- for ui.to_file, where there is no window: white through the picture, onto black
     local w, h = ui.picture_size(path)
-    local f = w and w * h > 0 and w <= 4096 and h <= 4096 and io.open(ui.inverted and path .. ".inv" or path, "rb")
+    local f = w and w * h > 0 and w <= 4096 and h <= 4096 and io.open(path, "rb")
     if not f then return false end
     local data = f:read("*a"); f:close()
     local start, stride = #string.format("P5\n%d %d\n255\n", w, h), math.ceil(w / 4) * 4
@@ -453,21 +476,31 @@ function painter:icon(shapes, x, y, size, edge)         -- shapes from lib/icons
     end
     cairo.cairo_restore(cr)
 end
+function ui.ink_top(t)                      -- how far below the top of its line a text really starts to be black, in real pixels
+    ui.ruler = ui.ruler or cairo.cairo_create(cairo.cairo_image_surface_create(2, 1, 1))
+    local ink = ffi.new("inktop_rectangle")
+    with_layout(ui.ruler, t, function(layout) pango.pango_layout_get_pixel_extents(layout, ink, nil) end)
+    return ink.y
+end
 function ui.measure(t)                      -- width and height of a text, in real pixels
     ui.ruler = ui.ruler or cairo.cairo_create(cairo.cairo_image_surface_create(2, 1, 1))
     local w, h
     with_layout(ui.ruler, t, function(_, a, b) w, h = a, b end)
     return w, h
 end
--- A grey picture in a file instead of on the screen, in the same form as lib/picture.lua's. draw(p) works on width x height pixels;
+-- A grey picture in a file instead of on the screen, in the same form as lib/picture.lua's: what the eye should see, so in dark mode in dark colours.
+-- draw(p) works on width x height pixels;
 -- the file is that times factor. Whole or not at all; returns true when it is there.
 function ui.to_file(path, width, height, factor, draw)
     local w, h = math.floor(width * factor), math.floor(height * factor)
     local surface = cairo.cairo_image_surface_create(1, w, h)           -- 1: four bytes a pixel
     local cr = cairo.cairo_create(surface)
     cairo.cairo_scale(cr, factor, factor)
+    local before = ui.colours
+    ui.colours = ui.inverted and style.dark or style.light
     ink(cr, "page"); cairo.cairo_paint(cr)
     draw(setmetatable({ cr = cr }, painter))
+    ui.colours = before
     cairo.cairo_destroy(cr); cairo.cairo_surface_flush(surface)
     local data, stride = cairo.cairo_image_surface_get_data(surface), cairo.cairo_image_surface_get_stride(surface)
     local f = data ~= nil and io.open(path .. ".new", "wb")
@@ -506,6 +539,7 @@ function window:picture(width, height, keep, draw) add(self.items, { picture = d
 -- A page that uses these sets window.compose(window, width, height), which adds all parts and runs again when the size changes.
 function window:put(item) item.free = true; add(self.items, item) end
 function window:button(label, fn) add(self.buttons, { label = label, size = style.text, fn = fn }) end       -- in the bottom bar, from the left
+function window:off(label) add(self.buttons, { label = label, size = style.text, off = true, fn = function() end }) end          -- there, but grey: it does nothing now
 function window:main(label, fn) add(self.buttons, { label = label, size = style.text, fn = fn, main = true }) end    -- the same, filled
 
 local ruler                                 -- a drawing nobody sees, to measure text with
@@ -560,7 +594,7 @@ local function looks(self)                  -- what is on the page and where, as
     for _, group in ipairs({ self.items, self.buttons }) do
         for _, i in ipairs(group) do
             if i.y then
-                local key = table.concat({ i.x, i.y, i.w, i.h, i.size or "", tostring(i.mono), tostring(i.bold), tostring(i.main),
+                local key = table.concat({ i.x, i.y, i.w, i.h, i.size or "", tostring(i.mono), tostring(i.bold), tostring(i.main), tostring(i.off),
                     i.value or "", i.key or i.label or tostring(i) }, "|")
                 list[key] = i
             end
@@ -573,7 +607,7 @@ end
 local function tappable(self)
     local list = {}
     for _, i in ipairs(self.items) do if i.fn or i.grab then list[#list + 1] = i end end
-    for _, b in ipairs(self.buttons) do list[#list + 1] = b end
+    for _, b in ipairs(self.buttons) do if not b.off then list[#list + 1] = b end end
     return list
 end
 function window:settle(ms)                  -- no taps for a moment: a finger on its way must not hit something that has just appeared
@@ -604,6 +638,7 @@ function window:change(build)
     end
     if not self.width then return end       -- not open yet
     self:place(self.width, self.height, true)
+    if self.raw and not self.typing then self.raw.close() end
     if (same ~= #tappable(self) or same ~= #old) and not self.steady then self:settle(style.settle) end
     local after = looks(self)
     local function redraw(r) self:redraw(r.x, r.y, r.w, r.h) end
@@ -709,9 +744,68 @@ function window:at(x, y)
     end
 end
 
+local moment = ffi.new("inktop_time")
+-- Typing. What it gained was measured step by step, and INKTOP_TYPING_STEP takes the later steps away again: see the build log, "Fixes, round 2".
+--   1 only the text line is drawn again   2 only the new letter and the cursor   3 a small mark on a key, not all of it inverted
+--   4 letters that come quickly are drawn together   5 the page does not wait for the X server
+ui.typing_step = tonumber(os.getenv("INKTOP_TYPING_STEP") or "") or 5
+-- With INKTOP_TYPING_LOG=<file> each touch of a key is written down, in milliseconds: when the X server saw it, when it got here, and what followed
+local typing_log = os.getenv("INKTOP_TYPING_LOG") and io.open(os.getenv("INKTOP_TYPING_LOG"), "a")
+local function note_time(what, more)
+    if not typing_log then return end
+    ffi.C.clock_gettime(1, moment)          -- the X server counts by this clock
+    typing_log:write(string.format("%.2f\t%s\t%s\n", tonumber(moment.sec) * 1000 + tonumber(moment.nsec) / 1e6, what, more or "")); typing_log:flush()
+end
+ui.note_time = note_time
+local function out_now()                    -- what was drawn goes to the X server now
+    gdk.gdk_window_process_all_updates()
+    local display = gdk.gdk_display_get_default()
+    if ui.typing_step >= 5 then gdk.gdk_display_flush(display) else gdk.gdk_display_sync(display) end
+end
+function window:part(item, key, x, w)       -- something in this part of the page changed, only between x and x + w: not worth a new look at the whole page
+    item.key = key
+    hook("placed", self)
+    self:redraw(x, item.y, w, item.h)
+    if ui.typing_step >= 3 then gdk.gdk_window_process_all_updates() end          -- before the mark on the key, or the display gets one large area around both
+end
+function window:drop(item)                  -- takes a part off the page, and draws only its place again
+    for n, i in ipairs(self.items) do if i == item then table.remove(self.items, n); hook("placed", self); return self:redraw(i.x, i.y, i.w, i.h) end end
+end
+function window:out() out_now() end
+function window:has(item) for _, i in ipairs(self.items) do if i == item then return true end end; return false end
+
+function window:origin()                    -- where the window is on the screen
+    local x, y = ffi.new("int[1]"), ffi.new("int[1]")
+    gdk.gdk_window_get_origin(gtk.gtk_widget_get_window(self.widget), x, y)
+    return x[0], y[0]
+end
+-- The keyboard may also read the touch screen itself, see lib/touch.lua: raw is its reader, and raw_press what it calls. The same rules as for a press from GTK
+function window:takes_raw()
+    if not lock_watched then watch_lock() end
+    return self.typing and self.front ~= false and (self.seen or 0) == 0 and not locked and not ui.ended and not self.gone
+end
+function window:raw_press(x, y)             -- true when a key acted
+    if self.closing or not self.shown or (self.unsettled or 0) > 0 or self.deaf and self.deaf() then return false end
+    local b = self:at(x, y)
+    if not b or not b.mark then return false end
+    note_time("touch", b.key .. "\traw")
+    if self.touched then self.touched() end
+    b.fn(); note_time("action"); self:invert(b, true); self:unmark(b); note_time("done")
+    return true
+end
+
 function window:invert(b, pressed)          -- draw it now, not when GTK gets round to it
     b.pressed = pressed
+    if b.mark then
+        self:redraw(b.x + b.mark.x, b.y + b.mark.y, b.mark.w, b.mark.h)
+        return out_now()
+    end
     if not b.plain then self:renew(b) end
+end
+function window:unmark(b)                   -- a little later, together with what comes then: one drawing less for each letter
+    b.marked = (b.marked or 0) + 1
+    local mine = b.marked
+    ui.after(150, function() if b.marked == mine and b.pressed and self.down ~= b and not self.gone and not ui.ended then self:invert(b, false) end end)
 end
 function window:renew(b)                    -- this part again, at once, after something about it was changed
     self:redraw(b.x, b.y, b.w, b.h)
@@ -760,6 +854,7 @@ function window:show(hidden)                 -- hidden: made ready, and shown la
         self:show_area(e.area)
         self:drawn_whole(e)
         hook("drawn", self, e.area)
+        if typing_log then note_time("drawn", e.area.x .. " " .. e.area.y .. " " .. e.area.width .. " " .. e.area.height) end
         if not self.shown then
             self.shown = true
             if self.popup then self:settle(2 * style.settle) end    -- it comes unasked, perhaps under a finger
@@ -769,18 +864,28 @@ function window:show(hidden)                 -- hidden: made ready, and shown la
     end)
     -- Only button 1 is a finger. While one is held the Kindle also sends button 9, down and up, as its own sign for "held": taken for a touch, that was a tap.
     connect(w, "button-press-event", "int (*)(void *, GdkEventButton *, void *)", function(_, e)
+        if e.button == 2 and e.type == 4 and self.raw then self.raw.press(e.x, e.y, true) end          -- a second finger: only to pair it with what the touch screen said
         if e.button ~= 1 then return true end
         if locked then set_locked(false) end                            -- somebody is here, whatever was heard
         if e.type ~= 4 or self.closing or not self.shown or (self.unsettled or 0) > 0 or self.deaf and self.deaf() then return true end        -- 4: a first press, not a double tap
+        if self.touched then self.touched() end                         -- see lib/message.lua
+        if self.raw and self.raw.press(e.x, e.y) then return true end          -- this key has acted already
         local b = self:at(e.x, e.y)
+        if b and b.mark and not self.raw and self.want_raw then self.want_raw() end
         hook("touch", self, e.x, e.y, e.time, b)
+        if b and b.quick then note_time("touch", b.key .. "\t" .. e.time) end
         if self.down then self:invert(self.down, false); self.down = nil end        -- a second finger
         if self.drag then return true end                                           -- a second finger does not end a drag
         self.from_x, self.from_y = e.x, e.y
         if b and b.grab then self.drag = b.grab(e.x, e.y); return true end
         if b then
-            self.down = b; self:invert(b, true); hook("inverted", self, b)
-            if b.quick then b.fn() end
+            self.down = b
+            if b.mark then b.marked = (b.marked or 0) + 1; b.fn(); note_time("action"); self:invert(b, true)
+            else
+                self:invert(b, true); hook("inverted", self, b)
+                if b.quick then b.fn(); note_time("action") end
+            end
+            if b.quick and typing_log then note_time("done"); ui.after(1, function() note_time("free") end) end
             if b.hold then
                 self.touch = (self.touch or 0) + 1
                 self.touch_x, self.touch_y = e.x, e.y
@@ -812,7 +917,10 @@ function window:show(hidden)                 -- hidden: made ready, and shown la
         self.from_x = nil
         if not b then return true end
         self.down, self.touch = nil, (self.touch or 0) + 1
-        if b.quick then self:invert(b, false)
+        if b.quick then
+            note_time("lifted")
+            if b.mark then self:unmark(b) else self:invert(b, false) end
+            note_time("lifted, done")
         elseif self:at(e.x, e.y) == b then
             self.closing = true
             ui.after(150, function()                                    -- long enough to see the button invert
@@ -842,6 +950,7 @@ function window:show(hidden)                 -- hidden: made ready, and shown la
             local before = self.front
             self.mapped, self.seen = mapped, seen
             self.front = mapped and seen < 2
+            if self.raw and not self:takes_raw() then self.raw.close() end
             if self.front then self.unseen = false end
             if self.front == before then return end
             if self.on_cover then self.on_cover(self.front) end
@@ -896,11 +1005,46 @@ function ui.read_dark_mode()
     if p then p:close() end
     return value ~= "" and value ~= "Y8", value
 end
-function ui.set_inverted(inverted, win)     -- the screen itself inverts text and buttons; only kept pictures are drawn again
+function ui.set_inverted(inverted, win)     -- the display itself inverts what is drawn with colours
     ui.inverted = inverted
     if win and win.widget and win.width then win:redraw(0, 0, win.width, win.height) end
 end
-local moment = ffi.new("inktop_time")
+-- One full refresh of the glass. E-ink keeps a faint trace of what was drawn fast, and only this takes it away. It flashes once and draws nothing of its own.
+-- Ask for it after the last drawing has reached the screen, never while a finger draws. FULL_REFRESH in device.conf names the way:
+--   driver: the screen driver updates everything from what is in its memory. driver-turned: the same, but in dark mode it is told to invert.
+--   eips: Amazon's program prints an empty text with a full update.  no: never.
+-- Returns the way that was asked, or nil and why not. Asked is not yet seen: only the eye can tell. way: only for the test page.
+function ui.refresh_request(width, height, turned)          -- as the driver's mxcfb.h describes it for this board. The number has the size in it, so a driver with another form refuses
+    local r = ffi.new("inktop_refresh")
+    r.width, r.height, r.waveform, r.mode, r.temperature = width, height, 2, 1, 0x1000        -- 16 greys, full, the measured temperature
+    r.marker, r.black_white, r.grey, r.flags = 1, 1, 2, turned and 1 or 0
+    return 0x40000000 + ffi.sizeof(r) * 65536 + 0x462E, r
+end
+local function driver_refresh(turned)
+    local fd = ffi.C.open((os.getenv("INKTOP_ROOT") or "") .. "/dev/fb0", 0x80002)            -- to read and write; programs started later do not get it
+    if fd < 0 then return nil, "the screen driver cannot be opened" end
+    local screen = ffi.new("uint32_t[40]")  -- it begins with the width and height that can be seen
+    local why
+    if ffi.C.ioctl(fd, 0x4600ULL, screen) ~= 0 or screen[0] == 0 or screen[1] == 0 then why = "the screen driver does not say how large it is"
+    else
+        local number, request = ui.refresh_request(screen[0], screen[1], turned)
+        if ffi.C.ioctl(fd, ffi.cast("unsigned long", number), request) < 0 then why = "the screen driver refused, error " .. ffi.errno() end
+    end
+    ffi.C.close(fd)
+    return not why, why
+end
+function ui.full_refresh(way)
+    way = way or device("FULL_REFRESH") or "no"
+    gdk.gdk_window_process_all_updates(); gdk.gdk_display_sync(gdk.gdk_display_get_default())
+    if way == "driver" or way == "driver-turned" then
+        local done, why = driver_refresh(way == "driver-turned" and ui.inverted)
+        return done and way or nil, why
+    elseif way == "eips" then                -- it does not wait for the answer; a failure is said in the log
+        os.execute("(eips -f '' || echo 'full refresh: eips failed' >&2) < /dev/null > /dev/null &")
+        return way
+    end
+    return nil, "switched off in device.conf"
+end
 function ui.now()                           -- seconds since the Kindle started, also counting sleep, as in /proc/uptime
     ffi.C.clock_gettime(7, moment); return tonumber(moment.sec) + tonumber(moment.nsec) / 1e9
 end
@@ -929,6 +1073,15 @@ function ui.listen(fd, fn, closed)          -- fn(line) for every line that arri
     end)
     id = gdk.gdk_input_add(fd, 1, cb, nil)
 end
+function ui.watch(fd, fn)                   -- fn() whenever there is something to read. Returns the function that ends it; the caller closes fd
+    local cb = ffi.cast("void (*)(void *, int, int)", function()
+        local ok, err = xpcall(fn, debug.traceback)
+        if not ok then io.stderr:write(tostring(err), "\n"); os.exit(1) end
+    end)
+    local id = gdk.gdk_input_add(fd, 1, cb, nil)
+    return function() gdk.gdk_input_remove(id); ui.after(1000, function() cb:free() end) end
+end
+function ui.screen_size() return gdk.gdk_screen_width(), gdk.gdk_screen_height() end
 function ui.run() gtk.gtk_main() end
 function ui.quit() ui.ended = true; gtk.gtk_main_quit() end
 return ui

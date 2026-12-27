@@ -1,5 +1,5 @@
--- Writes a copy of a picture, turned a quarter to the right. A program of its own, without rights, because the picture may come from a stranger.
--- Usage: luajit rotate.lua <picture> <result>          writes <result>.new: a JPEG for a JPEG, else a PNG
+-- Writes a copy of a picture, turned by quarters to the right. A program of its own, without rights, because the picture may come from a stranger.
+-- Usage: luajit rotate.lua <picture> <result> <quarters>          writes <result>.new: a JPEG for a JPEG, else a PNG
 -- Exit code: 0 done, 2 not a JPEG, PNG or GIF, 3 too large, 1 anything else.
 local here = arg[0]:match("^(.*)/[^/]*$") or "."
 package.path = here .. "/?.lua"
@@ -34,7 +34,7 @@ end
 local p = pixbuf.gdk_pixbuf_new_from_stream(gio.g_memory_input_stream_new_from_data(data, #data, nil), nil, nil)
 if p == nil then os.exit(1) end
 p = turned(p, pixbuf.gdk_pixbuf_apply_embedded_orientation)
-p = turned(p, pixbuf.gdk_pixbuf_rotate_simple, 270)     -- 270 against the clock
+p = turned(p, pixbuf.gdk_pixbuf_rotate_simple, 360 - 90 * (tonumber(arg[3]) or 1) % 360)          -- it counts against the clock
 local jpeg = data:sub(1, 3) == "\255\216\255"
 local names, values = ffi.new("char *[2]"), ffi.new("char *[2]")
 if jpeg then names[0], values[0] = ffi.cast("char *", "quality"), ffi.cast("char *", "92") end

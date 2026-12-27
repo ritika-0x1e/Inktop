@@ -26,6 +26,8 @@ function header.read(text, command)         -- the header as a table; wrong says
     if select ~= "one" and select ~= "many" then bad("\"# Select:\" must be one or many.") end
     a.many = select == "many"
     a.ask = head.Ask ~= "" and head.Ask or nil
+    a.writes = head.Writes and head.Writes:lower() or nil
+    if a.writes and a.writes ~= "beside" and a.writes ~= "inside" then bad("\"# Writes:\" must be beside or inside.") end
     local confirm = (head.Confirm or "no"):lower()
     if confirm ~= "yes" and confirm ~= "no" then bad("\"# Confirm:\" must be yes.") end
     a.confirm = confirm == "yes"

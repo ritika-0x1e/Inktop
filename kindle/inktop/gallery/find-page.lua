@@ -11,7 +11,8 @@ local last_search = 0
 return function(ui, win, o)
     local px = ui.px
     local words, found, site_page, site_pages, page = "", {}, 0, 1, 1
-    local note, job
+    local message = o.message
+    local job
     local round = 0
     local results, ask
     local small = thumbs.new({ ui = ui, name = "found", most = 24, change = function() if o.is(results) then o.change() end end })
@@ -47,8 +48,8 @@ return function(ui, win, o)
                     found[#found + 1] = { id = l[1], width = tonumber(l[2]), height = tonumber(l[3]), size = tonumber(l[4]), page = l[5], path = l[6], small = l[7] }
                 end
                 if not found[1] then return sorry("Nothing was found for \"" .. words .. "\". Try other words, in English.") end
-                note = nil
-                if more and #found == before then note = "There is nothing more"
+                message.say(nil)
+                if more and #found == before then message.say("There is nothing more")
                 elseif more and before % (ACROSS * DOWN) == 0 then page = page + 1 end        -- otherwise this page had room left and is now fuller
                 o.show(results)
             end, url.parse(SEARCH).host)
@@ -74,10 +75,10 @@ return function(ui, win, o)
             if o.away() then return end
             local folder = kindle.us .. "/pictures"
             local name, wrong = keep.picture(file, folder)
-            if not name then note = wrong; return o.show(results) end
+            if not name then message.say(wrong); return o.show(results) end
             local text = kindle.read(folder .. "/wallpaper sources.txt", 1000000) or "Where these pictures come from. They belong to their makers and are for your own use.\n"
             kindle.write(folder .. "/wallpaper sources.txt", text .. name .. "\t" .. f.page .. "\n")
-            note = "Saved in pictures: " .. name
+            message.say("Saved in pictures: " .. name)
             done(folder .. "/" .. name)
         end
         local function keep_it() save(function() o.show(results) end) end
@@ -109,13 +110,13 @@ return function(ui, win, o)
     end
 
     local taps = {}
-    local function tap_of(f) taps[f] = taps[f] or function() note = nil; look_at(f) end; return taps[f] end
+    local function tap_of(f) taps[f] = taps[f] or function() message.say(nil); look_at(f) end; return taps[f] end
     local function pages() return math.ceil(#found / (ACROSS * DOWN)) end
-    local function on() note = nil; if page < pages() then page = page + 1; o.change() elseif site_page < site_pages then search(true) end end
-    local function back() note = nil; if page > 1 then page = page - 1; o.change() end end
+    local function on() message.say(nil); if page < pages() then page = page + 1; o.change() elseif site_page < site_pages then search(true) end end
+    local function back() message.say(nil); if page > 1 then page = page - 1; o.change() end end
     local function other_words() ask() end
     results = { swipe = function(way) if way > 0 then on() else back() end end, compose = function(w, width, height)
-        local top = list.head(ui, w, note or words, width, o.icon) + px(16)
+        local top = list.head(ui, w, words, width, o.icon, nil, message) + px(16)
         local more = page < pages() or site_page < site_pages
         local bottom = list.bottom(ui, height)
         local bw, bh = math.floor((width - px(112) - (ACROSS - 1) * px(GAP)) / ACROSS), math.floor((bottom - px(84) - px(12) - top - (DOWN - 1) * px(GAP)) / DOWN)

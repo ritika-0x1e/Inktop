@@ -2,7 +2,7 @@
 """Takes pictures of Inktop's screens on a computer, light and dark, as the eye would see them. For looking at, it checks nothing.
 
 INKTOP_TEST_LUAJIT=/path/to/luajit tests/pictures.py <folder> [name of a screen]
-Dark: the Kindle's display inverts what we draw, so these pictures are inverted too. The strip of Amazon's status bar is left empty.
+Dark: ui-trace.lua inverts the colours but not the pictures, as the Kindle's display does. The strip of Amazon's status bar is left empty.
 """
 import math, os, random, shutil, subprocess, sys, time
 from PIL import Image, ImageDraw
@@ -15,8 +15,6 @@ MODE = "light"
 
 def keep(name):
     im = ks.look()
-    if MODE == "dark":
-        im = im.point(lambda v: 255 - v)
     ImageDraw.Draw(im).rectangle((0, 0, 1072, BAR - 1), fill=0 if MODE == "dark" else 255)
     im.save("%s/%s-%s.png" % (OUT, name, MODE))
 

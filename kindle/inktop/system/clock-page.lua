@@ -5,10 +5,10 @@ local BOX, GAP = 256, 14
 -- o: icon, change, redraw, back
 return function(ui, o)
     local px = ui.px
-    local view, picture, problem, picks = {}, nil, nil, {}
+    local view, picture, picks = {}, nil, {}
     local function choose(style)
-        if kindle.set("clock_style", style) then problem = nil; kindle.tell_home("reload")
-        else problem = "Not saved. Does a computer have the Kindle's drive?" end
+        if kindle.set("clock_style", style) then kindle.tell_home("reload")
+        else o.message.say("Not saved. Does a computer have the Kindle's drive?") end
         o.change()
     end
     for _, style in ipairs(clock.order) do picks[style] = function() choose(style) end end
@@ -18,7 +18,7 @@ return function(ui, o)
     end
     function view.compose(w, width, height)
         local settings, now, sw, sh = kindle.settings(), clock.now(), ui.screen_size()
-        local chosen, y = clock.style(settings), list.head(ui, w, problem or "Clock", width, o.icon) + px(GAP)
+        local chosen, y = clock.style(settings), list.head(ui, w, "Clock", width, o.icon, nil, o.message) + px(GAP)
         local top = sh - height
         local look = paper.look(ui, picture, px(56), px(126) - top, px(460), px(206))
         local mode = tostring(ui.inverted) .. (look.edge or "") .. look.role .. tostring(picture)
@@ -28,7 +28,7 @@ return function(ui, o)
             local shown = style == "classic" and not clock.classic_works() and "Classic (font missing)" or clock.names[style]
             w:put({ x = x, y = y, w = bw, h = bh, plain = true, fn = picks[style], key = table.concat({ "clock", style, clock.time(now), clock.date(now), is and "chosen" or "", mode }, "|"), paint = function(p, i)
                 if picture then p:picture(picture, i.x - px(32), i.y) end          -- so that the clock stands where it stands on the home
-                for _, part in ipairs(clock.parts(ui, style, now, i.x + px(24), i.y + px(12))) do part.draw(p, look) end
+                for _, part in ipairs(clock.parts(ui, style, now, i.x + px(24), i.y + px(clock.GAP))) do part.draw(p, look) end
                 local tw = ui.measure({ label = shown, size = 34, bold = true })
                 local tag, tick = tw + px(is and 92 or 40), px(28)
                 local tx = i.x + i.w - tag - px(28)

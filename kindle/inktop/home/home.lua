@@ -35,7 +35,6 @@ end
 function home.blocked_now()
     return home.blocked() or kindle.drive_taken() and "a computer has the drive" or kindle.locked() and "locked" or nil
 end
-function win.on_whole(why) log("the whole page was drawn: %s", why) end
 win.quiet = function() return home.locked or kindle.reader_runs() end
 local function awake() return win.front and not home.blocked() end
 function home.switched_off() return kindle.exists(kindle.us .. "/DESKTOP_OFF") end
@@ -107,11 +106,30 @@ local function open_app(a, item)
 end
 
 -- The tiles --------------------------------------------------------------------------------------------------------------
-local refresh, whole
+local refresh, whole, tiles_move
+-- Moving tiles leaves a faint trace on the glass. When it has ended, the glass is refreshed in full, once: after the last drawing, never while tiles move,
+-- and not over an app. Then it waits until the page is in front again.
+local SETTLE = 0.6                           -- seconds from a drawing until it surely is on the glass
+local traces, cleaning = false, false
+local function clean_glass()
+    if not traces or cleaning then return end
+    cleaning = true
+    ui.after(SETTLE * 1000, function()
+        cleaning = false
+        if tiles_move() or busy or not awake() then return end          -- the next drawing asks again
+        if win.whole_at and now() - win.whole_at < SETTLE - 0.05 then return clean_glass() end
+        if not traces then return end
+        traces = false
+        local way, why = ui.full_refresh()
+        log("full refresh: %s", way or "not done, " .. why)
+    end)
+end
 local tiles = grid.new({ ui = ui, win = win, log = log, now = now, after = ui.after, blocked = home.blocked,
     save = function(text) if not kindle.set("cells", text) then return false end; settings.cells = text; return true end,
     not_saved = function() problem("Not saved", "The tile is back in its old place. Does a computer have the Kindle's drive, or is it full?") end,
-    ended = function() if awake() then whole("moving tiles has ended") else win:change() end end })
+    ended = function() traces = not home.locked; if awake() then whole("moving tiles has ended") else win:change() end end })
+function tiles_move() return tiles.moving end
+function win.on_whole(why) log("the whole page was drawn: %s", why); clean_glass() end
 tiles.h.tap = function(a) open_app(a, tiles:item_of(a)) end
 local function load_tiles() tiles:set(apps.list(log), settings.cells) end
 load_tiles()
@@ -165,27 +183,26 @@ function win.compose(w, width, height)
     end
     time = clock.now()
     local style = clock.style(settings)
-    for _, part in ipairs(clock.parts(ui, style, time, px(56), Y(100))) do
+    for _, part in ipairs(clock.parts(ui, style, time, px(56), Y(100 + clock.GAP))) do
         w:put({ x = part.x, y = part.y, w = part.w, h = part.h, key = "clock " .. style .. " " .. part.text .. " " .. looks.clock.role .. (looks.clock.edge or ""),
             paint = function(p) part.draw(p, looks.clock) end })
     end
     local place = weather.place(settings) ~= nil
     view.put(ui, w, { here = here, report = place and weather.fresh(report, os.time()) and report, place = place, waiting = not report and not answered, clock = os.time(),
-        look = looks.weather, tap = weather_tap, set_place = set_place, Y = Y })
+        look = looks.weather, tap = weather_tap, set_place = set_place, Y = function(n) return Y(n) + clock.shift(ui, style) end })
     tiles:put(w, w.top)
 end
 
 function refresh()                           -- draws only what differs. Nothing is drawn over a finger that moves a tile
     if tiles.moving then return end
-    win:change(); win:wake()
+    win:change(); win:wake(); clean_glass()
 end
 function whole(why)                          -- everything once
     win:change(); win:redraw(0, 0, win.width, win.height, why); win:wake()
 end
-local arrange_until = 0                      -- Arrange icons was tapped in System, which then closes: until then the page has time to come to the front
+local arrange_until = 0                      -- Screen layout was tapped in System, which then closes: until then the page has time to come to the front
 local function arrange() if now() < arrange_until and awake() then arrange_until = 0; tiles:arrange() end end
-local dark_late = false                      -- the mode changed while something else was in front
-local function check_sleep() if awake() then if dark_late then dark_late = false; whole("dark mode had changed") else refresh() end; ask_weather() end end
+local function check_sleep() if awake() then refresh(); ask_weather() end end
 function win.on_cover(is_front)
     log("the home is %s", is_front and "in front" or "covered")
     if is_front then ahead.answered(); ui.after(50, function() check_sleep(); arrange() end); return end
@@ -237,6 +254,8 @@ local function drive_back(turn, tries)       -- the computer let go, but the dri
     home.drive = kindle.drive_taken()
     if home.drive then return ui.after(tries < 30 and 1000 or 10000, function() drive_back(turn, tries + 1) end) end
     if home.switched_off() then log("DESKTOP_OFF found: the home ends"); return ui.quit() end
+    local there, places = pcall(require, "places")          -- comes with Files. A folder that the computer removed is forgotten before something else gets its name
+    if there then places.tidy() end
     reload()
     ahead.unblocked()
 end
@@ -244,7 +263,8 @@ local function dark_changed(again)
     local mode = kindle.dark(ui.inverted)
     if mode ~= ui.inverted then
         ui.set_inverted(mode)
-        if awake() then tiles:finish("dark mode changed"); whole("dark mode changed") else dark_late = true end
+        tiles:finish("dark mode changed")
+        whole("dark mode changed")          -- also behind another app: then only the kept page is drawn, and it is right when that app goes
     elseif not again then ui.after(1500, function() dark_changed(true) end) end         -- the event can come before the setting
 end
 local app
@@ -259,7 +279,7 @@ ui.listen(0, function(line)
     end
     if line == "arrange" then
         arrange_until = now() + 10
-        if not win.mapped then ahead.raise("it was hidden"); ahead.asked_for("Arrange icons", true) end
+        if not win.mapped then ahead.raise("it was hidden"); ahead.asked_for("Screen layout", true) end
         return arrange()
     end
     local there, name = line:match('appActivating (%d) "([^"]+)"')          -- 0: it opens, 1: it is there
@@ -271,7 +291,7 @@ ui.listen(0, function(line)
             ahead.other_app()
         elseif there == "1" then ahead.opened() end
     end
-    if line:find("goingToScreenSaver", 1, true) then home.locked = true; tiles:finish("the Kindle is locked")
+    if line:find("goingToScreenSaver", 1, true) then home.locked = true; traces = false; tiles:finish("the Kindle is locked")          -- the lock picture cleans the glass
     elseif line:find("outOfScreenSaver", 1, true) then
         home.locked = false
         ui.after(500, function() check_sleep(); win:wake() end)

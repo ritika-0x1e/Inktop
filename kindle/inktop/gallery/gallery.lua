@@ -4,8 +4,8 @@ package.path = here .. "/?.lua"
 local ui = require("ui")
 local kindle, fs, photo, paper = require("kindle"), require("fs"), require("photo"), require("paper")
 local list, screens, icons, thumbs = require("list"), require("screens"), require("icons"), require("thumbs")
-local folders = require("gallery-folders")
-local photo_page, folder_page, find_page = require("photo-page"), require("folder-page"), require("find-page")
+local folders, places = require("gallery-folders"), require("places")
+local photo_page, folder_page, find_page, rotate_page = require("photo-page"), require("folder-page"), require("find-page"), require("rotate-page")
 if os.getenv("INKTOP_UI_TRACE") then dofile(os.getenv("INKTOP_UI_TRACE"))(ui) end          -- for tests
 local px = ui.px
 local ACROSS, GAP, HEADING = 3, 24, 52
@@ -16,8 +16,9 @@ local win = ui.page()
 win.name = "L:A_N:application_PC:T_ID:org.inktop.gallery"
 win.holds, win.buffered, win.flat = true, true, true
 local view, grid
+local message = require("message")(ui, win)
 local all, by_path, loaded = {}, {}, false              -- newest first
-local note, marked, page = nil, nil, 1                  -- marked: path -> true while selecting
+local marked, page = nil, 1                  -- marked: path -> true while selecting
 local wallpaper                                         -- the path of the present one
 local function change() win:change() end
 local function show(v) view = v; change() end
@@ -63,7 +64,7 @@ local function scan(done)
         if view == grid then change() end
     end)
 end
-local function open_grid(said) if taken() then return end; note, marked = said, nil; wallpaper = paper.file(kindle.settings()); show(grid) end
+local function open_grid(said) if taken() then return end; message.say(said); marked = nil; wallpaper = paper.file(kindle.settings()); show(grid) end
 local function after_change(said) scan(function() if view ~= away then open_grid(said) end end) end      -- the list first, so that nothing that is gone still shows
 local function problem(title, text, back) show(screens.text(ui, { title = title, icon = ICON, text = text, close = back or open_grid, change = change })) end
 
@@ -91,29 +92,35 @@ local function was_wallpaper(paths)          -- the setting must not name a pict
     end
     return ""
 end
-local function rotate(p)
+local function save_rotated(p, quarters)      -- a copy beside it
     if taken() then return end
     local temp = kindle.here .. "/rotated"
-    local stopped
-    local pid = kindle.start({ here .. "/luajit", here .. "/rotate.lua", p.path, temp }, function(code)
-        local from = temp .. ".new"
+    local from, stopped = temp .. ".new", false
+    local pid = kindle.start({ here .. "/luajit", here .. "/rotate.lua", p.path, temp, quarters }, function(code)
         if stopped or code ~= 0 then
             os.remove(from)
-            return stopped and view ~= away and show(stopped) or not stopped and problem("Rotate", code == 3 and "This picture is too large to turn here." or "This picture could not be turned.")
+            if view ~= away then if stopped then open_grid("Nothing was saved") else problem("Rotate", code == 3 and "This picture is too large to turn here." or "This picture could not be turned.") end end
+            return
         end
         if taken() then os.remove(from); return end
         local folder, stem = p.path:match("^(.*)/([^/]*)$")
         local name = stem:gsub("%.[%w_]+$", "") .. " rotated" .. ((kindle.read(from, 3) or "") == "\255\216\255" and ".jpg" or ".png")
         if fs.look(folder .. "/" .. name) then name = fs.free_name(folder, name) end
-        local to = folder .. "/" .. name
-        -- cp and touch: the copy gets the time of the first one, and so stands beside it
-        kindle.start({ "sh", "-c", 'cp "$0" "$1.new" && mv "$1.new" "$1" && touch -r "$2" "$1"; r=$?; rm -f "$0" "$1.new"; exit $r', from, to, p.path }, function(result)
+        local started, why = places.change({ what = "put", from = from, to = folder .. "/" .. name, like = p.path }, function(result)          -- with the time of the first one, so that it stands beside it
             if result ~= 0 then return problem("Rotate", "The copy could not be saved. Is the drive full?") end
             after_change("Saved as " .. name)
         end)
+        if not started then os.remove(from); problem("Rotate", why or "It could not be started.") end
     end)
+    show(screens.busy(ui, { title = "Rotate", icon = ICON, text = "Saving a copy...", stop = function() stopped = true; kindle.stop(pid) end }))
+end
+local function rotate(p)
+    if taken() then return end
     local before = view
-    show(screens.busy(ui, { title = "Rotate", icon = ICON, text = "Turning a copy to the right...", stop = function() stopped = before; kindle.stop(pid) end }))
+    local w, h = photo.size(kindle.read(p.path, 2 * 1048576) or "")
+    if w and w * h > 12600000 or p.size > 40 * 1048576 then return problem("Rotate", "This picture is too large to turn here.", function() show(before) end) end          -- the limits of rotate.lua
+    local v = rotate_page(ui, win, { photo = p, icon = ICON, change = change, cancel = function() show(before) end, save = function(quarters) save_rotated(p, quarters) end })
+    show(v); v.start()
 end
 local function rename(p)
     local back = view
@@ -125,11 +132,12 @@ local function rename(p)
         local wrong = typed == "" and "The name is empty." or fs.wrong_name(name) or fs.look(folder .. "/" .. name) and name:lower() ~= p.name:lower() and "There is already something with this name."
         if wrong then return wrong end
         if taken() then return end
-        kindle.start({ "mv", p.path, folder .. "/" .. name }, function(code)
+        local pid, why = places.change({ what = "move", from = p.path, to = folder .. "/" .. name }, function(code)
             if code ~= 0 then return problem("Rename", "It could not be renamed.") end
             if p.path == wallpaper then kindle.set("wallpaper", name); kindle.tell_home("reload") end
             after_change("Renamed to " .. name)
         end)
+        if not pid then return why or "It could not be started." end
     end }))
 end
 local last_folder
@@ -157,21 +165,26 @@ local function move(photos)                  -- or copy. Never over something th
             local name = fs.look(folder .. "/" .. p.name) and fs.free_name(folder, p.name) or p.name
             local to = folder .. "/" .. name
             if taken() then return end
-            if not fs.allowed(folder) or not fs.allowed(p.path) or fs.look(to) then return finish("It could not be put here: " .. p.name) end
-            pid = kindle.start(moving and { "mv", p.path, to } or { "cp", "-p", p.path, to }, function(code)
+            local why
+            pid, why = places.change({ what = moving and "move" or "copy", from = p.path, to = to, times = true }, function(code)
                 if code == 0 then done[#done + 1] = p.path; return next_one() end
-                -- What is there now was made by this copy: before it, the name was free.
-                if not moving and not kindle.drive_taken() and fs.look(to) then os.remove(to) end
                 finish(stopped and "Stopped." or p.name .. " did not work. Is the drive full?")
             end)
+            if not pid then finish(p.name .. ": " .. (why or "It could not be started.")) end
         end
         show(screens.busy(ui, { title = moving and "Moving..." or "Copying...", icon = ICON, text = counted(#photos), stop = function() stopped = true; if pid then kindle.stop(pid) end end }))
         next_one()
     end end
+    local choices = { { label = "Copy here", fn = put(false) }, { label = "Move here", fn = put(true), main = true } }
+    for _, p in ipairs(photos) do if places.why(p.path) then choices = { { label = "Copy here", fn = put(false), main = true } }; break end end
     show(folder_page(ui, { icon = ICON, title = #photos == 1 and photos[1].name or counted(#photos), start = last_folder or fs.root, change = change, cancel = function() show(back) end,
-        choices = { { label = "Copy here", fn = put(false) }, { label = "Move here", fn = put(true), main = true } } }))
+        choices = choices }))
 end
 local function delete(photos)
+    for _, p in ipairs(photos) do
+        local why, before = places.why(p.path), view
+        if why then return problem("Delete", (#photos > 1 and p.name .. ": " or "") .. why, function() show(before) end) end
+    end
     local back, is, copies = view, false, 0
     for _, p in ipairs(photos) do is = is or p.path == wallpaper; copies = copies + p.copies end
     local what = #photos == 1 and '"' .. photos[1].name .. '"' or counted(#photos)
@@ -180,18 +193,16 @@ local function delete(photos)
         .. (copies == 0 and "" or #photos > 1 and "\n\nThere are more copies of some of them. Those stay, and show here afterwards."
             or "\n\nThere " .. (copies == 1 and "is 1 more copy" or "are " .. copies .. " more copies") .. " of this picture. Only the one shown is deleted: " .. fs.place(photos[1].path:match("^(.*)/")) .. "."), yes = "Delete", cancel = function() show(back) end, done = function()
         if taken() then return end
-        local argv, paths = { "rm", "-f", "--" }, {}
-        for n, p in ipairs(photos) do
-            if not fs.allowed(p.path) or p.path == fs.root then return problem("Delete", "This cannot be deleted.") end
-            argv[#argv + 1], paths[n] = p.path, p.path
-        end
-        kindle.start(argv, function(code)
+        local paths = {}
+        for n, p in ipairs(photos) do paths[n] = p.path end
+        local pid, why = places.change({ what = "delete", paths = paths }, function(code)
             local gone = {}
             for _, path in ipairs(paths) do if not fs.look(path) then gone[#gone + 1] = path end end
             local more = was_wallpaper(gone)
             if code ~= 0 then return scan(function() if view ~= away then problem("Delete", "Not everything could be deleted.") end end) end
             after_change("Deleted " .. what .. more)
         end)
+        if not pid then problem("Delete", why or "It could not be started.") end
     end }))
 end
 local function details(p)
@@ -205,9 +216,11 @@ end
 local one                                    -- the page of a single picture
 local function menu(p)
     wallpaper = paper.file(kindle.settings())
+    local shut = places.why(p.path)          -- a protected place: its pictures can be looked at and copied
     local rows = { p.path == wallpaper and { label = "No wallpaper", fn = no_wallpaper } or { label = "Set as wallpaper", fn = function() set_wallpaper(p) end },
-        { label = "Rotate", fn = function() rotate(p) end, note = "saves a copy" }, { label = "Rename", fn = function() rename(p) end }, { label = "Move or copy", fn = function() move({ p }) end },
-        { label = "Details", fn = function() details(p) end }, { label = "Delete", fn = function() delete({ p }) end } }
+        not shut and { label = "Rotate", fn = function() rotate(p) end, note = "saves a copy" } or false, not shut and { label = "Rename", fn = function() rename(p) end } or false,
+        { label = shut and "Copy" or "Move or copy", fn = function() move({ p }) end }, { label = "Details", fn = function() details(p) end }, not shut and { label = "Delete", fn = function() delete({ p }) end } or false }
+    for n = #rows, 1, -1 do if not rows[n] then table.remove(rows, n) end end
     local v = { compose = function(w, width, height)
         list.put(ui, w, { rows = rows, top = list.head(ui, w, p.name, width, ICON), bottom = list.bottom(ui, height), width = width })
         w:button("Back", function() show(one) end)
@@ -255,7 +268,7 @@ local function lay_out(width, height)        -- pages of things with a place: a 
 end
 local taps, holds = {}, {}
 local function open_one(path)
-    note = nil
+    message.say(nil)
     one = photo_page(ui, win, { all = function() return all end, path = path, change = change, menu = menu, back = function(at)
         for n, p in ipairs(pages or {}) do if at and p.first <= at then page = n end end
         open_grid()
@@ -270,21 +283,21 @@ local function tap_of(path)
     return taps[path]
 end
 local function hold_of(path)
-    holds[path] = holds[path] or function() if not marked then note, marked = nil, { [path] = true }; change() end end
+    holds[path] = holds[path] or function() if not marked then message.say(nil); marked = { [path] = true }; change() end end
     return holds[path]
 end
 local function chosen() local out = {}; for _, p in ipairs(all) do if marked[p.path] then out[#out + 1] = p end end; return out end
 local function on() page = page + 1; change() end
 local function back() page = page - 1; change() end
-local function select() note, marked = nil, {}; change() end
+local function select() message.say(nil); marked = {}; change() end
 local function unmark() marked = nil; change() end
 local function delete_chosen() local c = chosen(); if #c > 0 then delete(c) end end
 local function move_chosen() local c = chosen(); if #c > 0 then move(c) end end
-local function find() note = nil; small:stop(); find_page(ui, win, { icon = ICON, change = change, show = show, is = function(v) return view == v end, away = taken, back = function() after_change() end, set_wallpaper = set_wallpaper }) end
+local function find() message.say(nil); small:stop(); find_page(ui, win, { icon = ICON, message = message, change = change, show = show, is = function(v) return view == v end, away = taken, back = function() after_change() end, set_wallpaper = set_wallpaper }) end
 -- The folders that were added in Files
 local function folder_menu()
     if taken() then return end
-    note = nil
+    message.say(nil)
     local at, rows = 1, {}
     for n, a in ipairs(folders.added(kindle.settings())) do
         rows[n] = { label = a.name:gsub("/", " / "), key = a.path, note = a.there and "Remove" or "Not there. Remove", fn = function()
@@ -306,10 +319,10 @@ end
 grid = { swipe = function(way) if pages and pages[page + way] then page = page + way; change() end end, compose = function(w, width, height)
     if not pages or pages.width ~= width or pages.height ~= height then pages = lay_out(width, height) end
     local n = marked and #chosen() or 0
-    local title = marked and (n == 0 and "Tap pictures to select them" or n .. " selected") or note or "Gallery"
-    local top = list.head(ui, w, title, width, ICON, not marked and wallpaper and px(290))
+    message.rest = marked and (n == 0 and "Tap pictures to select them" or n .. " selected") or nil
+    local top = list.head(ui, w, "Gallery", width, ICON, not marked and wallpaper and px(290), message)
     if not marked and wallpaper then
-        w:put({ x = width - px(56) - px(270), y = px(29), w = px(270), h = px(72), fn = no_wallpaper, key = "No wallpaper", paint = function(p, i)
+        w:put({ x = width - px(56) - px(270), y = px(list.HEAD_BUTTON.y), w = px(270), h = px(list.HEAD_BUTTON.h), fn = no_wallpaper, key = "No wallpaper", paint = function(p, i)
             p:box(i.x, i.y, i.w, i.h, { fill = "page", border = "border", corner = px(18) })
             p:text({ label = "No wallpaper", size = 30, align = "center", x = i.x, y = i.y, w = i.w, h = i.h })
         end })
@@ -362,6 +375,7 @@ kindle.events(ui, {
     dark = function() ui.set_inverted(kindle.dark(ui.inverted), win) end,
 })
 ui.inverted = kindle.dark()
+places.tidy()
 view = grid
 read_list()                                  -- what was there the last time shows at once
 if #all > 0 then loaded = true end

@@ -78,7 +78,7 @@ old home inktop/apps/web.app inktop/apps/browser.app inktop/apps/koreader.app in
 old files inktop/apps/files.app inktop/apps/wallpaper.app inktop/icons/wallpaper.svg inktop/wallpaper/wallpaper.lua inktop/lib/list.lua
 old commands inktop/apps/commands.app inktop/saved/saved.lua
 old browser inktop/browser/browser.lua inktop/lib/list.lua
-for i in "Kindle Check" "Inktop Takeover"; do printf '#!/bin/sh\n# Author: inktop\n' > "$K/documents/$i.sh"; done
+for i in "Kindle Check" "Inktop Takeover" "Dark Mode Test" "Typing Test" "Full Refresh Test"; do printf '#!/bin/sh\n# Author: inktop\n' > "$K/documents/$i.sh"; done
 echo "not ours" > "$K/documents/Window Test.sh"; echo x > "$K/inktop/check.txt"; echo x > "$K/inktop/check-remote.txt"
 printf 'takeover=off\nclock_style=segments\nwallpaper=own.png\nlatitude=1.0\nlongitude=2.0\n' > "$K/inktop/settings.conf"; kept="$(cat "$K/inktop/settings.conf")"
 owner="inktop/keys/authorized_keys inktop/links.txt inktop/wallpapers/own.png inktop/commands/own.sh inktop/actions/own.sh inktop/apps/mine.app"
@@ -97,4 +97,6 @@ run uninstall-browser.sh "y\nn\n"; run uninstall-commands.sh "y\n"; run uninstal
 run uninstall-home.sh "y\nn\nn\n"; mine; ok "uninstalling keeps them too" $?
 left="$(files | grep -v -e '^./inktop/\(keys\|links.txt\|wallpapers\|commands\|actions\|apps/mine.app\|settings.conf\)')"
 [ "$left" = "$(printf '%s\n./documents/Window Test.sh\n' "$book" | sort)" ]; ok "the checks and what they wrote go, somebody else's file of that name does not" $?
+mkdir -p "$K/inktop/state" "$K/My folder"; echo x > "$K/inktop/state/made-folders"; run install-home.sh ""; run uninstall-home.sh "y\nn\nn\n"; [ -f "$K/inktop/state/made-folders" ]; ok "the list of folders made at the top stays with the settings" $?
+run install-home.sh ""; run uninstall-home.sh "y\ny\nn\n"; [ ! -e "$K/inktop/settings.conf" ] && [ ! -e "$K/inktop/state" ] && [ -d "$K/My folder" ]; ok "and goes with them. The folders stay" $?
 exit $bad

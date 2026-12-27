@@ -5,6 +5,9 @@ local ffi = require("ffi")
 ffi.cdef [[
 void tzset(void);
 typedef struct { double x_bearing, y_bearing, width, height, x_advance, y_advance; } inktop_extents;
+void *cairo_create(void *);
+void *cairo_image_surface_create(int, int, int);
+void cairo_destroy(void *);
 void cairo_set_font_face(void *, void *);
 void cairo_set_font_size(void *, double);
 void cairo_text_extents(void *, const char *, inktop_extents *);
@@ -162,8 +165,33 @@ function styles.classic(f)
     end), date_below(f) }
 end
 
-function clock.parts(ui, style, t, x, y)    -- x, y: real pixels, the top left corner of the field
+-- Where the digits, or the dial, really start in the field, in real pixels. Measured on all ten digits, so the clock does not move when the time changes.
+local tops = {}
+local function top_of(ui, style)
     cairo = cairo or ffi.load("libcairo.so.2")
+    if style == "classic" and not classic_face() then style = "bold" end
+    if tops[style] then return tops[style] end
+    local top
+    if style == "dots" then top = ui.px(32)
+    elseif style == "dial" then top = ui.px(6)
+    elseif style == "classic" then
+        local cr, e = cairo.cairo_create(cairo.cairo_image_surface_create(2, 1, 1)), ffi.new("inktop_extents")
+        cairo.cairo_set_font_face(cr, face); cairo.cairo_set_font_size(cr, 168 * ui.scale)
+        cairo.cairo_text_extents(cr, "0123456789", e)
+        cairo.cairo_destroy(cr)
+        top = math.floor(146 * ui.scale + e.y_bearing + 0.5)
+    else
+        local digits = { label = "0123456789", size = 150, bold = true }
+        local _, h = ui.measure(digits)
+        top = ui.px(1) + math.floor((ui.px(178) - h) / 2) + ui.ink_top(digits)
+    end
+    tops[style] = top
+    return top
+end
+clock.GAP = 24                              -- between the status bar, or the edge of a picture, and the digits, at 1072 px wide
+function clock.shift(ui, style) return ui.px(clock.GAP) - top_of(ui, style) end          -- the weather goes along: how much lower than with its field at the status bar
+function clock.parts(ui, style, t, x, y)    -- x, y: real pixels, the left and the top of the digits themselves
+    y = y - top_of(ui, style)
     local scale = ui.scale
     return (styles[style] or styles.bold)({ ui = ui, px = ui.px, exact = function(n) return n * scale end, x = x, y = y, time = clock.time(t), date = clock.date(t) })
 end

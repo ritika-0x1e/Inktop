@@ -55,3 +55,6 @@ inktop/icons/weather-partly-cloudy.svg
 inktop/icons/weather-rain.svg
 inktop/icons/weather-snow.svg
 inktop/icons/weather-thunder.svg
+inktop/lib/touch.lua
+inktop/lib/message.lua
+inktop/system/screenshot.sh

@@ -1,7 +1,8 @@
 -- Inktop's own keyboard, at the bottom of a page: letters, ?123, shift, delete, space, Done, Cancel, and Clear and Paste beside the text.
--- One line of text above it. A key inverts while it is touched, and only that key and the text are drawn again.
+-- One line of text above it. A key shows a small mark when it is touched, and only that and the new letter are drawn again.
 --   local kb = keyboard.new{ ui = ui, text = "", paste = function() return "copied text" or nil end, change = function() win:change() end,
 --                            done = function(text) end, cancel = function() end }
+--   plain: function that says whether nothing else on the page depends on the text now; without it change() is called for every letter
 --   without cancel there is one wide key in place of Cancel and Done, with the word in go
 --   in window.compose:  kb:put(window, top_of_the_text_line, width, height)
 local keyboard = {}
@@ -21,12 +22,64 @@ function keyboard:at(place, fn) self.keys[place] = self.keys[place] or fn; retur
 function keyboard:type(c)
     if #self.text + #c > MOST then return end
     self.text = self.text .. c
-    if self.shift then self.shift = false end
-    self.change()
+    if self.shift then self.shift = false; return self.change() end
+    self:edited()
 end
 function keyboard:delete()                  -- the last whole character
     self.text = self.text:gsub("[%z\1-\127\194-\244][\128-\191]*$", "")
-    self.change()
+    self:edited()
+end
+
+-- The text line alone. Its drawing is not finished before the next letter if that comes within 80 ms: then both are drawn together
+local TOGETHER = 0.08
+local function room_in(ui, item) return item.w - ui.px(40) end
+function keyboard:used()                    -- how far the text reaches, and whether it is too long for the line
+    local ui, room = self.ui, room_in(self.ui, self.line)
+    local width = self.text == "" and 0 or (ui.measure({ label = self.text, size = 36 }))
+    return math.min(room, width), width > room
+end
+function keyboard:edited()
+    if self.ui.typing_step < 1 or not self.line or not self.plain or not self.plain() then return self.change() end
+    if self.waiting then return end
+    local since = self.ui.now() - (self.drawn_at or 0)
+    if self.ui.typing_step < 4 or since >= TOGETHER then return self:draw_line() end
+    self.waiting = true
+    self.ui.after(math.ceil((TOGETHER - since) * 1000), function()
+        self.waiting = false
+        if self.page.widget and self.page:has(self.line) then self:draw_line(); self.page:out() end
+    end)
+end
+function keyboard:draw_line()
+    local px, i = self.ui.px, self.line
+    local used, cut = self:used()
+    local x, w = i.x, i.w
+    if self.ui.typing_step >= 2 and not cut and not self.was_cut then           -- the letter before it too: its shape can reach over
+        x = i.x + px(16) + math.max(0, math.min(used, self.was_used) - px(44))
+        w = i.x + px(24) + math.max(used, self.was_used) - x
+    end
+    self.was_used, self.was_cut, self.drawn_at = used, cut, self.ui.now()
+    self.page:part(i, "typed " .. self.text, x, w)
+end
+
+-- Also the touch screen itself, if the settings say so: see lib/touch.lua
+local touch
+function keyboard:touch_screen(w)
+    if self.fast == nil then
+        local there
+        there, touch = pcall(require, "touch")
+        self.fast = there and touch.wanted()
+    end
+    if not self.fast then return end
+    local function open()
+        if w.raw or self.failed or not w.shown or not w:takes_raw() then return end
+        local raw
+        raw = touch.open({ ui = self.ui, win = w, press = function(x, y) return w:raw_press(x, y) end, on = function() return w:takes_raw() end,
+            gone = function() if raw and raw.failed then self.failed = true end; w.raw = nil end })
+        w.raw = raw
+        if not raw then self.failed = true end          -- no such device: not asked for again at every key
+    end
+    w.want_raw = open
+    open()
 end
 
 function keyboard:put(w, top, width, height)
@@ -38,10 +91,12 @@ function keyboard:put(w, top, width, height)
 
     local function key(place, label, x, y, kw, fn, look)
         look = look or {}
-        w:put({ x = x, y = y, w = kw, h = key_h, fn = fn, quick = look.quick ~= false, key = "key " .. place .. " " .. label .. (look.on and " on" or ""), paint = function(p, i)
-            p.swap = (i.pressed or false) ~= (look.on or false)
+        w:put({ x = x, y = y, w = kw, h = key_h, fn = fn, quick = look.quick ~= false, key = "key " .. place .. " " .. label .. (look.on and " on" or ""),
+            mark = look.quick ~= false and ui.typing_step >= 3 and { x = math.floor(kw / 4), y = key_h - px(16), w = math.ceil(kw / 2), h = px(8) } or nil, paint = function(p, i)
+            p.swap = (i.pressed and not i.mark or false) ~= (look.on or false)
             p:box(i.x, i.y, i.w, i.h, { fill = "page", border = "border", corner = px(12) })
             p:text({ label = label, size = look.size or 40, align = "center", x = i.x, y = i.y, w = i.w, h = i.h })
+            if i.mark and i.pressed then p:box(i.x + i.mark.x, i.y + i.mark.y, i.mark.w, i.mark.h, { fill = "text" }) end
         end })
     end
 
@@ -64,14 +119,15 @@ function keyboard:put(w, top, width, height)
             if #self.text + #t <= MOST then self.text = self.text .. t; self.change() end
         end))
     end
-    local text = self.text
-    w:put({ x = px(56), y = top, w = x - px(56), h = line_h, key = "typed " .. text, paint = function(p, i)
+    self.page, self.line = w, { x = px(56), y = top, w = x - px(56), h = line_h, key = "typed " .. self.text, paint = function(p, i)
         p:box(i.x, i.y, i.w, i.h, { fill = "page", border = "border" })
-        local room = i.w - px(40)
-        local used = text == "" and 0 or math.min(room, (ui.measure({ label = text, size = 36 })))
+        local text, room, used = self.text, room_in(ui, i), (self:used())
         if text ~= "" then p:text({ label = text, size = 36, cut = "start", x = i.x + px(16), y = i.y, w = room, h = i.h }) end
         p:box(i.x + px(18) + used, i.y + px(18), px(4), i.h - px(36), { fill = "text" })             -- where the next letter goes
-    end })
+    end }
+    w:put(self.line)
+    self:touch_screen(w)
+    self.was_used, self.was_cut = self:used()
 
     -- The rows
     local function letters(n, set)

@@ -118,7 +118,7 @@ function grid:put(w, top)                   -- top: where the page starts on the
         end
     end
     if m then
-        w:put({ x = px(1016 - 150), y = px(332) - top, w = px(150), h = px(58), fn = m.done, key = "Done", paint = function(p, i)
+        w:put({ x = px(1016 - 150), y = px(346) - top, w = px(150), h = px(50), fn = m.done, key = "Done", paint = function(p, i)
             p:box(i.x, i.y, i.w, i.h, { fill = "text", border = "page", corner = px(14) })
             p:text({ label = "Done", size = 32, bold = true, role = "page", align = "center", x = i.x, y = i.y, w = i.w, h = i.h })
         end })

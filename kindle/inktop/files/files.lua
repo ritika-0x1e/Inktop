@@ -3,6 +3,7 @@ local here = arg[0]:match("^(.*)/[^/]*$") or "."
 package.path = here .. "/?.lua"
 local ui = require("ui")
 local kindle, fs, actions, gallery = require("kindle"), require("fs"), require("actions"), require("gallery-folders")
+local places = require("places")
 local list, screens, running, icons = require("list"), require("screens"), require("running"), require("icons")
 if os.getenv("INKTOP_UI_TRACE") then dofile(os.getenv("INKTOP_UI_TRACE"))(ui) end          -- for tests
 local px = ui.px
@@ -13,9 +14,11 @@ win.holds, win.buffered, win.flat = true, true, true
 local ICON = icons.load(here .. "/icons/files.svg") or nil
 local view                                   -- what is shown now, see screens.lua
 local folder, page = arg[1] and fs.allowed(arg[1]) and arg[1] or fs.root, 1
-local entries, message, marked, clipboard = {}, nil, nil, nil         -- marked: path -> entry while selecting; clipboard: { move, items }
+local message = require("message")(ui, win)
+local entries, marked, clipboard = {}, nil, nil         -- marked: path -> entry while selecting; clipboard: { move, items }
 local pages = {}                             -- where each folder was left
 local folder_view
+local system_files = false                   -- "Show system files": the protected ones too, only to look at, until Files closes
 local stop_running                           -- set while a script or a copy runs
 
 local function change() win:change() end
@@ -35,6 +38,7 @@ end }
 local function taken() if kindle.drive_taken() then show(away); return true end; return false end
 
 local shapes = {}
+local LOCK = icons.load(here .. "/icons/lock.svg") or nil
 local function icon(kind)
     local name = ({ folder = "folder", image = "file-image", text = "file-text", archive = "file-archive", book = "file-book" })[kind] or "file"
     if shapes[name] == nil then shapes[name] = icons.load(here .. "/icons/" .. name .. ".svg") or false end
@@ -46,25 +50,26 @@ local function load()                        -- the folder again, or the nearest
         if folder == fs.root then break end
         folder = fs.parent(folder) or fs.root
     end
-    entries = fs.list(folder) or {}
+    entries = places.list(folder, system_files) or {}
 end
 local function open_folder(path, note)
     if taken() then return end
-    if not fs.allowed(path) then message = "Links to other places are not opened."; return show(folder_view) end
+    if not fs.allowed(path) then message.say("Links to other places are not opened"); return show(folder_view) end
     pages[folder] = page
-    folder, page, message, marked = path, pages[path] or 1, note, nil
+    folder, page, marked = path, pages[path] or 1, nil
+    message.say(note)
     load(); show(folder_view)
 end
-local function reload(note) if taken() then return end; message, marked = note, nil; load(); show(folder_view) end
-local function back_to_folder() message = nil; show(folder_view) end
+local function reload(note) if taken() then return end; message.say(note); marked = nil; load(); show(folder_view) end
+local function back_to_folder() message.say(nil); show(folder_view) end
 local function result(title, text) show(screens.text(ui, { icon = ICON, title = title, text = text ~= "" and text or "It said nothing.", close = function() reload() end, change = change })) end
 
--- Working on files. Programs get a list of names, never one line of text, so no name can turn into a command ----------------
-local function work(title, argv, done)
+-- Working on files. All of it goes through places.change, which refuses what is protected -------------------------------------
+local function work(title, o, done)
     if taken() then return end
-    local pid, over
-    pid = kindle.start(argv, function(code) over = true; stop_running = nil; done(code) end)
-    if not pid then return result(title, "It could not be started.") end
+    local over
+    local pid, why = places.change(o, function(code) over = true; stop_running = nil; done(code) end)
+    if not pid then return result(title, why or "It could not be started.") end
     stop_running = function() if not over then kindle.stop(pid) end end
     local v = screens.busy(ui, { icon = ICON, title = title, stop = stop_running })
     ui.after(400, function() if not over and view ~= away then show(v) end end)        -- short work shows nothing in between
@@ -74,27 +79,25 @@ local function count(n) return n == 1 and "1 file or folder" or n .. " files and
 local function ask(title, question, text, done)
     show(screens.ask(ui, { icon = ICON, title = title, question = question, text = text, change = change, cancel = back_to_folder, paste = function() return kindle.pasted() end, done = done }))
 end
-local function name_problem(where, name)
-    return fs.wrong_name(name) or fs.look(where .. "/" .. name) and "There is already something with this name." or nil
-end
 
 local function new_folder()
     if taken() then return end
     ask("New folder", "Its name:", "", function(name)
-        local wrong = name_problem(folder, name)
-        if wrong then return wrong end
         if taken() then return end
-        work("New folder", { "mkdir", folder .. "/" .. name }, function(code) if code == 0 then reload(name .. " was made") else result("New folder", "It could not be made.") end end)
+        local o = { what = "make", to = folder .. "/" .. name }
+        local wrong = fs.wrong_name(name) or places.refuses(o)
+        if wrong then return wrong end
+        work("New folder", o, function(code) if code == 0 then reload(name .. " was made") else result("New folder", "It could not be made.") end end)
     end)
 end
 local function rename(f)
     ask("Rename", f.name, f.name, function(name)
         if name == f.name then back_to_folder(); return end
-        local where = f.path:match("^(.*)/")
-        local wrong = name_problem(where, name)
-        if wrong then return wrong end
         if taken() then return end
-        work("Rename", { "mv", f.path, where .. "/" .. name }, function(code) if code == 0 then reload("Renamed to " .. name) else result("Rename", "It could not be renamed.") end end)
+        local o = { what = "move", from = f.path, to = f.path:match("^(.*)/") .. "/" .. name }
+        local wrong = fs.wrong_name(name) or places.refuses(o)
+        if wrong then return wrong end
+        work("Rename", o, function(code) if code == 0 then reload("Renamed to " .. name) else result("Rename", "It could not be renamed.") end end)
     end)
 end
 local function delete(files)
@@ -103,16 +106,13 @@ local function delete(files)
     if #files == 1 and files[1].type == "folder" then text = "The folder goes with everything in it. " .. text end
     show(screens.confirm(ui, { icon = ICON, title = "Delete " .. what .. "?", text = text, yes = "Delete", cancel = back_to_folder, done = function()
         if taken() then return end
-        local argv = { "rm", "-rf" }
-        for _, f in ipairs(files) do
-            if f.fixed or not fs.allowed(f.path) or f.path == fs.root then return result("Delete", "This cannot be deleted.") end
-            argv[#argv + 1] = f.path
-        end
-        work("Deleting", argv, function(code) if code == 0 then reload("Deleted " .. what) else result("Delete", "Not everything could be deleted.") end end)
+        local paths = {}
+        for n, f in ipairs(files) do paths[n] = f.path end
+        work("Delete", { what = "delete", paths = paths }, function(code) if code == 0 then reload("Deleted " .. what) else result("Delete", "Not everything could be deleted.") end end)
     end }))
 end
 
-local function take(files, move) clipboard = { move = move, items = files }; message, marked = nil, nil; show(folder_view) end
+local function take(files, move) clipboard = { move = move, items = files }; message.say(nil); marked = nil; show(folder_view) end
 local function no_paste() clipboard = nil; back_to_folder() end
 local function paste()                       -- one after the other. Never over something that is there: then it asks for another name
     local job = clipboard
@@ -123,23 +123,21 @@ local function paste()                       -- one after the other. Never over 
         n = n + 1
         local f = job.items[n]
         if not f then return reload((job.move and "Moved " or "Copied ") .. count(done)) end
+        if not fs.look(f.path) and f.name:lower():find("%.sdr$") and fs.look(target .. "/" .. f.name) then done = done + 1; return next_one() end          -- it went along with its book
         if not fs.look(f.path) then return result(verb, f.label .. " is not there any more.") end
         if f.type == "folder" and (target .. "/"):sub(1, #f.path + 1) == f.path .. "/" then return result(verb, "A folder cannot go into itself: " .. f.label) end
         local function put(name)
             local to = target .. "/" .. name
             if taken() then return end
-            if not fs.allowed(target) or not fs.allowed(f.path) or fs.look(to) then return result(verb, "It could not be put here: " .. name) end
-            work(verb .. " " .. f.label, job.move and { "mv", f.path, to } or { "cp", "-R", "-P", f.path, to }, function(code)
+            work(verb .. " " .. f.label, { what = job.move and "move" or "copy", from = f.path, to = to }, function(code)
                 if code == 0 then done = done + 1; return next_one() end
-                -- What is there now was made by this copy: before it, the name was free.
-                if not job.move and not kindle.drive_taken() and fs.look(to) then kindle.start({ "rm", "-rf", to }, function() if view ~= away then load(); change() end end) end
                 if view ~= away then result(verb, f.label .. (code > 128 and " was stopped." or " did not work. Is the drive full?") .. (done > 0 and "\nBefore that, " .. count(done) .. " went well." or "")) end
             end)
         end
         if job.move and f.path == target .. "/" .. f.name then return next_one() end          -- it is here already
         if not fs.look(target .. "/" .. f.name) then return put(f.name) end
         ask(job.move and "Move" or "Copy", f.label .. " is already here. Another name:", fs.free_name(target, f.name), function(name)
-            local wrong = name_problem(target, name)
+            local wrong = fs.wrong_name(name) or places.refuses({ what = job.move and "move" or "copy", from = f.path, to = target .. "/" .. name })
             if wrong then return wrong end
             put(name)
         end)
@@ -154,6 +152,7 @@ local function details(f)
     local kinds = { image = "Picture", text = "Text", archive = "Packed files", book = "Book", folder = "Folder", file = "File", link = "Link to another place" }
     local text = "Name: " .. f.label .. "\nKind: " .. (kinds[f.kind] or "Something else")
         .. (now.type == "file" and "\nSize: " .. fs.size_text(now.size) .. " (" .. now.size .. " bytes)" or "") .. "\nChanged: " .. fs.date_text(now.time) .. os.date(" %H:%M", now.time) .. "\nIn: " .. fs.title(f.path:match("^(.*)/") or fs.root)
+        .. (f.fixed and f.type ~= "link" and f.type ~= "other" and "\n\n" .. (places.why(f.path) or places.PROTECTED) or "")
     show(screens.text(ui, { icon = ICON, title = "Details", text = text, close = back_to_folder, change = change }))
 end
 
@@ -201,7 +200,7 @@ local function open_text(f)
     if f.size > 1048576 then return details(f) end
     local text = kindle.read(f.path, 1048576) or "It cannot be read."
     local short = text:gsub("%s+$", "")       -- a link or a name sent to the Kindle can be pasted into Inktop's keyboard
-    local copy = #short > 0 and #short <= 500 and { "Copy text", function() kindle.copied(short); message = "Copied. The keyboard now has a Paste button"; show(folder_view) end } or nil
+    local copy = #short > 0 and #short <= 500 and { "Copy text", function() kindle.copied(short); message.say("Copied. The keyboard now has a Paste button"); show(folder_view) end } or nil
     show(screens.text(ui, { icon = ICON, title = f.label, text = text, close = back_to_folder, change = change, again = copy }))
 end
 local function open(f)
@@ -215,6 +214,8 @@ end
 -- Menu and actions -----------------------------------------------------------------------------------------------------------
 local function run_action(a, files, answer)
     if taken() then return end
+    local why = actions.refused(a, files)
+    if why then return result(a.name, why) end
     local paths, over = {}, false
     for i, f in ipairs(files) do
         if not fs.allowed(f.path) then return result(a.name, "This cannot be used here: " .. f.label) end
@@ -241,7 +242,7 @@ end
 local function in_gallery(f, yes)
     if taken() then return end
     local good = (yes and gallery.add or gallery.remove)(f.path)
-    message = not good and "Not saved. Is the drive full?" or yes and "The Gallery shows " .. f.label .. " now" or "Removed from the Gallery: " .. f.label
+    message.say(not good and "Not saved. Is the drive full?" or yes and "The Gallery shows " .. f.label .. " now" or "Removed from the Gallery: " .. f.label)
     show(folder_view)
 end
 function win.menu(files, of_folder)          -- of_folder: the menu of the folder that is shown
@@ -266,6 +267,9 @@ function win.menu(files, of_folder)          -- of_folder: the menu of the folde
         local state = gallery.state(one.path)
         if state == "no" then row("Show in Gallery", function() in_gallery(one, true) end)
         elseif state == "added" then row("Remove from Gallery", function() in_gallery(one, false) end) end
+    end
+    if of_folder and folder == fs.root then
+        row(system_files and "Hide system files" or "Show system files", function() system_files = not system_files; page = 1; reload(system_files and "A lock: only to look at" or nil) end)
     end
     local good, bad = actions.fitting(files)
     for _, a in ipairs(good) do row(a.name, function() begin(a, files) end) end
@@ -302,13 +306,13 @@ local function hold_of(path)
     return holds[path]
 end
 local function items_in(f)                   -- read once for each time the folder is shown
-    f.items = f.items or #(fs.list(f.path) or {})
+    f.items = f.items or #(places.list(f.path, system_files) or {})
     return f.items == 0 and "empty" or f.items == 1 and "1 item" or f.items .. " items"
 end
 local function up() local p = fs.parent(folder); if p then open_folder(p) end end
 local function on() page = page + 1; change() end
 local function back() page = page - 1; change() end
-local function select() marked, message = {}, nil; change() end
+local function select() marked = {}; message.say(nil); change() end
 local function chosen()
     local files = {}
     for _, f in ipairs(entries) do if marked[f.path] then files[#files + 1] = f end end
@@ -333,13 +337,15 @@ folder_view = { compose = function(w, width, height)
         by_path[f.path] = f
         rows[i] = { label = f.label, icon = icon(f.kind), key = f.path, fn = tap_of(f.path), hold = hold_of(f.path),
             note = f.type == "file" and fs.size_text(f.size) .. "   " .. fs.date_text(f.time) or f.type == "folder" and function() return items_in(f) end or f.type == "link" and "Link" or "",
-            checked = nil }
+            mark = f.locked and LOCK or nil, checked = nil }
         if marked and not (f.fixed or f.type == "link" or f.type == "other") then rows[i].checked = marked[f.path] ~= nil end
     end
     local free = not marked and not clipboard
-    local y = list.head(ui, w, folder == fs.root and "Files" or fs.title(folder), width, ICON, free and px(210))
+    message.rest = marked and (#chosen() == 0 and "Tap what you want to select" or #chosen() .. " selected")
+        or clipboard and (clipboard.move and "Move " or "Copy ") .. count(#clipboard.items) .. ": open the folder where it should go" or nil
+    local y = list.head(ui, w, folder == fs.root and "Files" or fs.title(folder), width, ICON, free and px(210), message)
     if free then
-        w:put({ x = width - px(56) - px(190), y = px(27), w = px(190), h = px(76), fn = folder_menu, key = "Menu", paint = function(p, i)
+        w:put({ x = width - px(56) - px(190), y = px(list.HEAD_BUTTON.y), w = px(190), h = px(list.HEAD_BUTTON.h), fn = folder_menu, key = "Menu", paint = function(p, i)
             p:box(i.x, i.y, i.w, i.h, { fill = "page", border = "border", corner = px(18) })
             p:text({ label = "Menu", size = 34, align = "center", x = i.x, y = i.y, w = i.w, h = i.h })
         end })
@@ -352,24 +358,26 @@ folder_view = { compose = function(w, width, height)
         p:box(i.x, i.y + i.h - px(2), i.w, px(2), { fill = "faint" })
     end })
     y = y + px(76)
-    local note = marked and (#chosen() == 0 and "Tap what you want to select" or #chosen() .. " selected")
-        or clipboard and (clipboard.move and "Move " or "Copy ") .. count(#clipboard.items) .. ": open the folder where it should go" or message
-    if note then list.text(ui, w, note, y + px(10), width, { size = 32, bold = true, cut = true }); y = y + px(64) end
     if #entries == 0 then list.text(ui, w, "This folder is empty.", y + px(24), width) end
     page = list.put(ui, w, { rows = rows, top = y, bottom = list.bottom(ui, height), width = width, page = page, on = on, back = back })
+    local closed = places.closed(folder)      -- the top folder is closed too, but New is possible there
     if marked then w:button("Cancel", unmark); w:button("All", select_all); w:main("Actions", chosen_menu)
-    elseif clipboard then w:button("Cancel", no_paste); w:main("Paste here", paste)
-    else w:button("Close", ui.quit); w:button("Select", select); w:button("New", new_folder) end
+    elseif clipboard then w:button("Cancel", no_paste); if not closed then w:main("Paste here", paste) end
+    else
+        w:button("Close", ui.quit)
+        if not closed or folder == fs.root then w:button("Select", select); w:button("New", new_folder) end
+    end
 end }
 
 kindle.events(ui, {
     drive = function(gone)
         if gone then if stop_running then stop_running() end; show(away)
-        else ui.after(1000, function() if view == away and not kindle.drive_taken() then clipboard = nil; reload() end end) end
+        else ui.after(1000, function() if view == away and not kindle.drive_taken() then clipboard = nil; places.tidy(); reload() end end) end
     end,
     dark = function() ui.set_inverted(kindle.dark(ui.inverted), win) end,
 })
 ui.inverted = kindle.dark()
+places.tidy()
 load()
 view = folder_view
 win:show()

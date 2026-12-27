@@ -1,20 +1,28 @@
 -- What Inktop's pages have in common, except Remote's: a title with its picture over a line, and a list of tall rows with pages instead of scrolling.
--- rows: { label, note, icon (shapes), checked (nil, false or true), key, fn, hold }. fn and hold must be the same functions every time. note may
+-- rows: { label, note, icon (shapes), mark (shapes, small, at the end), checked (nil, false or true), key, fn, hold }. fn and hold must be the same functions every time. note may
 -- also be a function, asked only for the rows that show.
 -- Sizes: "Page layouts for version 2" in docs/ui.md. These pages set window.flat, which draws the footer.
 local list = {}
 local ROW, NAV = 106, 84
--- The title of a page. icon: shapes, or nil. right: what is left free there, for buttons. Returns where the page itself starts.
-function list.head(ui, w, title, width, icon, right)
+-- The title of a page. icon: shapes, or nil. right: what is left free there, for buttons that end above HEAD_LINE. line: what stands on the small line
+-- below the title, a text or a lib/message.lua; its room is always kept. Returns where the page itself starts.
+list.HEAD_BUTTON = { y = 12, h = 74 }
+local HEAD_LINE, LINE = 90, 36
+function list.head(ui, w, title, width, icon, right, line)
     local px = ui.px
     local h = px(ui.style.head)
     local x = px(56) + (icon and px(84) or 0)
     local room, size = width - px(56) - (right or 0) - x, 52
     while size > 38 and ui.measure({ label = title, size = size, bold = true }) > room do size = size - 2 end
-    w:put({ x = px(56), y = 0, w = width - px(112) - (right or 0), h = h, key = "head " .. title, paint = function(p, i)
-        if icon then p:icon(icon, i.x, math.floor((h - px(64)) / 2), px(64)) end
-        p:text({ label = title, size = size, bold = true, cut = true, x = x, y = 0, w = room, h = h })
+    local th = px(HEAD_LINE + 6)
+    w:put({ x = px(56), y = 0, w = width - px(112) - (right or 0), h = th, key = "head " .. title, paint = function(p, i)
+        if icon then p:icon(icon, i.x, math.floor((th - px(64)) / 2) + px(2), px(64)) end
+        p:text({ label = title, size = size, bold = true, cut = true, x = x, y = 0, w = room, h = th })
     end })
+    local place = { x = px(56), y = px(HEAD_LINE), w = width - px(112), h = px(LINE), size = 28 }
+    if type(line) == "table" then line.put(w, place)
+    elseif line then w:put({ x = place.x, y = place.y, w = place.w, h = place.h, key = "message " .. line, paint = function(p, i)
+        p:text({ label = line, size = place.size, bold = true, cut = true, x = i.x, y = i.y, w = i.w, h = i.h }) end }) end
     w:put({ x = px(56), y = h, w = width - px(112), h = px(3), key = "head line", paint = function(p, i) p:box(i.x, i.y, i.w, i.h, { fill = "text" }) end })
     return h + px(3)
 end
@@ -51,7 +59,7 @@ function list.put(ui, w, o)                 -- o: rows, top, bottom, width, page
         local note = r.note
         if type(note) == "function" then note = note() end
         w:put({ x = px(56), y = y, w = o.width - px(112), h = px(ROW), fn = r.fn, hold = r.hold,
-            key = table.concat({ "row", r.key or r.label, r.label, note or "", tostring(r.checked) }, "|"), paint = function(p, i)
+            key = table.concat({ "row", r.key or r.label, r.label, note or "", tostring(r.checked), r.mark and "mark" or nil }, "|"), paint = function(p, i)
             if i.pressed then p:box(i.x, i.y, i.w, i.h, { fill = "page" }) end
             local x = i.x + px(8)
             if r.checked ~= nil then
@@ -59,15 +67,16 @@ function list.put(ui, w, o)                 -- o: rows, top, bottom, width, page
                 x = x + px(68)
             end
             if r.icon then p:icon(r.icon, x, i.y + px(21), px(64)); x = x + px(84) end
-            local used = 0
+            local used, right = 0, i.x + i.w - px(8)
+            if r.mark then right = right - px(40); p:icon(r.mark, right, i.y + px(33), px(40)); right = right - px(16) end
             if note and note ~= "" then     -- it may take up to 60 % of the row, and all that the name leaves free
-                local free = i.x + i.w - px(8) - x
+                local free = right - x
                 local most = math.max(math.floor(free * 0.6), free - (ui.measure({ label = r.label, size = 36 })) - px(24))
                 used = math.min(most, (ui.measure({ label = note, size = 30 })))
-                p:text({ label = note, size = 30, cut = true, x = i.x + i.w - px(8) - used, w = used + 1, y = i.y, h = i.h })
+                p:text({ label = note, size = 30, cut = true, x = right - used, w = used + 1, y = i.y, h = i.h })
                 used = used + px(24)
             end
-            p:text({ label = r.label, size = 36, cut = true, x = x, w = i.x + i.w - px(8) - used - x, y = i.y, h = i.h })
+            p:text({ label = r.label, size = 36, cut = true, x = x, w = right - used - x, y = i.y, h = i.h })
             p:box(i.x, i.y + i.h - px(2), i.w, px(2), { fill = "faint" })
         end })
         y = y + px(ROW)

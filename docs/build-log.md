@@ -5,6 +5,13 @@ Written by Claude Code. Newest first. Say what was tested on the Kindle and what
 ## For the docs
 Corrections for the planning chat to make in the other docs. Remove a line once it is done.
 
+- **Fixes, round 2, 2026-12-27.** Built, on the laptop only. What the other docs do not say yet:
+  - files.md: the header line `# Writes: beside` or `inside` for actions, Show system files, the list `inktop/state/made-folders`, and the rules for protected places as built.
+  - home.md: System has two pages of rows, with Screenshot in 5 seconds and Fast keys (off at first). Arrange icons is now Screen layout.
+  - ui.md: the line for messages below the title, and `ui.full_refresh()`.
+  - device.md: not proven yet are the touch device's name `goodix-ts` and the ways to a full refresh. See `FULL_REFRESH` in `device.conf`.
+  - credits.md: the form of the full refresh request follows the public kernel header `mxcfb.h`, looked up in KOReader's and FBInk's copies of it. Only the names and numbers of the
+    interface were used, no code.
 - **Fixes, round 1, 2026-12-27.** Built, on the laptop only. What the other docs say differently, or do not say yet:
   - files.md: the Gallery no longer shows every picture on the drive, only its list of folders. It has a footer button **Menu**, and in Files the menu of a folder has Show in Gallery.
   - home.md: tiles can also be moved from System, **Arrange icons**.
@@ -58,6 +65,96 @@ Corrections for the planning chat to make in the other docs. Remove a line once 
 - device.md: the network driver is started by `volumd` with `modprobe g_ether`. The firewall already lets everything in over `usb0`.
 
 ## 2026-12-27
+### Fixes, round 2
+Built from fixes.md, "Round 2", all eleven items, on the laptop only. **Nothing here was on the Kindle.**
+
+**1. Dark mode**
+- Pictures are never turned round or darkened. No `.inv` files any more. Clock and weather first decide what the eye should see on the picture, white or black, then which role that is.
+- `device.conf` has `DISPLAY_INVERTS_PICTURES=no`. Only `ui.lua` reads it.
+- The tests now turn the drawing colours round and leave pictures alone, as the Kindle does. Before, they could not have seen this fault.
+- For the owner: `tests/kindle/Dark Mode Test.sh`, one file for `documents/`.
+
+**2. Protected places**
+- `lib/places.lua` has the rules and the one function that moves, copies, renames, deletes, makes folders and saves pictures. It asks again at that moment, for both ends. Files, Gallery,
+  Browser, Find wallpapers and Save from link use it.
+- Folders made with New at the top are kept in `inktop/state/made-folders`, each with a checksum. A damaged line counts as none.
+- A program's name, such as `kterm` or `fonts`, is refused for a new folder at the top.
+- Zip, Unzip and Save from link have a new header line, `# Writes: beside` or `inside`, and check again when they run. In `documents` a zip with a script in it is not unpacked.
+- A folder in `documents` that holds a script, or reading data without its book, cannot be moved or deleted as a whole.
+- If two books share one `.sdr` folder, it stays when one is deleted, and is copied when one is moved.
+- The Gallery offers only Copy and Details, and Set as wallpaper, for a picture in a protected folder.
+
+**3. Typing**
+- The log is off unless `INKTOP_TYPING_LOG` is set. `INKTOP_TYPING_STEP=0` to `5` takes the later steps away again. `tests/measure-typing.py` compares them.
+- Measured on the laptop, one letter at a time. Times differ by about 1 ms from run to run, so only the large differences mean something:
+
+| Step | Letter drawn after | Area drawn for each letter |
+|---|---|---|
+| 0, as it was | 2.6 ms | 264,000 px |
+| 1, only the text line | 3.3 ms | 264,000 px |
+| 2, only the new letter | 2.4 ms | 152,000 px |
+| 3, a small mark on the key | 1.2 ms | 6,700 px |
+| 4, fast letters together | 1.2 ms | 6,700 px; 4,200 px when typed fast |
+| 5, no waiting | 0.9 ms | 6,700 px; 4,200 px when typed fast |
+
+- The area is the rectangle around everything drawn at once. Step 3 gains most here. Steps 1 and 5 save work that the laptop is too fast to show.
+- With step 4 a letter can come up to 80 ms later while typing fast. The first one after a pause comes at once.
+- **Fast keys**, reading the touch screen itself, is a row of its own in System and is **off** at first, because it is not proven on the Kindle. It is only believed after a press came both
+  ways at the same place, and closes itself if the places do not fit. The name of the touch device in `device.conf`, `goodix-ts`, is a guess. If it is wrong, Fast keys does nothing.
+- No quicker refresh mode was looked for.
+- For the owner: `tests/kindle/Typing Test.sh` has each step and Fast keys to try, and lists the names of the input devices.
+
+**4. Messages** stand on a small line below the title in every page (`lib/message.lua`), and go at the next tap or after 4 s. All titles stand about 13 px higher for that.
+A command that failed or was stopped says so on that line as well.
+
+**5. Rotate** shows the picture with Turn left, Turn right, Cancel and Save copy. A picture of more than 12.6 million pixels is refused at once.
+
+**6. Screenshot in 5 seconds** is in System, which has two pages of rows now. The touch of two corners is not built: it waits for the Kindle test, as fixes.md says.
+
+**7. The weather** has one size. **8. The Gallery's icon:** there is only the one drawing, right in tile and title, light, dark and tapped.
+
+**9. The clock** starts 24 px below the status bar in all four styles, measured from the drawn digits. Dial moved down, the other three moved up by up to 8 px, because they were further away already.
+Date and weather go along. Done is 50 px high, was 58, and stands 14 px lower. The grid did not move. The same on the dashboard and in the clock's previews.
+
+**10. Names:** Screen layout and Reset screen layout.
+
+**11. One full refresh after moving tiles**
+- `ui.full_refresh()` asks for it. `home.lua` calls it 0.6 s after the last drawing, once, for every way moving can end. Never while tiles move, and not over an app: then it waits until the
+  home is in front again. After a lock there is none, because the lock picture has cleaned the glass already.
+- `FULL_REFRESH` in `device.conf` names the way: `driver` (the choice now), `driver-turned`, `eips` or `no`. If it fails, only a line in the log says so.
+- **No way is confirmed.** The laptop has no e-ink screen, so only the asking was tested, not the effect.
+  - `driver` sends the screen driver one update of the whole screen, "full", in 16 greys. The form of the request comes from the public header `mxcfb.h` for this board. Another driver
+    would refuse it, and nothing would happen.
+  - In dark mode `driver` could show the page the wrong way round until the next drawing. Then `driver-turned` should be right.
+  - `eips` is Amazon's own program, asked to print an empty text with a full update (`eips -f ''`). That comes from forum posts, not from Amazon.
+  - No setting of Amazon's window manager that does this was found.
+- For the owner: `tests/kindle/Full Refresh Test.sh` leaves a trace of a grid and has a button for each way. Try it in light and in dark mode.
+
+**Uninstalling** also removes the three new test pages, and with the settings the list of folders made at the top. The folders themselves stay.
+
+**Tested on the laptop**
+- New: `test-places.py` (219 checks: every kind of change, both ends, with kterm, verso, extensions, audible, System Volume Information, inktop and an unknown folder; other spellings, links,
+  damaged and missing lists); `test-files.py` protected, typing, touch, kindle; `test-gallery.py` rotate, message; `test-home.py` screenshot, icon, refresh; two more checks in `test-install.sh`.
+- Full run on the finished code: 12 of 14 test files passed. `test-gallery.py` stopped in its part "work", where a page came too late for the test, and `test-pages.py` had 3 failures
+  (a covered page's processor time, twice, and Remote's connection after its window was destroyed). Run again with only those two side by side, both passed completely: 178 and 46 checks.
+  An earlier full run had other failures there, so it is most likely the load of all tests at once, but that is not proven.
+- That earlier run also found two tests that no longer fitted: one looked for a message in its old place, one counted on five of today's pictures, and late in the evening only four are there.
+
+**Only the Kindle can show**
+- Full refresh: whether the trace of the grid is gone, which way does it, whether it flashes only once, and whether dark mode stays dark.
+- Dark mode: whether wallpaper, clock and weather look right, and what the fourth picture of the Dark Mode Test does.
+- Typing: whether it feels faster, how late a press reaches us, and whether two thumbs lose letters. The laptop says little about either.
+- Fast keys: the device's name, whether its places fit the screen, and whether a letter ever counts twice.
+- Screenshots over the home, Verso, kTerm and Amazon's home, and whether the locked Kindle is recognised.
+- Whether moving a book with its `.sdr` keeps the reading position in Amazon's reader, KOReader and Verso.
+- Renaming only capital letters on the real drive, which takes `Books` and `books` for one name. The laptop's drive does not.
+- Whether the gap above the clock looks right with the Kindle's own font.
+- How long turning a large photo takes.
+
+**Changed files:** everything uncommitted in `kindle/`, `laptop/` and `tests/`, and `docs/build-log.md`.
+
+**Commit message:** `Fixes, round 2: dark mode keeps pictures, protected places, faster typing, messages, rotate, screenshots, one clock gap, full refresh after moving tiles`
+
 ### Fixes, round 1
 Built from fixes.md, all five, on the laptop only. **Nothing here was on the Kindle.**
 

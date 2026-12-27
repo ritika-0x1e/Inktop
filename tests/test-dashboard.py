@@ -131,7 +131,7 @@ def paper(name, colour, spots=False):           # a wallpaper as lib/picture.lua
     from PIL import Image, ImageDraw
     im = Image.new("L", (1072, 1448), colour)
     if spots: d = ImageDraw.Draw(im); [d.rectangle((x, y, x + 50, y + 50), fill=255 - colour) for x in range(0, 1072, 100) for y in range(0, 1448, 100)]
-    im.save(T + "/" + name + ".pgm"); im.point(lambda v: 255 - v // 2).save(T + "/" + name + ".inv.pgm"); os.replace(T + "/" + name + ".inv.pgm", T + "/" + name + ".pgm.inv")
+    im.save(T + "/" + name + ".pgm")
     return T + "/" + name + ".pgm"
 
 
@@ -147,16 +147,16 @@ def part_weather():                             # the clocks, the weather and th
     for style in ("bold", "dots", "dial", "classic"):
         write(IK + "/settings.conf", "latitude=52.5\nlongitude=13.4\nclock_style=%s\n" % style)
         for mode in ("Y8", "Y8INV"):
-            write(T + "/prop.epdcMode", mode + "\n")
+            write(T + "/prop.epdcMode", mode + "\n"); page = 0 if mode == "Y8INV" else 255          # the file holds what the eye sees: dark cards, the wallpaper as it is
             for at in ("00:00", "11:11", "12:00", "23:59"):
                 out = draw(INKTOP_TEST_TIME="2026-09-30 " + at); im = Image.open(OUT); im.load(); n += 1
-                clear = im.crop((519 + 40, 100, 600, 340)).getextrema() == (255, 255)         # between the clock and the weather
-                if at not in out or not any("Wednesday, 30 Sep" in l for l in out) or not whole(im, 255) or not clear: bad.append((style, mode, at, clear))
+                clear = im.crop((519 + 40, 100, 600, 340)).getextrema() == (page, page)         # between the clock and the weather
+                if at not in out or not any("Wednesday, 30 Sep" in l for l in out) or not whole(im, page) or not clear: bad.append((style, mode, at, clear))
             for name, path, back in (("black", black, 20), ("white", white, 240)):
                 draw(T + "/small.pgm", "0.5", path, INKTOP_TEST_TIME="2026-09-30 23:59"); im = Image.open(OUT); im.load(); n += 1
-                back = 255 - back // 2 if mode == "Y8INV" else back
-                if not whole(im, back) or im.getpixel((200, 230 + 200)) != 255 or abs(im.getextrema()[0] - 0) > 2: bad.append((style, mode, name))
-                if name == "black" and fk.PICTURES: (im.point(lambda v: 255 - v) if mode == "Y8INV" else im).save(fk.PICTURES + "/dashboard-%s-%s.png" % (style, mode))
+                ink = im.crop((56, 105, 500, 340)).getextrema()               # the clock: white on black, black on white, in both modes
+                if not whole(im, back) or im.getpixel((200, 230 + 200)) != page or ink != ((back, 255) if name == "black" else (0, back)): bad.append((style, mode, name, ink))
+                if fk.PICTURES: im.save(fk.PICTURES + "/dashboard-%s-%s-%s.png" % (style, name, mode))
         write(T + "/prop.epdcMode", "Y8\n"); draw(T + "/small.pgm", "0.5", mixed, INKTOP_TEST_TIME="2026-09-30 23:59")
         if fk.PICTURES: Image.open(OUT).save(fk.PICTURES + "/dashboard-%s-mixed.png" % style)
     ok("%d pictures: four clocks, light and dark, four times, the longest date, two wallpapers %s" % (n, bad), not bad)
@@ -171,7 +171,7 @@ def part_preview():
     ok("the preview opens", wait(lambda: shows("dashboard 1"), 8) and shows("head Dashboard")); ks.shrink(); time.sleep(1.5); im = fk.picture("dashboard-preview")
     x0, y0, x1, y1 = im.crop((0, BAR, 1072, 1448 - 110)).point(lambda v: 255 if v < 128 else 0).getbbox(); ok("the whole picture is on the page", y1 < 1448 - BAR - 110 and x1 < 1072)
     ok("and says that it is only a preview", shows("not on the lock screen")); press("Refresh", 0.8); ok("Refresh draws it again", wait(lambda: shows("dashboard 2"), 6))
-    write(T + "/prop.epdcMode", "Y8INV\n"); event("winmgr", "nightModeStateChanged"); ok("dark mode draws it dark", wait(lambda: shows("dashboard 3"), 8)); time.sleep(1); im = ks.look(); ok("white cards turn black for the eye, the wallpaper stays dark: %d" % im.getpixel((536, 330)), im.getpixel((536, 330)) > 150 and im.getpixel((20, 700)) == 255); fk.PICTURES and im.point(lambda v: 255 - v).save(fk.PICTURES + "/dashboard-preview-dark.png"); write(T + "/prop.epdcMode", "Y8\n"); event("winmgr", "nightModeStateChanged"); wait(lambda: shows("dashboard 4"), 8)
+    write(T + "/prop.epdcMode", "Y8INV\n"); event("winmgr", "nightModeStateChanged"); ok("dark mode draws it dark", wait(lambda: shows("dashboard 3"), 8)); time.sleep(1); im = ks.look(); ok("the cards turn black, the wallpaper stays as it is: %d" % im.getpixel((536, 330)), abs(im.getpixel((536, 330)) - 60) < 3 and im.getpixel((20, 700)) == 0 and im.crop((250, 560, 820, 700)).getextrema()[0] == 0); fk.PICTURES and im.save(fk.PICTURES + "/dashboard-preview-dark.png"); write(T + "/prop.epdcMode", "Y8\n"); event("winmgr", "nightModeStateChanged"); wait(lambda: shows("dashboard 4"), 8)
     ok("nothing was asked of the Kindle", not [l for l in read(T + "/set").splitlines() if "dashboard" in l.lower() or "powerd" in l or "blanket" in l])
     press("Close", 0.8); ok("Close goes back to System", wait(lambda: not processes("dashboard.lua"), 4) and p.poll() is None); p.kill()
     shutil.move(IK + "/dashboard/data.lua", T + "/data.lua"); q = subprocess.Popen(["sh", IK + "/app.sh", "dashboard"], stdin=subprocess.DEVNULL)

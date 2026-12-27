@@ -8,7 +8,7 @@ function thumbs.new(o)
     for n = 1, o.most do t.free[n] = kindle.here .. "/" .. o.name .. n; t:remove(t.free[n]) end          -- what is there is from the last time
     return t
 end
-function thumbs:remove(file) self.o.ui.forget_picture(file); os.remove(file); os.remove(file .. ".inv") end
+function thumbs:remove(file) self.o.ui.forget_picture(file); os.remove(file) end
 function thumbs:state(key) local s = self.by_key[key]; return s and s.state end              -- nil: not yet, false: it cannot be shown, else its file
 -- wanted: { key, make(file, done(good), started(pid)) } for each picture on the page
 function thumbs:want(wanted)

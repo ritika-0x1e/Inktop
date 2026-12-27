@@ -72,16 +72,14 @@ end
 function fs.ending(name) return (name:match("^.+%.([%w_]+)$") or ""):lower() end
 function fs.kind(f) return f.type == "file" and (KINDS[fs.ending(f.name)] or "file") or f.type end
 
-local HIDDEN = { system = true, koreader = true, kmc = true, libkh = true, inktop = true }
 local function natural(name) return (name:lower():gsub("%d+", function(d) return string.format("%012s", d):gsub(" ", "0") end)) end
-function fs.list(path)                      -- as Files shows it: folders first, then by name
+function fs.list(path)                      -- without hidden ones, folders first, then by name. What of it may be changed: places.list
     local all = fs.read_folder(path)
     if not all then return nil end
     local out = {}
     for _, f in ipairs(all) do
-        if f.name:sub(1, 1) ~= "." and not (path == fs.root and HIDDEN[f.name:lower()]) then
+        if f.name:sub(1, 1) ~= "." then
             f.label = f.name
-            f.fixed = path == fs.root and f.name:lower() == "documents"        -- Amazon's own library: never renamed, moved or deleted here
             out[#out + 1] = f
         end
     end
@@ -89,7 +87,7 @@ function fs.list(path)                      -- as Files shows it: folders first,
         for name, label in pairs({ wallpapers = "Wallpapers", actions = "Actions" }) do
             local at = kindle.home .. "/" .. name
             local f = fs.look(at)
-            if f and f.type == "folder" then f.name, f.label, f.path, f.fixed = name, label, at, true; out[#out + 1] = f end
+            if f and f.type == "folder" then f.name, f.label, f.path = name, label, at; out[#out + 1] = f end
         end
     end
     for _, f in ipairs(out) do f.kind = fs.kind(f); f.sort = (f.type == "folder" and "0" or "1") .. natural(f.label) end

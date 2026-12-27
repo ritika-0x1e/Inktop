@@ -15,6 +15,6 @@ if ok then
 end
 local name
 if ok then name, problem = keep.picture(temp .. ".new", folder); ok = name ~= nil end
-for _, e in ipairs({ ".new", ".info.new", ".test.new", ".test.inv.new" }) do os.remove(temp .. e) end
+for _, e in ipairs({ ".new", ".info.new", ".test.new" }) do os.remove(temp .. e) end
 print(ok and "Saved as " .. name or problem or "It could not be loaded.")
 os.exit(ok and 0 or 1)

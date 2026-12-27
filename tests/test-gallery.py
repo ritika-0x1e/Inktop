@@ -28,6 +28,7 @@ def photo(path, changed=None, taken=None, size=(300, 400), colour=120, how=None)
 
 
 def content():
+    tf.made("Trip")
     for d in ("system", "koreader", "inktop/icons"): photo(US + "/" + d + "/secret.png")
     photo(US + "/.hidden/secret.png"); photo(US + "/.secret.png"); os.symlink("/usr/share/icons", US + "/link")
     write(US + "/notes.txt", "x")
@@ -93,7 +94,8 @@ def part_show():
     press("Next", 0.7); ok("Next: the older one", wait(lambda: shows("picture " + PICS + "/no date.jpg"), 4)); press("Previous", 0.7); wait(lambda: shows("picture " + PICS + "/yesterday.png"), 4); stroke(-1); ok("a stroke does the same", wait(lambda: shows("picture " + PICS + "/no date.jpg"), 4)); stroke(1); wait(lambda: shows("picture " + PICS + "/yesterday.png"), 4); stroke(1); ok("back to the first", wait(lambda: shows("picture " + PICS + "/today.png") and not shows("button\tPrevious"), 4)); stroke(1); time.sleep(0.4); ok("where it ends", shows("picture " + PICS + "/today.png"))
     press("Menu", 0.7); ok("the menu, in this order", wait(lambda: [l[1].split("|")[1] for l in trace() if l[1].startswith("row|")] == ["Set as wallpaper", "Rotate", "Rename", "Move or copy", "Details", "Delete"], 3)); time.sleep(0.3); fk.picture("photo-menu"); press("Back", 0.6); wait(lambda: shows("picture "), 3); press("Back", 0.7); ok("back to all of them", wait(lambda: days()[:1] == ["Today"], 3))
     dark = lambda on: (write(T + "/prop.epdcMode", "Y8INV\n" if on else "Y8\n"), event("winmgr", "nightModeStateChanged"), time.sleep(1.2))
-    x, y = [int(float(v)) for v in next(l for l in trace() if "yesterday.png" in l[1])[2:4]]; dark(True); ok("dark mode: pictures keep their tones", abs(255 - ks.look().getpixel((x, y + BAR)) - 60) < 3); fk.PICTURES and ks.look().point(lambda v: 255 - v).save(fk.PICTURES + "/gallery-dark.png"); dark(False)
+    x, y = [int(float(v)) for v in next(l for l in trace() if "yesterday.png" in l[1])[2:4]]; dark(True); ok("dark mode: the page is black, the pictures are as they were", ks.look().getpixel((x, y + BAR)) == 60 and ks.look().getpixel((20, 1300)) == 0); fk.PICTURES and ks.look().save(fk.PICTURES + "/gallery-dark.png")
+    touch("yesterday.png"); wait(lambda: shows("picture "), 4); time.sleep(0.4); ok("and so is one on the whole page", ks.look().getpixel((536, 700)) == 60); press("Back", 0.7); wait(lambda: days(), 3); dark(False)
     computer(True); ok("a computer takes the drive", wait(lambda: shows("in use by a computer"), 3)); photo(PICS + "/new one.png", NOW); computer(False); ok("afterwards it goes on, with what is new", wait(lambda: "new one.png" in photos(), 7))
     press("Close", 0.8); p.wait(4); ok("nothing is left running", wait(lambda: not processes("inktop-app-gallery"), 3))
     for d in ("Pictures", "Trip"): shutil.rmtree(US + "/" + d)
@@ -111,7 +113,7 @@ def part_work():
     press("No wallpaper", 0.7); ok("No wallpaper asks", wait(lambda: shows("No wallpaper?"), 3)); time.sleep(0.4); press("No wallpaper", 0.4, exact=True); ok("and gives a plain page", wait(lambda: conf("wallpaper") == "", 3) and wait(told, 2) and os.path.exists(WALLS + "/today.png")); time.sleep(0.5)
 
     menu_of("yesterday.png"); before = open(PICS + "/yesterday.png", "rb").read(); im = Image.new("RGB", (300, 400), (200, 30, 30)); ImageDraw.Draw(im).rectangle((0, 0, 299, 99), fill=(0, 0, 255)); im.save(PICS + "/yesterday.png"); os.utime(PICS + "/yesterday.png", (NOW - 86400,) * 2); before = open(PICS + "/yesterday.png", "rb").read()
-    press("row|Rotate", 0.7); new = PICS + "/yesterday rotated.png"; ok("Rotate saves a copy beside it", wait(lambda: os.path.exists(new) and "yesterday rotated.png" in photos(), 6)); r = Image.open(new).convert("RGB")
+    press("row|Rotate", 0.7); new = PICS + "/yesterday rotated.png"; ok("Rotate shows it first, and Save copy is grey", wait(lambda: shows("turned 0", "off\tSave copy", "message yesterday.png"), 5)); press("Turn right", 0.7); ok("Turn right turns it on the screen only", wait(lambda: shows("turned 1", "button\tSave copy"), 4) and not os.path.exists(new)); press("Save copy", 0.7); ok("Save copy saves one beside it", wait(lambda: os.path.exists(new) and "yesterday rotated.png" in photos(), 6)); r = Image.open(new).convert("RGB")
     ok("turned to the right, in colour: %s" % (r.size,), r.size == (400, 300) and r.getpixel((390, 150)) == (0, 0, 255) and r.getpixel((10, 150)) == (200, 30, 30)); ok("the first one is as it was, and nothing half-done is left", open(PICS + "/yesterday.png", "rb").read() == before and not [f for f in os.listdir(PICS) if ".new" in f] and days()[1] == "Yesterday")
     write(PICS + "/large.png", b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR" + (4000).to_bytes(4, "big") * 2 + b"\x08\0\0\0\0" + b"\0" * 40)
 
@@ -123,7 +125,7 @@ def part_work():
 
     go_to("camera.jpg")
     menu_of("camera.jpg"); press("row|Details", 0.7); ok("Details", wait(lambda: shows("camera.jpg", "800 x 600 pixels", "17.05.2024 10:00", "Folder: Kindle / Pictures"), 3)); fk.picture("photo-details"); press("Back", 0.6)
-    wait(lambda: shows("row|Move"), 3); press("row|Move", 0.7); ok("Move or copy: folders to choose", wait(lambda: shows("To: Kindle", "row|" + US + "/Trip", "Copy here", "Move here"), 3)); fk.picture("photo-move"); press("row|" + US + "/Trip", 0.6); wait(lambda: shows("To: Kindle / Trip"), 3); press("Copy here", 0.7); ok("Copy", wait(lambda: os.path.exists(US + "/Trip/camera.jpg") and os.path.exists(PICS + "/camera.jpg") and shows("Copied 1 picture to Trip"), 4)); time.sleep(0.4)
+    wait(lambda: shows("row|Move"), 3); press("row|Move", 0.7); ok("Move or copy: folders to choose", wait(lambda: shows("Choose a folder", "row|" + US + "/Trip", "row|" + WALLS) and not shows("Copy here") and not shows("|koreader|") and not shows("|system|"), 3)); fk.picture("photo-move"); press("row|" + US + "/Trip", 0.6); wait(lambda: shows("To: Kindle / Trip"), 3); press("Copy here", 0.7); ok("Copy", wait(lambda: os.path.exists(US + "/Trip/camera.jpg") and os.path.exists(PICS + "/camera.jpg") and shows("Copied 1 picture to Trip"), 4)); time.sleep(0.4)
     go_to("camera.jpg")
     ok("the copy is the same picture, so it shows once", photos().count("camera.jpg") == 1)
     photo(US + "/Trip/camera.jpg", taken="2024:05:17 10:00:00", size=(800, 600), colour=91); computer(True); wait(lambda: shows("in use by a computer"), 3); computer(False); wait(lambda: photos(), 7); go_to("camera.jpg")
@@ -139,13 +141,13 @@ def part_work():
     go_to("older.png")
     menu_of("older.png"); ok("the menu of the wallpaper", shows("row|No wallpaper") and not shows("Set as wallpaper")); press("row|Delete", 0.7); ok("deleting the wallpaper is said", wait(lambda: shows('Delete "older.png"?', "It is the wallpaper"), 3)); press("Delete", 0.7); ok("and leaves a plain page", wait(lambda: conf("wallpaper") == "" and not os.path.exists(WALLS + "/older.png"), 4) and wait(told, 2)); wait(lambda: shows("plain page now"), 3); time.sleep(0.5)
     go_to("today.png")
-    if "large.png" in photos(): menu_of_large = touch("large.png"); wait(lambda: shows("Menu"), 3); press("Menu", 0.8); wait(lambda: shows("row|Rotate"), 3); press("row|Rotate", 0.7); ok("a huge one is not turned", wait(lambda: shows("too large to turn"), 5)); press("Back", 0.7); time.sleep(0.4)
+    if "large.png" in photos(): menu_of_large = touch("large.png"); wait(lambda: shows("Menu"), 3); press("Menu", 0.8); wait(lambda: shows("row|Rotate"), 3); press("row|Rotate", 0.7); ok("a huge one is not turned", wait(lambda: shows("too large to turn"), 5)); press("Back", 0.7); wait(lambda: shows("row|Rotate"), 3); press("Back", 0.7); wait(lambda: shows("button\tMenu"), 3); press("Back", 0.7); wait(lambda: photos(), 4); go_to("today.png")
     n = len(os.listdir(PICS)); touch("today.png"); wait(lambda: shows("picture "), 4); press("Menu", 0.7); wait(lambda: shows("row|Delete"), 3); press("row|Delete", 0.7); wait(lambda: shows("no recycle"), 3); computer(True, tell=False); press("Delete", 0.7); ok("nothing is deleted while a computer has the drive", wait(lambda: shows("in use by a computer"), 3) and len(os.listdir(PICS)) == n); computer(False)
     wait(lambda: len(photos()) > 2, 5); press("Close", 0.8); p.wait(4); os.close(pipe)
 
 
 def part_folders():                             # which folders it shows, and the same picture twice
-    n = iter(range(1, 250)); one = lambda path, **k: photo(US + "/" + path, colour=next(n), **{**dict(changed=NOW), **k})
+    tf.made("Trip"); n = iter(range(1, 250)); one = lambda path, **k: photo(US + "/" + path, colour=next(n), **{**dict(changed=NOW), **k})
     never = ["verso/data/covers/c1.png", "verso/cache/c2.png", "books/A.sdr/c3.png", "books/c4.png", "documents/c5.png", "kterm/key.png", "extensions/e.png", "inktop-version-1/icons/i.png", "inktop/old/version-2/wallpapers/o.png", "Elsewhere/screenshot_2.png",
              "other.png", "Album & more/x.png", "Trip/koreader/k.png", "Trip/deep/verso/v.png", "Trip/B.sdr/s.png", "Trip/.hidden/h.png", "Trip/documents/d.png", "system/s.png", "Kept/connect.sh.png", "Kept/ui/u.png"]
     for f in never: one(f)
@@ -168,22 +170,24 @@ def part_folders():                             # which folders it shows, and th
     press("Menu", 0.7); ok("its menu lists the folders that were added", wait(lambda: shows("Folders in the Gallery", "row|" + US + "/Trip|Trip|Remove", "row|" + US + "/Gone|Gone|Not there"), 3)); time.sleep(0.3); fk.picture("gallery-menu")
     press("row|" + US + "/Trip", 0.7); ok("Remove asks first", wait(lambda: shows("Remove from Gallery?", "stay on the drive"), 3)); press("Remove", 0.8); ok("and does it", wait(lambda: conf("gallery_folders") and "Trip" not in conf("gallery_folders") and shows("Removed from the Gallery: Trip"), 4) and conf("mine") == "kept" and os.path.exists(US + "/Trip/t.png"))
     seen = everything(); ok("its pictures are gone from here: %s" % seen, not {"t.png", "u.png"} & set(seen) and "a.png" in seen)
-    menu_of("a.png"); press("row|Move", 0.7); wait(lambda: shows("Copy here"), 3); tf.tap("Trip"); wait(lambda: shows("To: Kindle / Trip"), 3); press("Copy here", 0.7); ok("a copy to such a folder says that it is not shown here", wait(lambda: shows("Copied 1 picture to Trip, which is not shown here"), 4)); press("Close", 0.8); p.wait(4)
+    menu_of("a.png"); press("row|Move", 0.7); wait(lambda: shows("Choose a folder"), 3); tf.tap("Trip"); wait(lambda: shows("To: Kindle / Trip"), 3); press("Copy here", 0.7); ok("a copy to such a folder says that it is not shown here", wait(lambda: shows("Copied 1 picture to Trip, which is not shown here"), 4)); press("Close", 0.8); p.wait(4)
 
-    p = tf.start("files"); menu = lambda name: (tf.hold_row(name), tf.all_rows())[1]
+    p = tf.start("files", US); press("Menu", 0.7); tf.tap("Show system files"); time.sleep(0.5); menu = lambda name: (tf.hold_row(name), tf.all_rows())[1]
     for name in ("verso", "books", "documents", "kterm", "extensions", "inktop-version-1", "Kept", "pictures", "Wallpapers", "Actions"):
         found = tf.find(name); rows = menu(name) if found else []; ok("Files, %s: nothing about the Gallery" % name, not [r for r in rows if "Gallery" in r]); found and tf.tap("Back")
     ok("Files, another folder: Show in Gallery", "Show in Gallery" in menu("Album & more")); fk.picture("files-gallery"); tf.tap("Show in Gallery"); ok("  is kept in the settings", wait(lambda: (conf("gallery_folders") or "").endswith("|Album & more") and shows("The Gallery shows Album & more now"), 3) and conf("mine") == "kept")
     rows = menu("Album & more"); ok("  and then Remove from Gallery", "Remove from Gallery" in rows and "Show in Gallery" not in rows); tf.tap("Back")
     tf.tap("Trip"); wait(lambda: shows("head Trip"), 3); ok("a reader's folder inside has none", "Show in Gallery" not in menu("koreader")); tf.tap("Back"); press("Menu", 0.7); time.sleep(0.4); tf.tap("Show in Gallery"); ok("the open folder's own menu has it too", wait(lambda: "Trip" in (conf("gallery_folders") or ""), 3))
     ok("a folder inside one that is shown needs none", not [r for r in menu("deep") if "Gallery" in r]); tf.tap("Back"); tf.tap("Close"); p.wait(4)
-    p = tf.start("gallery"); wait(lambda: "x.png" in photos() or len(photos()) >= 5, 5); time.sleep(0.5); seen = everything(); ok("the Gallery shows both: %s" % seen, {"x.png", "t.png", "u.png"} <= set(seen) and not {"k.png", "v.png", "s.png", "h.png", "d.png"} & set(seen)); press("Close", 0.8); p.wait(4)
-    p = tf.start("files"); menu("Album & more"); tf.tap("Remove from Gallery"); ok("Files: Remove from Gallery", wait(lambda: "Album" not in (conf("gallery_folders") or "Album"), 3) and os.path.exists(US + "/Album & more/x.png")); tf.tap("Close"); p.wait(4)
+    p = tf.start("gallery"); wait(lambda: "x.png" in photos() or len(photos()) >= 5, 5); time.sleep(0.5); seen = everything(); ok("the Gallery shows both: %s" % seen, {"x.png", "t.png", "u.png"} <= set(seen) and not {"k.png", "v.png", "s.png", "h.png", "d.png"} & set(seen)); go_to("x.png"); menu_of("x.png"); ok("a picture in a protected folder can be looked at, not changed", [l[1].split("|")[1] for l in trace() if l[1].startswith("row|")] == ["Set as wallpaper", "Copy", "Details"])
+    press("Back", 0.6); wait(lambda: shows("picture "), 3); press("Back", 0.7); wait(lambda: photos(), 3); press("Select", 0.7); wait(lambda: shows("Tap pictures"), 3); go_to("x.png"); touch("x.png"); wait(lambda: shows("1 selected"), 3); press("Delete", 0.6); ok("nor when it is selected", wait(lambda: shows("belongs to the Kindle or to a program"), 3) and os.path.exists(US + "/Album & more/x.png")); press("Back", 0.7); wait(lambda: shows("selected"), 3); press("Move", 0.6); wait(lambda: shows("Choose a folder"), 3); tf.tap("Trip"); ok("only copied", wait(lambda: shows("To: Kindle / Trip", "Copy here") and not shows("Move here"), 3)); press("Cancel", 0.7); wait(lambda: shows("selected"), 3); press("Cancel", 0.7)
+    press("Close", 0.8); p.wait(4)
+    p = tf.start("files", US); press("Menu", 0.7); tf.tap("Show system files"); time.sleep(0.5); menu("Album & more"); tf.tap("Remove from Gallery"); ok("Files: Remove from Gallery", wait(lambda: "Album" not in (conf("gallery_folders") or "Album"), 3) and os.path.exists(US + "/Album & more/x.png")); tf.tap("Close"); p.wait(4)
 
 
 def part_many():                                # a full drive: 400 pictures, and /tmp stays small
     for n in range(400): photo(PICS + "/%d/p%03d.png" % (n % 7, n), NOW - 3600 * 7 * n, size=(60 + n // 250, 80), colour=n % 250)
-    p = tf.start("gallery"); ok("400 pictures", wait(lambda: len(photos()) >= 5, 10)); seen = list(photos()); start = time.time()
+    p = tf.start("gallery"); ok("400 pictures", wait(lambda: len(photos()) >= 4, 10)); seen = list(photos()); start = time.time()
     folder = TMP + "/inktop-app-gallery"
     for _ in range(14): press("Next", 0.65); time.sleep(0.25); wait(lambda: all(tile(n)[2] != "nil" for n in photos()), 6); seen += photos()
     ok("%d seen on 15 pages, none twice" % len(seen), len(seen) == len(set(seen)) > 60)
@@ -254,6 +258,33 @@ def part_answers():                             # what may come through from the
     ok("150 damaged photos: reading their start never fails: %d" % bad, bad == 0)
 
 
-parts = {"show": part_show, "work": part_work, "folders": part_folders, "many": part_many, "find": part_find, "answers": part_answers}
+def part_rotate():
+    os.makedirs(PICS); im = Image.new("RGB", (300, 400), (200, 200, 200)); ImageDraw.Draw(im).rectangle((0, 0, 299, 99), fill=(0, 0, 0)); im.save(PICS + "/a.png"); e = Image.Exif(); e[0x0112] = 6; im.save(PICS + "/camera.jpg", exif=e, quality=95); os.utime(PICS + "/camera.jpg", (NOW - 86400,) * 2)
+    write(PICS + "/large.png", b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR" + (4000).to_bytes(4, "big") * 2 + b"\x08\0\0\0\0" + b"\0" * 40); os.utime(PICS + "/large.png", (NOW - 2 * 86400,) * 2)
+    first = {f: open(PICS + "/" + f, "rb").read() for f in os.listdir(PICS)}; p = tf.start("gallery"); wait(lambda: len(photos()) >= 2, 5)
+    def dark_side():                            # where the black edge of the picture is on the screen
+        l = next(l for l in trace() if l[1].startswith("turned ")); x, y = int(float(l[2])), int(float(l[3])) + BAR; im = ks.look(); return "".join(n for n, dx, dy in (("up", 0, -150), ("right", 150, 0), ("down", 0, 150), ("left", -150, 0)) if im.getpixel((x + dx, y + dy)) < 60)
+    at = lambda n: wait(lambda: shows("turned %d" % n), 5) and (time.sleep(0.4), True)[1]
+    menu_of("a.png"); press("row|Rotate", 0.7); ok("at the start", at(0) and dark_side() == "up"); fk.picture("rotate");
+    for n, side in ((1, "right"), (2, "down"), (3, "left"), (0, "up"), (1, "right")): press("Turn right", 0.7); ok("turned to the right, position %d: %s" % (n, side), at(n) and dark_side() == side and shows("off\tSave copy" if n == 0 else "button\tSave copy"))
+    fk.picture("rotate-turned"); press("Turn left", 0.7); ok("left takes the last one back, and there is nothing to save", at(0) and shows("off\tSave copy")); x, y = [int(float(v)) for v in next(l for l in trace() if l[0] == "off")[2:4]]; ks.tap(x, y + BAR); time.sleep(0.8); ok("a tap on the grey one does nothing", shows("turned 0") and len(os.listdir(PICS)) == 3)
+    press("Turn left", 0.7); ok("and to the left", at(3) and dark_side() == "left"); press("Cancel", 0.7); ok("Cancel saves nothing", wait(lambda: shows("row|Rotate"), 3) and len(os.listdir(PICS)) == 3 and not [f for f in os.listdir(TMP + "/inktop-app-gallery") if f.startswith("turned")])
+    press("row|Rotate", 0.7); at(0); press("Turn left", 0.7); at(3); press("Save copy", 0.7); ok("saved to the left", wait(lambda: os.path.exists(PICS + "/a rotated.png") and shows("message Saved as a rotated.png", "head Gallery"), 6)); r = Image.open(PICS + "/a rotated.png").convert("L"); ok("as it was shown", r.size == (400, 300) and r.getpixel((10, 150)) == 0 and r.getpixel((390, 150)) == 200)
+    menu_of("camera.jpg"); press("row|Rotate", 0.7); ok("a photo with a rotation of its own stands upright: black to the right", at(0) and dark_side() == "right"); press("Turn right", 0.7); ok("and turns from there", at(1) and dark_side() == "down"); press("Save copy", 0.7); wait(lambda: os.path.exists(PICS + "/camera rotated.jpg"), 6); r = Image.open(PICS + "/camera rotated.jpg"); ok("its copy looks the same everywhere", r.getexif().get(0x0112, 1) == 1 and r.size == (300, 400) and r.convert("L").getpixel((150, 390)) < 20)
+    wait(lambda: shows("head Gallery"), 5); menu_of("a.png"); press("row|Rotate", 0.7); at(0); press("Turn right", 0.7); at(1); stub("cp", 'case "$*" in *rotated*) exit 1 ;; esac; exec /bin/cp "$@"'); press("Save copy", 0.7); ok("a full drive: it says so, and leaves nothing", wait(lambda: shows("could not be saved. Is the drive full?"), 5) and sorted(os.listdir(PICS)) == ["a rotated.png", "a.png", "camera rotated.jpg", "camera.jpg", "large.png"]); os.remove(T + "/bin/cp"); press("Back", 0.7)
+    wait(lambda: photos(), 4); go_to("large.png"); touch("large.png"); wait(lambda: shows("button\tMenu"), 4); press("Menu", 0.8); press("row|Rotate", 0.8); ok("a huge one says so at once", wait(lambda: shows("too large to turn"), 3)); press("Back", 0.7); ok("the pictures themselves are as they were", all(open(PICS + "/" + f, "rb").read() == b for f, b in first.items())); press("Back", 0.7); wait(lambda: shows("button\tMenu"), 3); press("Back", 0.7); wait(lambda: photos(), 4); press("Close", 0.8); p.wait(4)
+
+
+def part_message():                             # what was done stands below the title, and goes by itself
+    n = 0
+    for name in "abcdef": photo(PICS + "/" + name + ".png", NOW, colour=20 * (n := n + 1))
+    p = tf.start("gallery"); wait(lambda: len(photos()) == 6, 5); top = lambda: [l for l in trace() if l[1].startswith(("head ", "photo|", "day "))]; empty = ks.look().crop((0, BAR, 1072, BAR + 96)).tobytes()
+    def delete(name): menu_of(name); press("row|Delete", 0.7); wait(lambda: shows("no recycle"), 3); press("Delete", 0.7); wait(lambda: shows("message Deleted"), 5); wait(lambda: name not in photos(), 3)
+    delete("a.png"); time.sleep(0.4); ok("the title stays, the message is below it", shows("head Gallery", 'message Deleted "a.png"') and ks.look().crop((0, BAR, 700, BAR + 86)).tobytes() == Image.frombytes("L", (1072, 96), empty).crop((0, 0, 700, 86)).tobytes()); fk.picture("message"); places = top(); drawn = len(read(T + "/trace.drawn").splitlines())
+    ok("it goes by itself", wait(lambda: not shows("message "), 5)); time.sleep(0.4); areas = read(T + "/trace.drawn").splitlines()[drawn:]; ok("nothing jumps, and only its line is drawn: %s" % areas, top() == places and len(areas) == 1 and int(areas[0].split()[3]) <= 40)
+    delete("b.png"); x, y = where("head Gallery"); time.sleep(0.7); ks.tap(x, y + BAR); ok("or at the next tap, wherever it is", wait(lambda: not shows("message "), 1)); places = top(); press("Select", 0.7); wait(lambda: shows("message Tap pictures"), 3); touch("c.png"); ok("what is selected stands there as well, and nothing moves", wait(lambda: shows("message 1 selected", "head Gallery"), 3) and [l[1:4] for l in top() if "photo" not in l[1]] == [l[1:4] for l in places if "photo" not in l[1]]); time.sleep(4.5); ok("and stays", shows("message 1 selected")); press("Cancel", 0.6); ok("until it is over", wait(lambda: not shows("message "), 3)); press("Close", 0.8); p.wait(4)
+
+
+parts = {"rotate": part_rotate, "message": part_message, "show": part_show, "work": part_work, "folders": part_folders, "many": part_many, "find": part_find, "answers": part_answers}
 if __name__ == "__main__":
     run_parts(parts)

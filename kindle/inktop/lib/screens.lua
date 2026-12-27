@@ -13,7 +13,7 @@ end
 function screens.ask(ui, o)
     local problem
     local kb
-    kb = keyboard.new({ ui = ui, text = o.text or "", paste = o.paste, change = function() problem = nil; o.change() end,
+    kb = keyboard.new({ ui = ui, text = o.text or "", paste = o.paste, plain = function() return not problem end, change = function() problem = nil; o.change() end,
         done = function(text) problem = o.done(text); if problem then o.change() end end, cancel = o.cancel })
     local view = { typing = true, keyboard = kb }
     function view.compose(w, width, height)
@@ -38,7 +38,7 @@ function screens.confirm(ui, o)
     return view
 end
 
--- A long text in pages. o: title, text, close, close_label, change, mono, again (label and function of a second button)
+-- A long text in pages. o: title, text, close, close_label, change, mono, again (label and function of a second button), line (below the title)
 function screens.text(ui, o)
     local starts, page = { 1 }, 1
     local view = {}
@@ -47,7 +47,7 @@ function screens.text(ui, o)
     local function back() page = page - 1; o.change() end
     function view.compose(w, width, height)
         local px = ui.px
-        local y = list.head(ui, w, o.title, width, o.icon) + px(24)
+        local y = list.head(ui, w, o.title, width, o.icon, nil, o.line) + px(24)
         local bottom = list.bottom(ui, height) - px(8)
         if view.height ~= height then starts, view.height, page = { 1 }, height, 1 end
         local from = starts[page]

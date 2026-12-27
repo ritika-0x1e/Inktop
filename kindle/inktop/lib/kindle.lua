@@ -66,8 +66,8 @@ end
 -- A picture file as a grey one for ui.lua. done(code): 0, or why not, see lib/picture.lua.
 function kindle.picture(input, output, width, height, mode, done)
     return kindle.start({ kindle.here .. "/luajit", kindle.here .. "/picture.lua", input, output, width, height, mode }, function(code)
-        if code == 0 and not (os.rename(output .. ".inv.new", output .. ".inv") and os.rename(output .. ".new", output)) then code = 1 end
-        if code ~= 0 then os.remove(output .. ".inv.new"); os.remove(output .. ".new") end
+        if code == 0 and not os.rename(output .. ".new", output) then code = 1 end
+        if code ~= 0 then os.remove(output .. ".new") end
         done(code)
     end)
 end

@@ -12,11 +12,12 @@ local LINKS = kindle.home .. "/links.txt"
 
 local win = ui.page()
 win.name = "L:A_N:application_PC:T_ID:org.inktop.browser"
+local message = require("message")(ui, win)
 win.holds, win.buffered, win.flat = true, true, true
 local ICON = require("icons").load(here .. "/icons/browser.svg") or nil
 local view, start_view, page_view
 local shown                                  -- the page: { address, page, flow, at }
-local history, ahead, note = {}, {}, nil     -- the pages before this one, and after "back" those after it
+local history, ahead = {}, {}     -- the pages before this one, and after "back" those after it
 local job                                    -- the program that is loading a page or a picture
 local function change() win:change() end
 local function show(v) view = v; change() end
@@ -72,20 +73,20 @@ local function problem(address, text, again)
     end })
 end
 local function clean_pictures()              -- those of the last screen
-    if shown and shown.pictures then for _, p in pairs(shown.pictures) do if p.file then ui.forget_picture(p.file); for _, e in ipairs({ "", ".of", ".of.inv" }) do os.remove(p.file .. e) end end end end
+    if shown and shown.pictures then for _, p in pairs(shown.pictures) do if p.file then ui.forget_picture(p.file); for _, e in ipairs({ "", ".of" }) do os.remove(p.file .. e) end end end end
     if shown then shown.pictures = {} end
 end
 local function open_page(address, page, at)
     clean_pictures()
     shown = { address = address, page = page, at = at or 1, pictures = {} }
-    note = nil
+    message.say(nil)
     show(page_view)
 end
 function go(address, at, how)                 -- at: the screen to open, when going back. how: "back" or "forward", or nil for a new page
     local u = url.parse(address)
     if not u then return problem(address, "The browser opens only addresses that start with http or https.", function() go(address) end) end
     address = url.text(u)
-    stop(); note = nil
+    stop(); message.say(nil)
     local over, mine = false, round
     local function done(text, last)
         if round ~= mine then return end
@@ -146,27 +147,28 @@ local function forget(l) return function()
     show(screens.confirm(ui, { title = "Remove this link?", text = l.title .. "\n" .. l.address, yes = "Remove", cancel = function() show(start_view) end, done = function()
         local all = saved()
         for i, o in ipairs(all) do if o.address == l.address then table.remove(all, i); break end end
-        note = keep_links(all) and "Removed" or "Not removed. Does a computer have the drive?"
+        message.say(keep_links(all) and "Removed" or "Not removed. Does a computer have the drive?")
         show(start_view)
     end }))
 end end
 local function to_page() show(page_view) end
 local function forward() local next = ahead[#ahead]; if next then go(next.address, next.at, "forward") end end
 local search                                 -- the keyboard of the start page, with what is typed there
-search = keyboard.new({ ui = ui, paste = kindle.pasted, go = "Search", change = function() note = nil; change() end, done = function(typed)
-    note = wanted(typed)
-    if note then change() else search.text = "" end
+search = keyboard.new({ ui = ui, paste = kindle.pasted, go = "Search", plain = function() return true end, change = change, done = function(typed)
+    local wrong = wanted(typed)
+    message.say(wrong)
+    if wrong then change() else search.text = "" end
 end })
 start_view = { typing = true, compose = function(w, width, height)
-    local y = list.head(ui, w, "Browser", width, ICON) + px(20)
+    local y = list.head(ui, w, "Browser", width, ICON, nil, message) + px(20)
     local bottom = search:put(w, y, width, height - px(ui.style.foot) + px(8)) - px(12)
     y = y + px(88) + px(20)
-    y = list.text(ui, w, note or "Bookmarks", y, width, { size = 32, bold = true, cut = true }) + px(4)
+    y = list.text(ui, w, "Bookmarks", y, width, { size = 32, bold = true, cut = true }) + px(4)
     local all, rows = saved(), {}
     if #all == 0 then list.text(ui, w, "Links that you save stand here. This browser shows text and pictures; sites that need more open in Amazon's browser.", y + px(12), width, { size = 30 }) end
     for i, l in ipairs(all) do
         local key = l.address .. i
-        taps[key] = taps[key] or function() note = nil; go(l.address) end
+        taps[key] = taps[key] or function() message.say(nil); go(l.address) end
         holds[key] = holds[key] or forget(l)
         rows[i] = { label = l.title, note = l.address:match("^%a+://([^/]*)"), key = key, fn = taps[key], hold = holds[key] }
     end
@@ -200,12 +202,12 @@ local function load_pictures(items)
 end
 local function save_picture(i, wallpaper)
     local p = shown.pictures[i.number]
-    if not p or p.state ~= true then note = "The picture is not loaded"; return show(page_view) end
+    if not p or p.state ~= true then message.say("The picture is not loaded"); return show(page_view) end
     local name, wrong = keep.picture(p.file, wallpaper and kindle.home .. "/wallpapers" or kindle.us .. "/pictures")
-    if not name then note = wrong
-    elseif not wallpaper then note = "Saved in pictures: " .. name
-    elseif kindle.set("wallpaper", name) then kindle.tell_home("reload"); note = "Saved, and it is the wallpaper now"
-    else note = "Saved, but the wallpaper could not be set" end
+    if not name then message.say(wrong)
+    elseif not wallpaper then message.say("Saved in pictures: " .. name)
+    elseif kindle.set("wallpaper", name) then kindle.tell_home("reload"); message.say("Saved, and it is the wallpaper now")
+    else message.say("Saved, but the wallpaper could not be set") end
     show(page_view)
 end
 local function link_menu(address, title, picture)
@@ -217,8 +219,8 @@ local function link_menu(address, title, picture)
     end
     if address then
         row("Open", function() follow(address) end)
-        row("Save link", function() note = save_link(address, title); show(page_view) end)
-        row("Copy link", function() kindle.copied(address); note = "Copied. The keyboard now has a Paste button"; show(page_view) end)
+        row("Save link", function() message.say(save_link(address, title)); show(page_view) end)
+        row("Copy link", function() kindle.copied(address); message.say("Copied. The keyboard now has a Paste button"); show(page_view) end)
         row("Open in Amazon's browser", function() amazon(address) end)
     end
     show({ compose = function(w, width, height)
@@ -230,22 +232,22 @@ local function link_menu(address, title, picture)
 end
 
 -- A page --------------------------------------------------------------------------------------------------------------------------------
-local function turn(by) stop(); clean_pictures(); note = nil; shown.at = shown.at + by; change() end
+local function turn(by) stop(); clean_pictures(); message.say(nil); shown.at = shown.at + by; change() end
 local function next_screen() turn(1) end
 local function previous_screen() turn(-1) end
 local function back()
     local last = history[#history]
     if last then return go(last.address, last.at, "back") end
     ahead[#ahead + 1] = { address = shown.address, at = shown.at }
-    stop(); clean_pictures(); shown = nil; note = nil; show(start_view)
+    stop(); clean_pictures(); shown = nil; message.say(nil); show(start_view)
 end
-local function to_start() stop(); note = nil; show(start_view) end
+local function to_start() stop(); message.say(nil); show(start_view) end
 local function menu()                        -- of the whole page
     local s, rows = shown, {}
     local function row(label, fn) rows[#rows + 1] = { label = label, fn = fn, key = label } end
     row("Open in Amazon's browser", function() amazon(s.address) end)
-    row("Save link", function() note = save_link(s.address, s.page.title); show(page_view) end)
-    row("Copy address", function() kindle.copied(s.address); note = "Copied. The keyboard now has a Paste button"; show(page_view) end)
+    row("Save link", function() message.say(save_link(s.address, s.page.title)); show(page_view) end)
+    row("Copy address", function() kindle.copied(s.address); message.say("Copied. The keyboard now has a Paste button"); show(page_view) end)
     row("Load again", function() local address, at = s.address, s.at; shown = nil; go(address, at) end)
     row("Bookmarks and search", to_start)
     show({ compose = function(w, width, height)
@@ -274,11 +276,12 @@ local function bar(w, width)
     if ahead[1] then sign("forward", px(116), FORWARD, forward) else sign("no forward", px(116), NOWHERE) end
     sign("menu", width - px(28) - px(88), MENU, menu)
     local host = s.address:match("^%a+://([^/]*)") or ""
-    local label = note or (s.address:find("^http:") and "Not secure: " or "") .. host .. (s.page.title ~= "" and "  -  " .. s.page.title or "")
-    w:put({ x = px(212), y = px(14), w = width - px(212) - px(124), h = h - px(28), fn = ask_address, key = "address " .. label, paint = function(p, i)
+    local label = (s.address:find("^http:") and "Not secure: " or "") .. host .. (s.page.title ~= "" and "  -  " .. s.page.title or "")
+    w:put({ x = px(212), y = px(6), w = width - px(212) - px(124), h = px(60), fn = ask_address, key = "address " .. label, paint = function(p, i)
         p:box(i.x, i.y, i.w, i.h, { fill = "page", border = "border", corner = px(18) })
-        p:text({ label = label, size = 28, bold = note ~= nil, cut = true, x = i.x + px(20), w = i.w - px(40), y = i.y, h = i.h })
+        p:text({ label = label, size = 28, cut = true, x = i.x + px(20), w = i.w - px(40), y = i.y, h = i.h })
     end })
+    message.put(w, { x = px(212), y = px(68), w = width - px(212) - px(124), h = px(34), size = 26 })
     w:put({ x = 0, y = h, w = width, h = px(3), key = "line", paint = function(p, i) p:box(i.x, i.y, i.w, i.h, { fill = "text" }) end })
     return h + px(3)
 end

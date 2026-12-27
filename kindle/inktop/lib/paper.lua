@@ -9,27 +9,29 @@ function paper.file(settings)               -- the picture's path, or nil and wh
     if name:find("/") or name:find("^%.") or not kindle.exists(file) then return nil, "the wallpaper is missing" end
     return file
 end
--- Scaled and, for dark mode, darkened. The result stays in /tmp until the picture or the size changes, so it is not made again at every start.
+-- Scaled. The same picture is for light and dark mode. The result stays in /tmp until the picture or the size changes, so it is not made again at every start.
 -- done(path or nil, why). to: where to put it. The home uses paper.HOME; other screens take that one if it fits, and never change it.
 paper.HOME = kindle.tmp .. "/inktop-wallpaper"
 function paper.prepare(ui, settings, w, h, to, done)
     local file, why = paper.file(settings)
     if not file then return done(nil, why) end
-    local stamp = kindle.output("ls -l " .. kindle.quote(file)) .. w .. "x" .. h .. " version 2"
+    local stamp = kindle.output("ls -l " .. kindle.quote(file)) .. w .. "x" .. h .. " version 3"
     for _, ready in ipairs({ paper.HOME, to }) do
-        if kindle.read(ready .. ".of") == stamp and kindle.exists(ready) and kindle.exists(ready .. ".inv") then return done(ready) end
+        if kindle.read(ready .. ".of") == stamp and kindle.exists(ready) then return done(ready) end
     end
-    os.remove(to .. ".of"); ui.forget_picture(to)
-    kindle.picture(file, to, w, h, "paper", function(code)
+    os.remove(to .. ".of"); os.remove(to .. ".inv"); ui.forget_picture(to)          -- .inv: from an older version
+    kindle.picture(file, to, w, h, "cover", function(code)
         if code == 0 then kindle.write(to .. ".of", stamp); return done(to) end
         done(nil, "the wallpaper cannot be shown (" .. code .. ")")
     end)
 end
 -- How text looks on this part of the picture: role, its colour, and edge, a thin line around it where the picture is mixed.
--- In dark mode the picture is dark everywhere and the display turns black into white, so there it is always "text".
+-- First what the eye should see, white or black by the picture, and only then the role: in dark mode the roles have changed sides, and the picture has not.
 function paper.look(ui, path, x, y, w, h)
-    local plain = { role = "text" }
-    if not path or ui.inverted then return plain end
+    local plain = { role = "text" }          -- without a picture: black on a white page, white on a black one
+    if not path then return plain end
+    local white, black = "page", "text"
+    if ui.inverted then white, black = black, white end
     local pw, ph = ui.picture_size(path)
     local f = pw and io.open(path, "rb")
     if not f then return plain end
@@ -47,9 +49,10 @@ function paper.look(ui, path, x, y, w, h)
         end
     end
     f:close()
-    if count == 0 or dark / count < 0.04 then return plain end
-    if light / count < 0.04 then return { role = "page" } end
-    if dark <= light then return { role = "text", edge = "page" } end
-    return { role = "page", edge = "text" }
+    if count == 0 then return plain end
+    if dark / count < 0.04 then return { role = black } end
+    if light / count < 0.04 then return { role = white } end
+    if dark <= light then return { role = black, edge = white } end
+    return { role = white, edge = black }
 end
 return paper

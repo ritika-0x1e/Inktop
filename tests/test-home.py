@@ -82,8 +82,8 @@ def part_page():
     ok("and its log is kept", "home ended" in read(IK + "/home.log"))
 
 
-def seen(name=None):                            # as the eye sees it in dark mode
-    im = ks.look().point(lambda v: 255 - v)
+def seen(name=None):                            # the screen shows what the eye sees, in dark mode too: see ui-trace.lua
+    im = ks.look()
     if name and fk.PICTURES:
         im.save(fk.PICTURES + "/" + name + ".png")
     return im
@@ -137,13 +137,15 @@ def part_mode(first=0):                         # switching light and dark while
     os.environ["INKTOP_TEST_TIME"] = "2026-09-30 11:11"
     for f in pictures_for_modes()[first::2]:
         settings(wallpaper=f); dark(False); home(); opened()
-        light = ks.look(); name = f[:-4] or "none"
+        light = ks.look(); name = f[:-4] or "none"; behind = [(x, y) for x in range(4, 1072, 37) for y in [BAR + 4, 380] + list(range(1375, 1448, 9))]          # where nothing stands on the wallpaper
         n = len(drawn()); dark(True); time.sleep(1.6); new = drawn()[n:]; im = seen("home-mode-" + name)
         ok("%s: dark mode draws the whole page once: %s" % (name, new), len(new) == 1 and new[0] == (0, 0, 1072, 1448 - BAR))
-        want = round((light.getpixel((20, 1300)) / 255) ** 1.25 * 0.42 * 15) * 17 if f else 0
-        near = im.crop((4, 1296, 24, 1310)); mean = sum(near.getdata()) / 280
-        ok("%s: the wallpaper is darkened, not a negative: %d for %d" % (name, mean, light.getpixel((20, 1300))), abs(mean - want) < 24 and im.crop((0, BAR, 1072, 1448)).resize((1, 1)).getpixel((0, 0)) < 128)
-        ok("%s: the clock is white, a tile black with a white border" % name, greys(im)[1] == 255 and im.getpixel((70, 850)) == 0 and im.getpixel((57, 799)) == 255)
+        if f:
+            ok("%s: the wallpaper is pixel for pixel the same" % name, all(im.getpixel(p) == light.getpixel(p) for p in behind))
+            box = (56, BAR, 1016, 326); ok("%s: and so are the clock and the weather" % name, im.crop(box).tobytes() == light.crop(box).tobytes())
+        else: ok("without a wallpaper the page is black, the clock white", im.getpixel((20, 1300)) == 0 and greys(im) == (0, 255) and light.getpixel((20, 1300)) == 255)
+        if name in ("black", "white"): ok("%s: the clock can be read" % name, greys(im) == (0, 255) and greys(light) == (0, 255))
+        ok("%s: a tile is black with a white border" % name, im.getpixel((70, 850)) == 0 and im.getpixel((57, 799)) == 255)
         n = len(drawn()); dark(False); time.sleep(1.6); new = drawn()[n:]
         ok("%s: and back, once, to exactly the page from before" % name, len(new) == 1 and ks.look().crop((0, BAR, 1072, 1448)).tobytes() == light.crop((0, BAR, 1072, 1448)).tobytes())
         dark(True); time.sleep(1.6); switched = ks.look(); home("off"); home(); opened()
@@ -151,7 +153,11 @@ def part_mode(first=0):                         # switching light and dark while
     if first: return
     # A mode that changed while something else was in front
     settings(); dark(False); home(); opened(); w = cover(); time.sleep(0.5); dark(True); time.sleep(1.5); gone(w); app(AMAZON); time.sleep(1.5)
-    ok("changed behind another app: right once it is back", seen().getpixel((20, 1300)) == 0 and greys(seen())[1] == 255); home("off")
+    ok("changed behind another app: right once it is back", seen().getpixel((20, 1300)) == 0 and greys(seen())[1] == 255)
+    w = cover(); time.sleep(0.5); n = len(drawn()); dark(False); time.sleep(1.5); gone(w); app(AMAZON); time.sleep(1.5); new = drawn()[n:]; ok("and back again, without a second drawing: %s" % new, seen().getpixel((20, 1300)) == 255 and len(new) == 1); home("off")
+    # A display that turns pictures round as well: they are handed over the other way round
+    write(IK + "/device.conf", read(IK + "/device.conf").replace("DISPLAY_INVERTS_PICTURES=no", "DISPLAY_INVERTS_PICTURES=yes")); paper("dark.png", 60); settings(wallpaper="dark.png"); dark(True); home(); opened()
+    ok("the other kind of display, by one line in device.conf", ks.look().getpixel((20, 1300)) == 255 - 60 and greys(ks.look())[1] == 255); home("off"); dark(False)
 
 
 
@@ -287,6 +293,7 @@ ANSWER = '{"latitude":52.5,"current_units":{"temperature_2m":"C"},"current":{"ti
 
 
 def part_weather():
+    from PIL import ImageChops
     os.environ["INKTOP_TEST_TIME"] = "2026-09-30 11:11"                  # the clock stands still, so that what is drawn is the weather. Its age counts real time
     KEPT = TMP + "/inktop-weather"
     PLACE = dict(latitude="52.5234", longitude="-13.4055")
@@ -295,7 +302,7 @@ def part_weather():
     now = lambda: next((l[1] for l in trace() if l[1].startswith("weather-")), "")
     write(T + "/answer", ANSWER % (23.6, 0, 1))
     settings(**PLACE); home(); opened()
-    ok("the weather shows, large and without its time", wait(lambda: shows("weather-clear.svg|Sunny|24\u00b0|18\u00b0|27\u00b0|large"), 5)); time.sleep(0.4)
+    ok("the weather shows, without its time", wait(lambda: shows("weather-clear.svg|Sunny|24\u00b0|18\u00b0|27\u00b0||"), 5)); time.sleep(0.4)
     im = fk.picture("home-weather"); fixed = im.crop((0, BAR, 560, 1448)).tobytes(), im.crop((560, 380, 1072, 1448)).tobytes()
     line = read(T + "/asked")
     ok("the place is rounded, over a secure connection, with a time limit", "latitude=52.5&longitude=-13.4&" in line and "https://api.open-meteo.com/" in line and "--max-time 10" in line)
@@ -303,27 +310,28 @@ def part_weather():
     ok("asked once", asked() == 1)
     n = len(drawn()); press("weather-"); time.sleep(0.6); new = drawn()[n:]
     ok("a tap shows the time of the update", "|Updated " in now()); fk.picture("home-weather-tapped")
-    ok("only the weather's part is drawn, once: %s" % new, len(new) == 1 and new[0][0] >= 560 and new[0][1] + BAR >= 100 and new[0][1] + new[0][3] + BAR <= 334)
-    im = ks.look(); ok("the clock and the tiles have not moved", fixed == (im.crop((0, BAR, 560, 1448)).tobytes(), im.crop((560, 380, 1072, 1448)).tobytes()))
+    ok("only the weather's part is drawn, once: %s" % new, len(new) == 1 and new[0][0] >= 560 and new[0][1] + BAR >= 100 and new[0][1] + new[0][3] + BAR <= 356)
+    before, im = im, ks.look(); box = ImageChops.difference(before, im).getbbox(); ok("the degrees, the picture and the words are as they were, only the line below them is new: %s" % (box,), box[1] > 275 and box[3] - box[1] < 30 and box[0] > 560)
+    ok("the clock and the tiles have not moved", fixed == (im.crop((0, BAR, 560, 1448)).tobytes(), im.crop((560, 380, 1072, 1448)).tobytes()))
     ok("and it is black on white, not turned around", im.crop((600, 126, 1016, 332)).getextrema() == (0, 255) and sum(v < 128 for v in im.crop((600, 126, 1016, 332)).getdata()) < 25000)
     ok("fresh weather is not asked for again", asked() == 1)
-    press("weather-", 0.6); time.sleep(0.5); ok("the next tap hides it", now().split("|")[5] == "large")
-    press("weather-", 0.6); time.sleep(0.5); w = cover(); time.sleep(0.5); gone(w); time.sleep(0.6); ok("leaving the home hides it too", now().split("|")[5] == "large")
+    press("weather-", 0.6); time.sleep(0.5); ok("the next tap hides it", now().split("|")[5] == "")
+    press("weather-", 0.6); time.sleep(0.5); w = cover(); time.sleep(0.5); gone(w); time.sleep(0.6); ok("leaving the home hides it too", now().split("|")[5] == "")
     home("off"); home(); opened(); ok("the last answer is kept, and not asked for again within the hour", shows("Sunny|24") and asked() == 1); home("off")
 
     def aged(seconds, words="weather-snow.svg\tSnow\t-3\u00b0\t-7\u00b0\t0\u00b0"):
         write(KEPT, "%s\t%d\n" % (words, time.time() - seconds))
     aged(29 * 60); home(); opened(); press("weather-"); time.sleep(0.8); ok("29 minutes old: a tap does not ask", asked() == 1); home("off")
-    write(T + "/slow"); aged(31 * 60); home(); opened(); ok("31 minutes old: shown as it is", now().endswith("|large|text|") and asked() == 1)
+    write(T + "/slow"); aged(31 * 60); home(); opened(); ok("31 minutes old: shown as it is", now().split("|")[5] == "" and asked() == 1)
     n = len(drawn()); press("weather-"); time.sleep(0.7); ok("a tap asks, and shows the old time meanwhile", asked() == 2 and "Snow|" in now() and "|Updated " in now())
     ok("the new weather comes in its place, still with its time", wait(lambda: "Sunny|24" in now(), 4) and "|Updated " in now()); time.sleep(0.4)
     new = drawn()[n:]; ok("without drawing anything else: %s" % new, len(new) == 2 and all(a[0] >= 560 and a[3] <= 230 for a in new))
     press("weather-", 0.6); time.sleep(0.5); press("weather-", 0.6); time.sleep(0.5); ok("the next taps do not ask again", asked() == 2); home("off")
-    aged(61 * 60); home(); opened(); ok("over an hour old: asked for by itself, and the time stays hidden", wait(lambda: "Sunny|24" in now(), 5) and asked() == 3 and "|large|" in now()); home("off"); os.remove(T + "/slow")
+    aged(61 * 60); home(); opened(); ok("over an hour old: asked for by itself, and the time stays hidden", wait(lambda: "Sunny|24" in now(), 5) and asked() == 3 and now().split("|")[5] == ""); home("off"); os.remove(T + "/slow")
 
     write(T + "/prop.cmState", "NA\n"); n = asked()
     aged(2 * 3600); home(); opened()
-    ok("without Wi-Fi the old answer stays, and nothing is asked", shows("Snow|-3") and asked() == n and "|large|" in now()); press("weather-"); time.sleep(0.6); ok("also after a tap", asked() == n and "|Updated " in now()); home("off")
+    ok("without Wi-Fi the old answer stays, and nothing is asked", shows("Snow|-3") and asked() == n and now().split("|")[5] == ""); press("weather-"); time.sleep(0.6); ok("also after a tap", asked() == n and "|Updated " in now()); home("off")
     at = time.strftime("%H:%M", time.localtime(time.time() - 4 * 3600)); aged(4 * 3600); home(); opened()
     ok("4 hours old: it says from when, without a tap", "|from %s|" % at in now()); fk.picture("home-weather-old"); press("weather-"); time.sleep(0.6); ok("and after a tap when it was updated", "|Updated %s|" % at in now()); home("off")
     aged(13 * 3600); home(); opened(); ok("13 hours old: gone, and it says so", not shows("weather-") and shows("No new weather")); fk.picture("home-weather-none"); home("off")
@@ -331,12 +339,12 @@ def part_weather():
     for word in ("Partly cloudy", "Drizzle"):   # the widest words and numbers
         for mode in (False, True):
             dark(mode); aged(60, "weather-partly-cloudy.svg\t%s\t-18\u00b0\t-28\u00b0\t-17\u00b0" % word); home(); opened()
-            for state in ("large", "tapped"):
-                im = ks.look() if not mode else seen().point(lambda v: 255 - v)
+            for state in ("first", "tapped"):
+                im = ks.look() if not mode else seen().point(lambda v: 255 - v)          # there is no wallpaper here: white on black, turned round to measure it
                 part = im.crop((540, BAR, 1072, 390)); used = part.point(lambda v: 255 if v < 100 else 0).getbbox()
                 fk.PICTURES and im.save("%s/home-weather-%s-%s-%s.png" % (fk.PICTURES, word[:6], state, mode))
                 ok("%s, %s, %s: not cut, from %d to %d" % (word, state, "dark" if mode else "light", used[0] + 540, used[2] + 540), used[0] + 540 > 575 and 1006 <= used[2] + 540 <= 1017)
-                if state == "large":
+                if state == "":
                     press("weather-"); time.sleep(0.7)
             home("off")
     dark(False); write(T + "/prop.cmState", "CONNECTED\n")
@@ -363,6 +371,12 @@ def conf(name):
     return next((l.split("=", 1)[1] for l in read(IK + "/settings.conf").splitlines() if l.startswith(name + "=")), None)
 
 
+def row(label):                                 # a row of System, on whichever of its pages
+    time.sleep(0.8); settled()
+    if not there("row|" + label, False): press("Next" if there("Next", True) else "Previous"); wait(lambda: there("row|" + label, False), 3); settled()
+    press("row|" + label)
+
+
 def part_system():
     logs.append(TMP + "/inktop-system.log")
     write(IK + "/dashboard/dashboard.lua", ""); write(IK + "/saved/saved.lua", "")
@@ -370,22 +384,22 @@ def part_system():
     df = subprocess.run(["df", "-k", US], capture_output=True, text=True).stdout.split("\n")[1].split()
     ok("battery, free memory and free space on top", shows("Battery|87%|", "Free memory|210 MB|of 490 MB", "Free space|"))
     ok("space as df says", abs(float(read(T + "/trace").split("Free space|")[1].split()[0]) - int(df[3]) / 1048576) < 1)      # other programs write meanwhile
-    rows = [l[1].split("|")[1] for l in trace() if l[1].startswith("row|")]
-    ok("the rows, without Reader while there is only one: %s" % rows, rows == ["Clock", "Weather place", "Dashboard", "Commands", "Arrange icons", "Reset icon layout", "About Inktop"])
+    rows = [l[1].split("|")[1] for l in trace() if l[1].startswith("row|")]; press("Next", 0.7); wait(lambda: shows("row|About"), 3); rows += [l[1].split("|")[1] for l in trace() if l[1].startswith("row|")]; press("Previous", 0.7); wait(lambda: shows("row|Clock"), 3)
+    ok("the rows, without Reader while there is only one: %s" % rows, rows == ["Clock", "Weather place", "Dashboard", "Commands", "Screenshot in 5 seconds", "Screen layout", "Reset screen layout", "Fast keys", "About Inktop"])
     ok("nothing about dark mode or a takeover", "ark" not in read(T + "/trace") and "ake" not in read(T + "/trace"))
-    write(T + "/prop.isCharging", "1\n"); press("Refresh"); ok("Refresh reads again", wait(lambda: shows("87%|charging"), 3))
+    write(T + "/prop.isCharging", "1\n"); press("Refresh", 0.8); ok("Refresh reads again", wait(lambda: shows("87%|charging"), 3))
     computer(True); press("Refresh", 0.8); ok("the drive is left alone while a computer has it", wait(lambda: shows("a computer has it"), 3)); computer(False)
-    press("row|About", 0.8); ok("About: version, Wi-Fi, the largest programs and the credits", wait(lambda: shows("Version ", "Test network", "Largest programs", "Open-Meteo.com, CC BY 4.0", "GeoNames", "DM Serif Display"), 3)); time.sleep(0.3); fk.picture("about")
+    row("About"); ok("About: version, Wi-Fi, the largest programs and the credits", wait(lambda: shows("Version ", "Test network", "Largest programs", "Open-Meteo.com, CC BY 4.0", "GeoNames", "DM Serif Display"), 3)); time.sleep(0.3); fk.picture("about")
     ends = max(float(l[3]) for l in trace() if l[0] == "free"); ok("everything fits above the footer", ends < 1448 - BAR - 102 - 60)
     write(T + "/prop.cmState", "NA\n"); press("Refresh", 0.8); ok("without Wi-Fi it says so", wait(lambda: shows("Not connected"), 3)); press("Back", 0.8)
-    ok("Back leads to System", wait(lambda: shows("Reset icon layout"), 3)); press("Close", 0.8); ok("Close closes it", wait(lambda: not processes("system.lua"), 3)); p.wait(3)
+    ok("Back leads to System", wait(lambda: shows("row|", "Battery"), 3)); press("Close", 0.8); ok("Close closes it", wait(lambda: not processes("system.lua"), 3)); p.wait(3)
 
     write(US + "/verso/verso.sh", "#!/bin/sh\n", 0o755); home(); opened(); screen(tile=(4, 1))        # with the home behind it
     ok("with both readers there is a row for them", shows("Reader|KOReader")); press("row|Reader"); ok("a tap changes to Verso", wait(lambda: shows("Reader|Verso", "Read now opens Verso"), 3) and conf("reader") == "verso" and conf("takeover") == "off")
-    press("row|Reader", 0.8); ok("and back", wait(lambda: conf("reader") == "koreader", 3)); computer(True); time.sleep(0.3); press("row|Reader", 0.8); ok("nothing is written while a computer has the drive", wait(lambda: shows("Not saved"), 3) and conf("reader") == "koreader"); computer(False)
+    row("Reader"); ok("and back", wait(lambda: conf("reader") == "koreader", 3)); computer(True); time.sleep(0.3); row("Reader"); ok("nothing is written while a computer has the drive", wait(lambda: shows("Not saved"), 3) and conf("reader") == "koreader"); computer(False)
     write(IK + "/settings.conf", read(IK + "/settings.conf") + "cells=read:1.1 system:2.2\n"); time.sleep(0.3)
-    press("row|Reset", 0.8); ok("Reset icon layout asks first", wait(lambda: shows("Reset icon layout?"), 3)); time.sleep(0.5); fk.picture("reset"); press("Cancel", 0.6); ok("Cancel changes nothing", wait(lambda: shows("row|Clock"), 3) and conf("cells") is not None)
-    m = mark(); press("row|Reset", 0.8); wait(lambda: shows("Reset icon layout?"), 3); press("Reset", 0.8, exact=True); ok("Reset does, and the home hears of it", wait(lambda: conf("cells") is None and since(m, "reload"), 3) and conf("reader") == "koreader")
+    row("Reset"); ok("Reset screen layout asks first", wait(lambda: shows("Reset screen layout?"), 3)); time.sleep(0.5); fk.picture("reset"); press("Cancel", 0.6); ok("Cancel changes nothing", wait(lambda: shows("row|Reset"), 3) and conf("cells") is not None)
+    m = mark(); row("Reset"); wait(lambda: shows("Reset screen layout?"), 3); press("Reset", 0.8, exact=True); ok("Reset does, and the home hears of it", wait(lambda: conf("cells") is None and since(m, "reload"), 3) and conf("reader") == "koreader")
     press("Close", 0.8); wait(lambda: not processes("system.lua"), 3); time.sleep(0.5); app(AMAZON); home(); time.sleep(1); ok("the tiles are back in their first places", cell_of("read") == (3, 1) and cell_of("system") == (4, 1)); home("off")
 
     write(T + "/root/etc/prettyversion.txt", "Kindle 5.99 (1 2)\n"); os.path.exists(T + "/trace.drawn") and os.remove(T + "/trace.drawn")
@@ -396,6 +410,27 @@ def part_system():
 
 DOTS = {"0": 16, "1": 10, "2": 14, "3": 14, "5": 17, "9": 16, ":": 2}
 TIMES = ("00:00", "11:11", "12:00", "23:59")
+
+
+
+def part_screenshot():                          # the Kindle's own program is a stand-in that writes what the screen shows
+    logs.append(TMP + "/inktop-system.log"); shots = lambda: sorted(f for f in os.listdir(US) if "screenshot" in f); problem = TMP + "/inktop-screenshot/problem"; marks = T + "/shots"
+    write(T + "/root/usr/sbin/screenshot", '#!/bin/sh\necho "$*" >> "%s"\n[ -e "%s/broken" ] || echo picture > "$2"\n' % (marks, T), 0o755)
+    p = screen(); row("Screenshot"); ok("System closes", wait(lambda: not processes("system.lua"), 4)); start = time.time(); app(BROWSER); time.sleep(3.2); ok("not yet", not shots()); ok("after 5 seconds it is there, over another app", wait(lambda: shots(), 4) and 4 < time.time() - start < 7 and read(US + "/" + shots()[0]) == "picture\n" and read(marks).startswith("-f ")); print("     " + str(shots())); ok("with a name that the Gallery shows, and nothing half-done", len(shots()) == 1 and __import__("re").fullmatch(r"screenshot_[\d_-]+\.png", shots()[0])); os.remove(US + "/" + shots()[0])
+    screen(); row("Screenshot"); wait(lambda: not processes("system.lua"), 4); time.sleep(1); screen(); row("Screenshot"); wait(lambda: not processes("system.lua"), 4); time.sleep(6.5); ok("a second tap starts it again, never two", len(shots()) == 1 and len(read(marks).splitlines()) == 2); os.remove(US + "/" + shots()[0])
+    def refused(what, words, before, after=lambda: None):
+        screen(); row("Screenshot"); wait(lambda: not processes("system.lua"), 4); before(); wait(lambda: os.path.exists(problem), 8); after(); time.sleep(0.3); ok(what + ": nothing is saved", not shots()); screen(); ok("  and System says so", shows("message No screenshot: " + words, "head System")); fk.picture("screenshot-refused"); press("Close", 0.8); wait(lambda: not processes("system.lua"), 4)
+    refused("locked", "the Kindle was locked", lambda: lock(True), lambda: lock(False)); refused("a computer has the drive", "a computer had the drive", lambda: computer(True), lambda: computer(False)); refused("the program fails", "the Kindle's own program", lambda: write(T + "/broken"), lambda: os.remove(T + "/broken"))
+    screen(); ok("said only once", not shows("No screenshot")); row("Fast keys"); ok("Fast keys: on test", wait(lambda: conf("fast_keys") == "yes" and shows("Fast keys|On test"), 3)); row("Fast keys"); ok("and off", wait(lambda: conf("fast_keys") == "no" and shows("Fast keys|Off"), 3)); press("Close", 0.8)
+
+
+def part_icon():                                # the Gallery's drawing, a frame on a nail: one file for the tile and for the title of its pages
+    from PIL import ImageChops
+    ours = [os.path.join(d, f) for d, _, fs in os.walk(ROOT) for f in fs if f.startswith("gallery") and f.endswith(".svg") and "/.git" not in d]; ok("there is one drawing: %s" % [os.path.relpath(o, ROOT) for o in ours], len(ours) == 1 and read(ours[0]) == read(IK + "/icons/gallery.svg"))
+    shutil.copytree(ROOT + "/kindle/inktop/gallery", IK + "/gallery", dirs_exist_ok=True); write(IK + "/apps/gallery.app", read(ROOT + "/kindle/inktop/apps/gallery.app").replace("/mnt/us", US))
+    settings(); home(); opened(); cell = cell_of("gallery"); x, y = at(*cell); box = (x - 50, y - 58, x + 50, y + 22); look = lambda: ks.look().crop(box); same = lambda a, b: ImageChops.difference(a, b).point(lambda v: 255 if v > 90 else 0).getbbox() is None; turned = lambda im: im.point(lambda v: 255 - v)
+    light = look(); ink = sum(v < 100 for v in light.getdata()); ok("in the tile, light: %d dark pixels" % ink, 500 < ink < 4000); ks.finger(x, y, 1); time.sleep(0.05); tapped = look(); ks.move(x, y - 330); ks.finger(x, y - 330, 0); time.sleep(0.5); ok("tapped: the other way round", same(tapped, turned(light))); dark(True); time.sleep(1.8); night = look(); ok("dark: the other way round too", same(night, turned(light))); dark(False); time.sleep(1.8); home("off")
+    if fk.PICTURES: [i.resize((400, 320)).save("%s/icon-%s.png" % (fk.PICTURES, n)) for n, i in (("light", light), ("tapped", tapped), ("dark", night))]
 
 
 def spots(im):                                  # how many separate black spots
@@ -436,14 +471,23 @@ def right_clock(style, clock, field):           # field: 508 x 232 pixels, black
     return same_shape(top, serif(clock)) < 0.8 and top.point(lambda v: 255 - v).getbbox()[3] < 178 and spots(top) == 6
 
 
-def clock_field(im):                            # its first line is still the status bar's
-    im = im.crop((48, 100, 564, 332)); ImageDraw.Draw(im).rectangle((0, 0, 516, 0), fill=im.getpixel((2, 2)))
-    return im
+INK = {"dots": 32, "dial": 6}                   # where the dots and the dial start in their field; the letters are compared by their shape
+
+
+def clock_field(im, style, bar=BAR, x=48, most=332):          # black on white. Also: the digits start 24 px below the status bar. The highest digits reach a little higher than an "11"
+    top = next((y for y in range(bar + 11, bar + 60) if min(im.crop((x, y, x + 516, y + 1)).getdata()) < 100), 0) - bar
+    if not 23 <= top <= 28: print("     the digits start %d px below the status bar" % top)
+    y = bar + 24 - INK.get(style, 30)
+    im = im.crop((x, y, x + 516, y + 232)); bar + 10 >= y and ImageDraw.Draw(im).rectangle((0, 0, 516, bar + 10 - y), fill=im.getpixel((2, 60)))
+    return im if 23 <= top <= 28 else Image.new("L", im.size, 255)
 
 
 def tell(line):
     with open(TMP + "/inktop-home/events", "r+b", buffering=0) as f:
         f.write(line.encode() + b"\n")
+
+
+def drawn_black(on): return ks.look().point(lambda v: 255 - v) if on else ks.look()          # dark mode, turned round to measure it
 
 
 def part_clock():                               # the four clocks on the home, all in one run of it
@@ -453,30 +497,30 @@ def part_clock():                               # the four clocks on the home, a
     for on in (False, True):
         dark(on); time.sleep(1.8)
         for style in ("bold", "dots", "dial", "classic"):
-            good, off = [], []
+            good, off, rest = [], [], None                                      # the weather's line stands beside the clock and moves with the style, not with the time
             for clock in TIMES:
                 write(T + "/now", "2026-09-30 " + clock); write(IK + "/settings.conf", "clock_style=%s\n" % style); tell("reload")
-                wait(lambda: any(l[1].startswith("clock " + style) and clock in l[1] for l in trace()), 3); time.sleep(0.25); wait(lambda: right_clock(style, clock, clock_field(ks.look())), 2)       # drawn, however busy this computer is
-                im = ks.look(); field = clock_field(im)                              # in dark mode this is what is drawn, before the display inverts it
+                wait(lambda: any(l[1].startswith("clock " + style) and clock in l[1] for l in trace()), 3); time.sleep(0.25); wait(lambda: right_clock(style, clock, clock_field(drawn_black(on), style)), 2)       # drawn, however busy this computer is
+                im = drawn_black(on); field = clock_field(im, style)
                 fk.PICTURES and (seen() if on else im).crop((0, BAR, 1072, 420)).save("%s/clock-%s-%s-%s.png" % (fk.PICTURES, style, clock.replace(":", ""), on))
                 if not right_clock(style, clock, field): off.append(clock)
-                other = im.copy(); ImageDraw.Draw(other).rectangle((48, 100, 563, 331), fill=255); rest = rest or other
+                other = im.copy(); ImageDraw.Draw(other).rectangle((48, 100, 563, 360), fill=255); rest = rest or other
                 box = field.point(lambda v: 255 - v).getbbox()
                 if ImageChops.difference(other, rest).getbbox() or box[0] < 4 or box[2] > 512: off.append(clock + " moved something: %s" % (box,))
             ok("%s, %s: right at %s, and nothing else moves %s" % (style, "dark" if on else "light", ", ".join(TIMES), off), not off)
     dark(False); time.sleep(1.8)
-    write(IK + "/settings.conf", "clock_style=round\n"); tell("reload"); time.sleep(0.6); ok("an unknown word means Bold", right_clock("bold", "23:59", clock_field(ks.look()))); home("off")
+    write(IK + "/settings.conf", "clock_style=round\n"); tell("reload"); time.sleep(0.6); ok("an unknown word means Bold", right_clock("bold", "23:59", clock_field(ks.look(), "bold"))); home("off")
     font = IK + "/fonts/DMSerifDisplay-Regular.ttf"
     for what, change in (("missing", lambda: os.remove(font)), ("another font", lambda: shutil.copy(next(os.path.join(d, f) for d, _, fs in os.walk("/usr/share/fonts") for f in fs if f.endswith(".ttf")), font)), ("rubbish", lambda: write(font, b"no font at all"))):
         change(); settings(clock_style="classic"); home(); opened()
-        ok("Classic with its font %s: Bold is drawn, and the log says why" % what, right_clock("bold", "23:59", clock_field(ks.look())) and "is drawn as Bold" in read(LOG)[opened_at:]); home("off")
+        ok("Classic with its font %s: Bold is drawn, and the log says why" % what, right_clock("bold", "23:59", clock_field(ks.look(), "bold")) and "is drawn as Bold" in read(LOG)[opened_at:]); home("off")
 
 
 def part_clock_page():
     os.environ["INKTOP_TEST_CLOCK"] = T + "/now"; write(T + "/now", "2026-09-30 11:11"); paper("light.png", 210); settings(wallpaper="light.png"); home(); opened(); screen(tile=(4, 1))
     press("row|Clock"); ok("the page opens", wait(lambda: shows("clock|bold", "clock|classic"), 3)); time.sleep(0.8)
     def previews():
-        im = ks.look(); return {l[1].split("|")[1]: im.crop((80 - 8, int(float(l[3])) - 128 + BAR + 12, 80 + 508, int(float(l[3])) - 128 + BAR + 12 + 232)) for l in trace() if l[1].startswith("clock|")}
+        im = ks.look(); return {l[1].split("|")[1]: clock_field(im.point(lambda v: 255 if v > 120 else v), l[1].split("|")[1], int(float(l[3])) - 128 + BAR, 72) for l in trace() if l[1].startswith("clock|")}
     def chosen(): return [l[1].split("|")[1] for l in trace() if l[1].startswith("clock|") and "|chosen|" in l[1]]
     ok("Bold is chosen without a choice", chosen() == ["bold"]); sizes = [float(l[3]) for l in trace() if l[1].startswith("clock|")]
     ok("four previews, one below the other, above the footer", len(sizes) == 4 and all(b - a >= 256 for a, b in zip(sizes, sizes[1:])) and sizes[-1] + 128 < 1448 - BAR - 102)
@@ -484,10 +528,10 @@ def part_clock_page():
         dark(on); time.sleep(1.8)
         for clock in TIMES:
             write(T + "/now", "2026-09-30 " + clock); event("winmgr", "nightModeStateChanged"); wait(lambda: shows("|" + clock + "|"), 3); time.sleep(0.4)
-            wrong = [s for s, im in previews().items() if not right_clock(s, clock, im.point(lambda v: 255 if v > 120 else v))]
+            wrong = [s for s, im in previews().items() if not right_clock(s, clock, im)]
             ok("%s, %s: all four are right %s" % ("dark" if on else "light", clock, wrong), not wrong)
         fk.PICTURES and (seen() if on else ks.look()).save("%s/clock-page-%s.png" % (fk.PICTURES, "dark" if on else "light"))
-    dark(False); time.sleep(1.8)
+    dark(False); time.sleep(1.8); event("winmgr", "nightModeStateChanged"); wait(lambda: shows("clock|dots"), 3)          # the home behind it has written its own trace meanwhile
     for style in ("dots", "dial", "classic", "bold", "dots"):
         m = mark(); press("clock|" + style, 0.6); ok("a tap chooses %s: saved at once, marked, and the home hears of it" % style, wait(lambda: conf("clock_style") == style and chosen() == [style] and since(m, "reload"), 3))
     computer(True); time.sleep(0.3); press("clock|dial", 0.6); ok("not while a computer has the drive", wait(lambda: shows("Not saved"), 3) and conf("clock_style") == "dots" and chosen() == ["dots"]); computer(False)
@@ -846,7 +890,7 @@ def drop(row, column):
 
 def thick(row, column):                         # the thick border: black 6 px into the cell, where a normal tile is white
     x, y = at(row, column); im = ks.look()
-    return im.getpixel((x - 66, y)) < 60
+    v = im.getpixel((x - 66, y)); return v > 195 if "INV" in read(T + "/prop.epdcMode") else v < 60          # in dark mode the other way round
 
 
 def part_move_dark():
@@ -904,11 +948,31 @@ def part_hold():                                # a finger as the Kindle tells i
     press("Done", 0.6); time.sleep(0.5); ok("Done", not moving() and quiet())
     ks.quick(*at(3, 5)); ok("a quick tap opens an app, once", wait(lambda: "kterm" in read(T + "/opened"), 3) and (time.sleep(0.5) or read(T + "/opened").count("\n") == 1)); home("off"); wait(lambda: not processes("inktop-home"), 5)
 
-    home(); opened(); p = screen(tile=(4, 1)); m = mark(); press("row|Arrange icons", 0.8)
-    ok("Arrange icons in System: the home, with the outlines and Done", wait(lambda: moving() and not processes("system.lua"), 4) and sum("free cell" in l[1] for l in trace()) == 29 and since(m, "arrange")); time.sleep(0.4); fk.picture("home-arrange")
+    home(); opened(); p = screen(tile=(4, 1)); m = mark(); row("Screen layout")
+    ok("Screen layout in System: the home, with the outlines and Done", wait(lambda: moving() and not processes("system.lua"), 4) and sum("free cell" in l[1] for l in trace()) == 29 and since(m, "arrange")); time.sleep(0.4); fk.picture("home-arrange")
     ok("no tile is picked yet", not any("picked" in l[1] for l in trace())); settled(); ks.finger(*at(4, 1), 1); drag((5, 5)); drop(5, 5); ok("a tile can be dragged at once", saved("system") == "5.5")
     press("Done", 0.6); time.sleep(0.5); ok("Done ends it", not moving()); time.sleep(2); ok("for good", not moving()); home("off"); wait(lambda: not processes("inktop-home"), 5)
-    screen(); press("row|Arrange icons", 0.8); ok("without the home it says to open Inktop first", wait(lambda: shows("Open Inktop first"), 3)); press("Close", 0.8)
+    screen(); row("Screen layout"); ok("without the home it says to open Inktop first", wait(lambda: shows("Open Inktop first"), 3)); press("Close", 0.8)
+
+
+def part_refresh():                             # the trace that moving tiles leaves: one full refresh, after the last drawing, never during a drag or over an app
+    conf = read(IK + "/device.conf"); ok("device.conf names the way", "\nFULL_REFRESH=driver " in conf)
+    stub("eips", 'echo "$# $* $(wc -l < "%s/trace.drawn")" >> "%s/flashes"' % (T, T))
+    flashes = lambda: read(T + "/flashes").splitlines()
+    last = lambda: flashes() and flashes()[-1] == "2 -f  %d" % len(drawn())
+    for mode in ("light", "dark"):
+        dark(mode == "dark"); write(IK + "/device.conf", conf.replace("FULL_REFRESH=driver ", "FULL_REFRESH=eips ")); write(T + "/flashes", ""); settings(); home(); opened()
+        ok(mode + ": none without moving", not flashes()); grab(3, 1); drag((4, 4), (5, 5)); time.sleep(1.5); ok("none while dragging", moving() and not flashes()); drop(5, 5); time.sleep(1); ok("nor after a drop, while it goes on", moving() and not flashes())
+        press("Done", 0.1); ok("Done: one, after the last drawing", wait(flashes, 3) and last()); time.sleep(1.5); ok("only one", len(flashes()) == 1)
+        settled(); grab(5, 5); drag((3, 1)); drop(3, 1); press("Done", 0.1); time.sleep(0.4); grab(3, 1); n = len(flashes()); again = moving(); drag((4, 4)); time.sleep(1); ok("moving again at once: the one before it has come already", again and n == len(flashes()) == 2); drop(4, 4); press("Done", 0.1); ok("and one when that has ended", wait(lambda: len(flashes()) > n, 3) and last()); time.sleep(1.5); ok("once for it", len(flashes()) == n + 1)
+        n = len(flashes()); settled(); grab(4, 4); w = cover(); time.sleep(0.5); ks.finger(*at(5, 5), 0); time.sleep(1.5); ok("an app comes up: not over it", not moving() and len(flashes()) == n); app(AMAZON); gone(w); ok("once, when the home is back", wait(lambda: len(flashes()) > n, 6)); time.sleep(3.5); ok("and only once", len(flashes()) == n + 1 and last())
+        n = len(flashes()); grab(4, 4); lock(True); time.sleep(0.7); ks.finger(*at(5, 5), 0); time.sleep(0.5); lock(False); time.sleep(3); ok("locked: the lock picture cleans the glass, so none", not moving() and len(flashes()) == n)
+        before = read(IK + "/settings.conf"); os.remove(IK + "/settings.conf"); os.makedirs(IK + "/settings.conf/x"); grab(4, 4); drag((6, 6)); drop(6, 6); ok("it cannot be saved: one", wait(lambda: len(flashes()) > n, 4)); time.sleep(1.5); press_popup("Close"); time.sleep(1.5); ok("only one", len(flashes()) == n + 1); shutil.rmtree(IK + "/settings.conf"); write(IK + "/settings.conf", before); home("off")
+    dark(False); write(IK + "/device.conf", conf); settings(); os.makedirs(T + "/root/dev", exist_ok=True); write(T + "/root/dev/fb0", "x" * 200); n = len(flashes()); home(); opened(); grab(3, 1); ks.finger(*at(3, 1), 0); press("Done", 0.1)
+    ok("a driver that refuses is only a line in the log", wait(lambda: since(opened_at, "full refresh: not done"), 3) and len(flashes()) == n and read(T + "/root/dev/fb0") == "x" * 200); os.remove(T + "/root/dev/fb0"); ok("the home goes on", wait(page_shows, 3)); home("off")
+    write(T + "/request.lua", 'package.path = arg[1] .. "/?.lua"; local n, r = require("ui").refresh_request(1072, 1448, arg[2] == "turned"); io.write(string.format("%x ", n)); local w = require("ffi").cast("uint32_t *", r); for i = 0, 19 do io.write(w[i], " ") end')
+    asked = lambda *a: subprocess.run([os.environ["INKTOP_TEST_LUAJIT"], T + "/request.lua", IK + "/ui", *a], capture_output=True, text=True).stdout.split()
+    ok("what the driver is asked: the whole screen, full, 16 greys", asked() == ["4050462e"] + "0 0 1072 1448 2 1 1 4096 0 0 0 0 0 0 0 0 0 0 1 2".split()); ok("turned: only the flag differs", asked("turned")[9] == "1")
 
 
 def part_stop():                                # what happens during a drag
@@ -928,10 +992,10 @@ def part_stop():                                # what happens during a drag
     ok("not saved: it says so, and the tile goes back", wait(lambda: any("Not saved" in str(l) for l in popup_trace()), 3) and cell_of("read") == (3, 1)); press_popup("Close"); shutil.rmtree(IK + "/settings.conf"); write(IK + "/settings.conf", before)
     time.sleep(0.5); grab(3, 1); ks.finger(*at(3, 1), 0); start = time.time()
     ok("held and lifted: it waits for a tap", wait(moving, 1)); time.sleep(20); ks.tap(*at(6, 6)); time.sleep(20); ok("a touch starts the 30 s again", moving())
-    ok("30 s without a touch end it", wait(lambda: not moving(), 14)); home("off")
+    n = mark(); ok("30 s without a touch end it", wait(lambda: not moving(), 14)); time.sleep(2); ok("and ask for one full refresh", read(LOG)[n:].count("full refresh: ") == 1); home("off")
 
 
-parts = {"page": part_page, "paper": part_paper, "broken": part_broken, "apps": part_apps, "many": part_many, "weather": part_weather, "system": part_system, "clock": part_clock, "clock-page": part_clock_page, "place": part_place,
-         "takeover": part_takeover, "late": part_late, "hold": part_hold, "slow01": lambda: part_slow(0.1), "slow3": lambda: part_slow(3), "slow8": lambda: part_slow(8, False), "early": part_early, "reader": part_reader, "reader2": part_reader2, "ways": part_ways_back, "mode": part_mode, "read": part_read, "grid": part_grid, "move": part_move, "move-dark": part_move_dark, "mode2": part_mode2, "minute": part_minute, "stop": part_stop, "taps": part_taps}
+parts = {"screenshot": part_screenshot, "icon": part_icon, "page": part_page, "paper": part_paper, "broken": part_broken, "apps": part_apps, "many": part_many, "weather": part_weather, "system": part_system, "clock": part_clock, "clock-page": part_clock_page, "place": part_place,
+         "takeover": part_takeover, "late": part_late, "hold": part_hold, "slow01": lambda: part_slow(0.1), "slow3": lambda: part_slow(3), "slow8": lambda: part_slow(8, False), "early": part_early, "reader": part_reader, "reader2": part_reader2, "ways": part_ways_back, "mode": part_mode, "read": part_read, "grid": part_grid, "move": part_move, "move-dark": part_move_dark, "mode2": part_mode2, "minute": part_minute, "stop": part_stop, "refresh": part_refresh, "taps": part_taps}
 if __name__ == "__main__":
     run_parts(parts, 16)                        # all at once would be too much beside the other tests: then taps come late
