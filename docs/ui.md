@@ -7,11 +7,11 @@ Why: text painted with `eips` is not a window. Touches go through it to the app 
 
 ## How it is built
 - Lua with GTK 2.20, run by KOReader's LuaJIT. No compiler is needed.
-- Used for Remote and the approval popup now. Home and Files are decided after measuring. If Lua is too slow, only those screens
+- Used for every screen: Remote, the popup, home, Files, Gallery, Browser, dashboard. If Lua turns out too slow on the Kindle, only the slow screens
   move to C.
 - Screens call our own small set of functions, never GTK directly, so that such a move is possible: **page**, **popup**, **text**,
   **button**, **status row**.
-- Build only what Remote needs. Lists and the icon grid come with the screens that use them.
+- Build only what a screen needs.
 - The library launcher stays in front until its script ends, so that script opens the window itself, with the line
   `# DontUseFBInk` to stop the launcher printing over the screen.
 
@@ -37,7 +37,8 @@ All of this is in one style file. Sizes are for a 1072x1448 screen and are scale
 | Movement | No animation. Redraw only what changed |
 
 ## Light and dark
-Wanted by the owner: Inktop follows the Kindle's own dark mode setting. It has no switch of its own.
+Wanted by the owner: Inktop follows the Kindle's own dark mode setting. It has no switch of its own: the one in
+  Amazon's quick panel is enough (owner, 2026-12-27).
 - It covers the full environment: home, icons, Files, Remote, popups, Settings pages, the lock-screen dashboard, the task app and
   every later app.
 - Icons are drawn in the text colour, or have a version that works on dark.
@@ -45,6 +46,9 @@ Wanted by the owner: Inktop follows the Kindle's own dark mode setting. It has n
   use the roles, never "black" or "white".
 - Dark mode inverts the whole display, our windows included. So screens always draw with the light set and never invert again. The
   dark set stays unused on this Kindle.
+- What the eye sees in dark mode: white text on black on every Inktop page, black tiles with a white border, and the home's wallpaper darkened. See
+  [home](home.md#version-2-from-the-owners-test-on-2026-12-27).
+- Photos in the Gallery and pictures on web pages keep their true tones in both modes.
 - Pictures and wallpapers would turn into negatives. `ui.lua` inverts them first, so they look normal.
 - The setting is `epdcMode` of `com.lab126.winmgr`: `Y8` is off, `Y8INV` is on. The event `nightModeStateChanged` tells when it changes.
 - Open: apps we did not make, such as KOReader and kTerm, have their own colours. Whether Inktop can switch them along is not known.
@@ -70,6 +74,16 @@ Wanted by the owner: Inktop follows the Kindle's own dark mode setting. It has n
 It also shows the 6-digit code, the same as on the laptop. It takes no taps in its first second, so a finger on its way cannot answer it.
 See [connect](connect.md#the-approval-popup).
 
+## Keyboard
+For names in Files, questions of actions, and the browser. Built and tested on a laptop on 2026-12-27, **not yet tried on the Kindle**.
+The layout is a first proposal.
+- Our own, at the bottom of the page: four rows of keys at least 90 px wide and high. Letters, a `?123` side with numbers and signs, shift,
+  space, delete, Done and Cancel. One line of text above it. A key inverts while touched, and only that key and the text are redrawn.
+- A clear button, and a Paste button when something was copied in Inktop.
+
+- The owner likes this keyboard best (2026-12-27). It is used wherever Inktop asks for text. Amazon's own keyboard in its apps, and
+  kTerm's, cannot be replaced.
+
 ## First-window test: done on the Kindle, 2026-12-26
 
 | Check | Target | Result |
@@ -83,3 +97,69 @@ See [connect](connect.md#the-approval-popup).
 | Dark mode, also switched while open | recorded | The window stayed open, Close worked, and a corrected picture looked normal. How the text and an uncorrected picture looked was not described |
 
 The launcher uses about 0.6 s of the opening time before our script starts. New screens should open in 2.5 s or less.
+
+## Home icons
+Chosen by the owner on 2026-12-27: thin black lines with one or two solid details, no fill, no circle behind them. They sit on the tiles, above the name.
+
+| Icon | Drawing |
+| --- | --- |
+| Read | Open book with a solid bookmark on the right page |
+| Browser | Globe of lines with a solid dot at the top right |
+| Files | Folder with a tab and one thick line across |
+| Gallery | Upright instant photo: two mountains and a solid sun |
+| Terminal | Screen on a foot, with `>` and a solid cursor |
+| Remote | Small box with an aerial that ends in a solid ball, a line and a solid dot on its front |
+| System | Half-round gauge with a needle |
+| Settings | Gear outline with eight teeth and a solid centre, close to the one in Amazon's quick panel but our own drawing (owner) |
+| Kindle, which is Kindle home | House with a solid door |
+
+- The drawings are in [design/icons](design/icons), one SVG each, 64x64. In a tile they are 74 px at 1072x1448. Round ends and joins.
+- Drawn for Inktop, in the text colour, so they work in dark mode and when a tapped tile inverts.
+
+## To build: a page ends with its window
+**Built and tested on the laptop on 2026-12-27, not yet on the Kindle.** The rule about 10 seconds hidden was left out, because it is not known whether the Kindle hides pages when it
+locks. What was built is in `build-log.md`; below is the brief as it was given.
+
+A fault found on 2026-12-27. On the Kindle, two Remote pages from the test of the evening before were still running, 14 hours later, without being seen. Each used about 5% of the processor
+all the time. How those two lost their window is not known. In the code of version 2 it can still happen, checked on a laptop with Remote's page:
+- **The window is destroyed by something else** (the window manager, Amazon's software): the page goes on. `ui.lua` ends only on `delete-event`, which is a polite request.
+- **The window is hidden** and never shown again: the page goes on.
+- **Opened twice:** both copies run, and the lower one is not seen.
+- **The home ends or is killed:** pages it opened are in groups of their own and stay (read in the code, not tried).
+
+Remote's page looks for news every second, also when nobody can see it, so a page left behind costs battery. All pages use the same `ui.lua`.
+
+What it should do:
+- When its window is destroyed, and the page did not do that itself, the program ends at once. Popups that close by themselves do not end their page.
+- A page whose window is hidden for 10 seconds ends. This is not for the home, which hides itself on purpose, and not for a page that is only covered by another window.
+  - It must never end a page the owner is still using: while the Kindle is locked, with a keyboard, a dialog or one of Amazon's windows in front, or with another page of ours over it.
+    After unlocking, the same page is there with what was typed.
+  - If a page cannot tell "hidden" from "locked" for sure, leave this rule out. The other rules then have to do.
+- A page that is covered or while the Kindle is locked does no repeated work, and catches up when it is seen again.
+- Each page runs once. Opening it again ends the old copy first, but only when that is surely the same page of ours.
+- A page opened by the home gets the home's process number. When that home is gone and the page is not in front, it ends. A page in front stays, so nothing typed is lost.
+- Ending a page never ends Remote's connection: that is a program of its own.
+- Tests for each case in `tests/`, with every page of Inktop, and one that counts the processor time of a covered page.
+
+## Page layouts for version 2
+From the planning chat, 2026-12-27, built on the laptop the same day. The owner has seen a picture of them and asked for one change, no Dark mode row in System. Where a built page differs in something not listed here, it may stay as it is. Sizes are
+for 1072x1448.
+
+**Every page:** the title with its icon, side margins of 56 px and a thin line below. Rows about 106 px high with a grey line between. A footer 102 px high: Close on the
+left, or Back on a page inside another, and the page's own buttons on the right. The chosen item has a thick border.
+
+| Page | Layout |
+| --- | --- |
+| Browser, start | Search box, the list Bookmarks, our keyboard at the bottom |
+| Web page | Top: back, forward, address, menu. Footer: page x of y. "Open in Amazon's browser" is always in the menu, and a button on pages that need scripts |
+| Files | A line with the path. Folders first, with how many items they hold, then files with their size. Footer: Select, New |
+| Gallery | Date headings, three square small pictures in a row. Footer: Select, Find wallpapers |
+| Photo | Full screen. Footer: Back, Menu. The menu in this order: Set as wallpaper, Rotate, Rename, Move or copy, Details, Delete |
+| System | Battery, free memory and free space across the top. Rows: Clock, Weather place, Reader, Dashboard, Commands, Reset icon layout, About Inktop |
+| About Inktop | Everything else System shows today: Wi-Fi, version, largest programs, the credit for the weather data |
+| Clock | Four previews, 256 px high, the name at the top right of each, a tick on the chosen one. Footer: Back |
+| Remote | As built, with its row Allowed laptops |
+| Dashboard | On top the chosen clock and the weather. Below, a card with the current book and how far, and a card with this month and today marked |
+
+- Bookmarks are the links saved with Save link. They stay where they are, so nothing the owner saved is lost.
+- The dashboard only shows weather that the home has already fetched, with its time, and leaves it out when it is too old.

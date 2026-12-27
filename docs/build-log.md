@@ -5,6 +5,34 @@ Written by Claude Code. Newest first. Say what was tested on the Kindle and what
 ## For the docs
 Corrections for the planning chat to make in the other docs. Remove a line once it is done.
 
+- **A page ends with its window, 2026-12-27.** ui.md: "To build: a page ends with its window" is built, on the laptop only, without the rule about 10 seconds hidden.
+- **Remote's time limit, 2026-12-27.** connect.md: "To build: the time limit" is built, on the laptop only. The setting is called `remote_minutes`. The lock is now a
+  link, `/tmp/inktop-remote.busy`, not a folder. ui.md: the row on Remote's page now says "Turns off at 14:35".
+- **Version 2, 2026-12-27.** Built as version-2-plan.md says. What the other docs still say differently, or do not say:
+  - plan.md, home.md, files.md, browser.md, dashboard.md, ui.md: version 2 is built on the laptop. files.md says "Not built yet" about the Gallery.
+  - home.md: the lines about four tiles in a row, Web, Wallpaper, Commands as a tile and Inktop Takeover describe the first version.
+  - README.md: "File manager with set as wallpaper" could name the Gallery. Kindle Check is now in `tests/kindle/`.
+  - browser.md: the tile Browser belongs to the home. It opens ours when that is installed, otherwise Amazon's.
+  - credits.md: the font is really in `kindle/inktop/fonts/` now, with its licence. New sources of data: place names by Open-Meteo's search, which come from GeoNames
+    (CC BY 4.0); pictures found on Wallhaven, which belong to their makers. The icons for Web and Wallpaper are gone.
+  - dashboard.md: a clock that says "at 10:26" on the lock screen is not built, because nothing goes to the lock screen yet.
+  - CLAUDE.md: its example of a library item names Kindle Check, which is no longer installed.
+  - overnight.md and the overnight list below describe the first version where they mention the takeover switch, the tile Web and the wallpaper picker.
+- **Overnight run, 2026-12-27.** These parts are built, and say "not built" or "planned" in the docs: files.md, browser.md, dashboard.md, the
+  keyboard in ui.md, the takeover in home.md, saved commands and Open-Meteo in credits.md. What differs from the docs:
+  - home.md: the takeover is not simply on. It has its own switch, the library item **Inktop Takeover**, off after installing.
+  - home.md and browser.md: our browser's tile is called **Web**; **Browser** stays Amazon's. The order after Kindle home is Files, Web,
+    Wallpaper, Commands.
+  - files.md: Details is part of Files itself, not an action. "Save from link" asks for a link; a second action does the same with
+    the link inside a text file, so nothing has to be typed. Files has a Menu button for the folder that is shown. `documents`, Wallpapers
+    and Actions cannot be renamed, moved or deleted there.
+  - Saved commands are in `inktop/commands/`, ours in `inktop/commands/builtin/`. Same header lines as actions, without `# For:`.
+  - home-plan.md: "Clear" at night uses the sun picture, because there is no moon among the seven weather pictures. If one is wanted, it has
+    to be drawn.
+  - dashboard.md: a book marked as finished or on hold in KOReader is not "reading now". The week starts on Monday; `week_starts=sunday` in
+    `inktop/settings.conf` changes it.
+- credits.md: icons made for Inktop in `kindle/inktop/icons/` (files, folder, file, file-text, file-image, file-archive, file-book, wallpaper, web,
+  commands). No code was reused.
 - connect.md and ui.md: the approval popup, the list of allowed laptops and the cable are built, see below. What differs from the docs:
   - The 6-digit code comes from both keys and a random number from each side, not from the laptop's key alone. A code from the key
     alone could be copied: a computer finds another key with the same 6 digits within seconds.
@@ -20,12 +48,262 @@ Corrections for the planning chat to make in the other docs. Remove a line once 
 - connect.md, README.md and device.md: this Kindle's Wi-Fi only has 2.4 GHz (channels 1 to 13), and its Wi-Fi program offers no WPA3.
   So a phone hotspot has to be set to 2.4 GHz and WPA2. A 5 GHz hotspot is not listed at all.
 - connect.md and device.md: the Kindle drops Wi-Fi by itself within a second of opening its drive to a computer.
+- home.md, home-plan.md and device.md: the takeover test is done; the answers to their open questions are in the table below. The Browser
+  icon should open a start page, not the bare app. Which page is the owner's choice; DuckDuckGo's light page for now.
 - device.md: the network driver is started by `volumd` with `modprobe g_ether`. The firewall already lets everything in over `usb0`.
 
+## 2026-12-27
+### A page ends with its window
+Built from ui.md, "To build: a page ends with its window", on the laptop only. **Nothing here was on the Kindle.** It gets installed together with version 2.
+
+**What changed,** nearly all of it in `ui/ui.lua`, so it counts for every page
+- **Window destroyed by something else:** the page ends at once. A popup that closes does not end its page. If the question "Allow this laptop?" is destroyed, that means Deny.
+  If the home's own window is destroyed, `home.sh` starts it again, as after a crash.
+- **Each page runs once.** Opening it again first ends the older copy, as if its Close was tapped; one that hangs is killed after 2 seconds. "The same page" means: the same
+  LuaJIT in `/tmp` with the same file. The home has its own lock for this.
+- **Home gone:** a page gets the number and start time of the home's script (`INKTOP_OPENED_BY`). When that script is gone and the page is covered, it ends, within about 40 seconds.
+  Before that it asks the Kindle twice whether it is locked; locked or no answer means it stays. A page in front stays. A crash of the home alone does not count.
+- **Covered or locked:** Remote's page stops looking for news, and System's clock page stops too. Both catch up when they are seen again. A touch also wakes them, in case the event after
+  unlocking got lost.
+- Remote's connection never ends with a page.
+
+**Left out: "hidden for 10 seconds ends".** Nothing we measured says whether the Kindle hides pages when it locks, so a page cannot tell the two apart. A hidden page now rests,
+and ends when its home is gone.
+
+**What still runs while covered**
+- A page opened by the home looks every 30 seconds whether that home is there. That reads one small file.
+- While a command or a file action runs, its page checks every second that the output does not fill `/tmp`.
+- The home's timer comes once a minute, as before, and draws nothing.
+
+**Good to know:** opening Files again while it copies in the background stops that copy, as Close does. A page opened from the library, not from the home, has no home to miss:
+it stays until it is closed, but rests.
+
+**Tested on the laptop,** `tests/test-pages.py`, 46 checks, with Remote, note, Browser, Dashboard, Files, Gallery, Commands and System:
+- window destroyed; opened twice; four at the same moment; an older copy that hangs; the same file in another folder is left alone.
+- home gone with the page in front, covered, and hidden. Also with the real home killed.
+- locked with the home gone, also with the event late or the answer missing: the same page stays, with what was typed. A keyboard or dialog in front: every page stays.
+- processor time of a covered page: nothing repeated, under 0.3 ms in 3 seconds. Remote's old page used 1 to 2 ms every time, and more for the programs it started.
+- The old code fails these tests, as it should.
+- `tests/run-all.sh` ran twice at the end. **The first run failed** in Gallery, the home and the new test: taps got lost and times were off while the new test ran 17 parts at once.
+  Gallery's and the home's failed parts then passed 4 times each on their own. The new test now runs 6 parts at once, and the second run passed: 1093 checks.
+
+**Only the Kindle can show**
+- What the window manager does to a page when the Kindle locks: hides it, covers it, or neither. Then the rule left out can be looked at again.
+- Lock and unlock with a half-typed name in Files: the page and the text must still be there. The same with Amazon's keyboard and a Wi-Fi dialog in front.
+- That a covered Remote page uses about 0% there, and that opening Remote twice leaves one.
+- Whether its GLib can end an older copy the polite way (`g_unix_signal_add`). If not, it ends without stopping a command it was running.
+- **How the two old pages lost their window is still not known.**
+
+**Changed files:** `kindle/inktop/ui/ui.lua`, `kindle/inktop/ui/remote.lua`, `kindle/inktop/system/system.lua`, `kindle/inktop/home/home.lua`, `kindle/inktop/home/home.sh`,
+`tests/test-pages.py` (new), `tests/fake_kindle.py`, `docs/build-log.md`.
+Suggested commit message: `Pages: end with their window or their home, run once, and rest while covered`
+
+### Remote: the time limit
+Built from connect.md, "To build: the time limit", on the laptop only. **Nothing here was on the Kindle.** It gets installed together with version 2.
+
+**What changed**
+- **Remote turns off at most 2 hours after it was turned on**, also with a laptop connected, and stays off until turned on by hand. The end is fixed when it is turned
+  on. Logins, sessions, "Always allow" or Turn on while it is on do not move it. It counts seconds since the Kindle started, not the clock. The 30 minutes without
+  a laptop still count.
+- **Setting:** `remote_minutes` in `inktop/settings.conf`. Missing, wrong or over 120 means 120. A change counts from the next time Remote is turned on.
+- **Every login checks the end again.** The server starts `connect.sh login` for each session, before the shell or the copy. After the end, or when both background
+  parts are gone, it refuses. The popup for a new laptop checks too.
+- **A second background part, the watcher,** looks every 2 seconds. If the monitor is gone, the watcher closes Remote; if the watcher is gone, the monitor does.
+  If the monitor hangs, the watcher closes Remote 10 seconds after the end, or after 40 seconds if it hangs while turning off.
+- **The page** shows "Turns off at 14:35", and afterwards "Remote was on for 2 hours and turned off". The time shown follows a changed clock.
+- **The two faults in `take_lock`:** a lock left behind is taken over in one step, so only one of many taps gets it. With a full `/tmp` it gives up after a few tries,
+  and the page says that `/tmp` is full.
+
+**What it does not cover**
+- A connection of an always allowed laptop that only forwards ports and opens no session does not pass the check at login. It ends when the monitor or the watcher
+  closes Remote, normally within about 2 seconds.
+- If both background parts are killed at the same moment, the server keeps running and open sessions stay. No new session gets in, and opening Remote's page cleans up.
+
+**Tested on the laptop,** with real SSH logins and limits of a few seconds: idle, an open session, during a copy, the clock set 3 hours ahead and then 5 hours back,
+monitor killed, watcher killed, both killed, monitor hanging, on while on, off and on again, 11 wrong or odd values, a full `/tmp` when turning on and while on,
+8 programs at once on a left lock. A wake-up after the end was played by freezing both background parts: login, copy and a new laptop were refused.
+- The first version of the new lock failed in BusyBox, the Kindle's shell: with many at once, some gave up too early. Fixed, and that test now also runs in BusyBox.
+- The full `/tmp` was played by forbidding programs to write into files, because this laptop does not allow a small test disk without `sudo`.
+- `tests/run-all.sh` at the end: all passed, 1047 checks. Remote has 171 of them (before: 124), its page 62 (before: 54).
+
+**Only the Kindle can show**
+- Sleep past the end: turn Remote on with `remote_minutes=5`, let the Kindle sleep for 10 minutes without the page open, wake it, and try to log in at once. It must be
+  refused, and the page must say why. This also shows whether `/proc/uptime` counts sleep there. **If it does not, the limit gets longer by the time asleep.**
+- The real 2 hours, with a laptop connected the whole time.
+- How long a login takes with the extra check, and whether the watcher costs noticeable battery.
+- Turning off at the end over the USB cable.
+
+**Changed files:** `kindle/inktop/connect.sh`, `kindle/inktop/ui/remote.lua`, `laptop/install-home.sh` (the setting in a new settings file), `tests/test-connect.sh`,
+`tests/test-remote-page.py`, `tests/ui-trace.lua`, `docs/build-log.md`.
+Suggested commit message: `Remote: turn off after 2 hours at most, and close if a background part dies`
+
+### Version 2
+Built in the plan's order, on the laptop only. **Nothing here was on the Kindle.** Nothing was copied, committed, pushed or staged. How to try it:
+[morning-test.md](morning-test.md).
+
+**What changed**
+- **Coming back** (`home/front.lua`). The log of the first test shows that the time limit ran out before Amazon's home had opened. Now it counts from that opening,
+  however late it comes, and being covered within 5 seconds afterwards counts as not done: up to 3 tries. Tested with an opening 25 s late and a page that
+  stood still until then.
+  - **Why the page was silent for 25 s is not proven.** My best guess is a call to the Kindle's message system that waited for its own limit of 25 s. The log now names
+    anything that is slow ("slow:") and says when the page stood still.
+- **Home:** nine tiles on a grid of six across, moved by holding and dragging, saved for each app. No box behind clock and weather; the letters get a colour that fits the
+  picture. Dark mode has a darkened wallpaper and black tiles. The weather's time shows after a tap. Read opens KOReader or Verso.
+- **System:** rows for Clock, Weather place, Reader, Dashboard, Commands, Reset icon layout, About Inktop. Four clocks in one module, `lib/clock.lua`. The takeover
+  switch and its library item are gone; an old `takeover=` line does no harm.
+- **Browser:** one tile. Start page with search and bookmarks, "Page 1 of 4", swipes, and Open in Amazon's browser.
+- **Gallery** (`gallery/`) in place of Wallpaper: by day, whole page, menu, selecting, delete that asks. **Find wallpapers** in it: only the typed words go out, always
+  family-safe and upright; answers and pictures are read by programs without rights.
+- **Files and Commands** have the new page style.
+- **Clean-up:** Kindle Check, Remote Check and Window Test are in `tests/kindle/` and never installed. Updating the home updates the other installed parts too, because
+  they share files; the other installers refuse a home of another version. Uninstalling removes the old checks and what they wrote.
+- **Dashboard:** clock and weather as on the home, over the wallpaper, a card with the book and one with the month. Still only a preview.
+- `inktop/version` is 0.2. For the owner's Kindle: `reader=verso` is set by tapping System, Reader. An update does not change settings.
+
+**Failed on the way, fixed**
+- The home could jump over an app that was just opening. It now waits 0.4 s for the app to say so.
+- After a tap the weather had the wrong colours. Rows in the footer could be erased in places.
+- Gallery: after a computer gave the drive back, the page stayed on "in use by a computer". Find wallpapers left out some results when a page was only partly full.
+- A tile for Commands was still on the home; seen in the pictures, not by a test. There is a check now.
+- Two checks of the home failed in one full run because the tests looked too early on a busy laptop. They now wait until the page is at rest; what they check is the same.
+
+**Checks removed, with their feature:** the takeover switch, and the old wallpaper picker (its successor has its own tests). No other check was removed. The home's
+  memory check now warms up first: opening 170 apps showed up to 1 MB more in the first 40, and nothing after that. Then 40 more apps may add 200 kB; before it was 600.
+
+**Tests:** `tests/run-all.sh` passed completely three times in a row, about 2 minutes each, without a change in between: **992 checks, none failed**. Remote 124, its page 54, window
+base 8, takeover test 30, install 61, home 331, Files 83, Gallery 112, browser 103, dashboard 63, commands 23. All with stand-ins on the laptop. Three earlier full
+runs failed: one because files were changed while it ran, the others on checks that looked too early or while the minute changed, and on the memory check above.
+
+**Real requests:** Open-Meteo's place search 3, Wallhaven 1 of the 5 allowed. Both answers had the expected form. A real picture from Wallhaven was not downloaded.
+
+**Pictures:** 102, of every screen, light and dark as the eye sees it, in `inktop-night/screens/v2/`, all looked at. Remote's pages did not change and are not among them.
+The strip of Amazon's status bar is left empty, and System's list of programs shows the laptop's.
+
+**Not proven, only the Kindle can show it**
+- Whether coming back now works every time, after Amazon's home, KOReader and Verso.
+- How fast the outline follows a finger, and whether Amazon's own swipes get in the way of dragging or turning pages.
+- Whether Classic's font loads with the Kindle's FreeType and cairo. If not, Bold is drawn, and the page Clock says "font missing".
+- Whether the Kindle's picture library can save JPEG and PNG, which Rotate needs, and how fast small pictures are made.
+- Space in `/tmp` with the Gallery open: up to about 7 MB.
+- Whether switching dark mode gives one full refresh, and whether a tap on the weather really does not flash.
+- Secure connections to Wallhaven and the place search with the Kindle's `curl`.
+- Remote after the changes to `ui.lua`. On the laptop it passes the same checks as before.
+
+**Files:** changed `docs/build-log.md`, `docs/morning-test.md`, `kindle/inktop/ui/` (`ui.lua`, `style.lua`), `laptop/`, `tests/`; new or rewritten `kindle/documents/Inktop.sh`,
+`kindle/inktop/` (`app.sh`, `actions`, `apps`, `browser`, `commands`, `dashboard`, `files`, `fonts`, `gallery`, `home`, `icons`, `lib`, `parts`, `saved`, `system`, `version`);
+moved to `tests/kindle/`: the three checks and `window-test.lua`; removed `docs/design/icons/koreader.svg`.
+Since the first version was never committed, one commit can hold both. Suggested message: `Add the home, Files, Gallery, browser, dashboard and commands`
+
+### Fix run
+Night of 2026-12-27, laptop only. **Nothing here was on the Kindle.** "Shown" means: seen failing with last night's program, passing with the new one.
+
+**Faults in the program, fixed**
+- **Two quick taps on Inktop** (`home/home.sh`). Shown: a second tap just after the folder was made, or while "open" hands over to "run", deleted
+  the folder of the home that was starting and started a second one. Now a lock file, `/tmp/inktop-home.lock`, holds the number of the one
+  process that may touch the folder. It appears together with its number, passes from "open" to "run" without a gap, and goes last.
+  - A lock left by a crash is cleared by one tap only, also with eight at once. The page a killed script left behind is ended too.
+  - A mistake of mine on the way, found by the full run: clearing a stale lock could kill another program that had got the same number since.
+    It now only ends a group that holds a program from Inktop's own folder. There is a check for it.
+- **"Not while the Kindle is locked" and "not while a computer has the drive": the program was wrong.** Each kind of event comes from its own
+  program, so "Amazon's home has opened" can arrive before "locked" or "a computer has the drive". Shown: with those events 1 second late, exactly
+  these two checks fail and the home jumps to the front. Now it also asks the Kindle just before it comes to the front: `state` of
+  `com.lab126.powerd`, and whether the drive is there. If something is in the way, it looks again each second, later every 5.
+- The drive given back but not there within 1 second: the home stayed blocked until the next cable event. Now it keeps looking.
+- **Home: the weather line was cut**, "Partly cloudy 18° / 2...". It has more room now, and gets smaller before it is cut. The panels behind
+  clock and weather changed width with it: 520 and 472 instead of 552 and 392. The longest text has a check.
+
+**Faults in the tests, fixed. No check was removed or made easier**
+- **The hang of `test-connect.sh`.** The folder the stopped run left in `/tmp` shows that only its part `page` had not finished, and that it had not
+  got past opening its nested screen. Cause: the test took a screen number from its process number, and the X library also tries network port
+  6000 + that number while the screen is not ready. Number 379 gives port 6379, where this laptop runs Redis, which accepts and never answers. Shown: 12
+  of 12 tries hang with 379, none of 12 with 380. The chance is 1 in 900 for each screen, so the redirected input had nothing to do with it. The
+  number of the stopped run itself was not recorded.
+- Two tests could also get the same screen number, by calculation up to 1 run in 3, and then disturb each other; shown with two home tests on one screen. Now the
+  screen picks its own free number and says when it is ready, and opening it can no longer wait for ever.
+- "Two quick taps" failed in one more way: the test looked after 3 seconds, ready or not. It now waits for the page, and also counts the starts.
+- Dashboard preview, failed once tonight: the test moved System's window before it was on the screen, so its tap landed one row too low. It now
+  waits for the window. Files: its test looked for programs named like some of Remote's test, and tapped before the page took taps.
+- Remote's test read the page's state at the moment `off` returned; the last state is written just after that. It now waits up to 3 seconds.
+- **Time limits:** 330 seconds for each test in `run-all.sh`, 240 for each part. What hangs is stopped, named and counts as failed. Tried with a part
+  that never ends.
+
+**Pictures**, sample data, in `inktop-night/screens/`, all looked at: home with Ridges and weather, without wallpaper, dark as seen; System, Files,
+keyboard, Web's start page and a page, wallpaper picker, dashboard and its preview. The block of tiles is centred both ways. Only the weather line had
+to be fixed. The strip for Amazon's status bar is left empty. System's list of programs shows the laptop's.
+
+**Found, not changed, for the owner to decide** (Remote was not to change):
+- `connect.sh` has a small gap in its own lock: it is made first and gets its number a moment later. A second tap in between takes the lock as well.
+  Shown with its lock alone, not with a real tap.
+- If its lock folder cannot be made at all, for example when `/tmp` is full, `connect.sh` tries for ever without a pause. Shown the same way.
+
+**Unproven**
+- `state` of `com.lab126.powerd` is known from forum posts about other Kindles, not checked on this one. If it is missing or says something else, only
+  the events count, as before. Asking it takes a moment before each jump; how long on the Kindle is not known.
+- Whether events really overtake each other on the Kindle. On the laptop they did only when delayed on purpose.
+- The new lock on the Kindle. On the laptop it also passed with BusyBox's tools, five rounds of eight at once.
+- Everything listed in [overnight.md](overnight.md) under "Unproven".
+
+**Tests:** `tests/run-all.sh` passed completely three times in a row, about 2 minutes each, without a change in between: **647 checks, none failed**.
+Remote 124, its page 54, window base 8, takeover test 30, install 50, home 125 (was 111), Files 89, browser 92, dashboard 52, commands 23. All with
+stand-ins on the laptop. Two earlier full runs tonight failed; what they showed is fixed above. To find the hang, the parts of `test-connect.sh` ran
+about 1100 times with last night's program, three copies at once. None hung; four runs failed because the state was read too early.
+
+FIX RUN DONE
+
+### Overnight build
+- **Overnight: home, Files, browser, dashboard and saved commands built. Tested on the laptop only. NOTHING of this was on the Kindle.**
+  Decisions and open points are in [overnight.md](overnight.md), the steps to try it in [morning-test.md](morning-test.md).
+  - Home: clock, wallpaper, tiles from app files, weather, System, dark mode. Opened by hand it works without the takeover.
+  - Takeover: a separate piece with its own switch, off after installing. One jump at `appActivating 1` for Amazon's home, as measured.
+    Two crashes in 10 minutes: it gives up. `DESKTOP_OFF`, Kindle home, `home.sh off` and a restart are the ways back.
+  - On-screen keyboard; Files with actions; wallpaper picker; a light browser called Web; a picture of the dashboard with a preview
+    in System, not on the lock screen; saved commands.
+  - Each part has its own install and uninstall script and list of files (`inktop/parts/`). A shared file goes with the last part that
+    needs it. `uninstall-remote.sh` now leaves the files the other parts still need.
+  - Tests, all with stand-ins for the Kindle: 633 checks, none failed. Remote 124, its page 54, window base 8, takeover test 30, install 50,
+    home 111, Files 89, browser 92, dashboard 52, commands 23. The install tests also passed with BusyBox's shell.
+  - For real, but from the laptop: the weather was fetched from Open-Meteo, and the browser opened a DuckDuckGo search, a Wikipedia
+    page and example.com.
+  - Failed on the way and fixed: the first full run broke the old takeover test, because the window base described `clock_gettime`
+    differently.
+  - `ui.lua` changed, and Remote uses it. Remote behaves as before in its laptop tests; on the Kindle that is **not** tested again.
+
 ## 2026-12-26
+- **Step 2, part 1, takeover test: done on the Kindle. Our page comes back by itself, so part 4 can go ahead as planned.** The owner says
+  everything works and accepts the speed. The test is removed from the Kindle; it stays in `tests/takeover/` until part 4 is built.
+
+  | Case | Result |
+  | --- | --- |
+  | Close the browser | Back every time. Last version: 1.3 s after the event, with one jump, twice |
+  | Close Settings | Amazon's home comes with the same event. Coming back passed, says the owner |
+  | Close kTerm or Remote opened from our page | Our page shows again without doing anything |
+  | Close KOReader | Back after Amazon's home has opened: KOReader's script needs 3 to 9 s for that, once 25 s. An earlier version failed twice, after 8 to 10 jumps in a row. The last version was not tried with KOReader |
+  | Clock while KOReader runs or the Kindle is locked | Stands still. Nobody reported it on a book |
+  | Lock and unlock, on our page and in the browser | What was in front was in front again, once each |
+  | Kindle home, then paused | Amazon's home stayed, also with its store; a tap in the library brought ours back |
+  | Signal | `appActivating 0 or 1 "<app>"` from `appmgrd`. No need to ask again and again |
+  | Memory | 139 to 192 MB available, our page 7.6 MB |
+  | Not tested | Plugging in the cable, Amazon's Wi-Fi password window, keyboard and alerts over our page, the approval popup over it, three times for every case, battery use |
+  | Not described | Whether Amazon's home flashes first. By the log it is in front for about 1 s |
+
+  For part 4:
+  - Jump once, at `appActivating 1 "com.lab126.KPPMainApp"`, by hiding and showing the window. `gtk_window_present` does nothing here. Any
+    earlier and Amazon's home goes over it again. Opening `com.lab126.booklet.home` leads to `KPPMainApp`.
+  - A tap in the library puts the launcher `tech.hackerdude.shell_integration.launcher` in front first. It is not an app the user opened.
+  - Opening an app from our page must end any coming back that is still going on.
+  - KOReader pauses the window manager (`awesome` in state T). Send it nothing then, or it all happens at once afterwards. Start KOReader with
+    `--asap`, as its library item does.
+  - File names that differ only in capital letters overwrite each other on the Kindle's drive.
+  - The browser works, but opened without an address it goes to the last page visited, and amazon.in stays blank: its robot check needs
+    scripts this old browser cannot handle. Seen in pictures of the screen: Wikipedia, Google and DuckDuckGo show well, amazon.com mostly.
+    Our row opens `app://com.lab126.browser?view=https://lite.duckduckgo.com/lite/`, in about 1 s. `=` and `&` in an address have to be encoded.
+  - Laptop: 30 checks, also with BusyBox's tools. The laptop tests now use a screen that is never shown, so nothing pops up.
 - **Approval popup and list of allowed laptops: passed on the Kindle.** Removing the laptop, then Deny, Allow once and Always allow all
   worked, says the owner; the Kindle's log shows the same three answers.
-- **30 minutes and staying awake: running.** Remote was turned on over Wi-Fi at about 22:18, with nothing connected.
+- **30 minutes: passed on the Kindle.** The owner marked it as passed earlier; at 23:10 the log also shows it: "No laptop was connected for
+  30 minutes". Staying awake until then: marked as passed by the owner.
+  - But a laptop had connected twice just before, for 1 and 6 seconds. Such short connections could be missed. Fixed: every login
+    now starts the 30 minutes again. Tested on the laptop, copied to the Kindle, not tried there.
 - **Uninstall and install again: passed on the Kindle.** It removed exactly Remote's 9 files and its log, and kept the list of laptops and the Kindle's key,
   as answered. `check.txt` and `check-remote.txt` from the old checks stay, because this script did not put them there. Remote was gone from the
   library; after installing again it opened and turned on.
@@ -45,7 +323,7 @@ Corrections for the planning chat to make in the other docs. Remove a line once 
   fix was seen working in the cable test; the Kindle's half is only tested on the laptop. The terminal froze for about 45
   seconds, then ended with a timeout. Now it ends after about 15 to 20 seconds and says what to check. The Kindle also drops such a laptop
   after about a minute; before, it could count as connected for hours, and the 30 minutes would not start.
-  Laptop tests now: 122 of the connection, 54 of the page, list and popup, 8 of the first-window test.
+  Laptop tests now: 124 of the connection, 54 of the page, list and popup, 8 of the first-window test.
 - **The rest of Remote is built: approval popup, list of allowed laptops, and the cable. Tested on the laptop, installed on the Kindle,
   not used there yet.** The owner asked to finish it all first and test it together.
   - `ui/ask.lua` listens for new laptops while Remote is on; `ui/approve.lua` is the popup; `connect.sh` keeps the list. One request at a

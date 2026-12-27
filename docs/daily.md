@@ -1,0 +1,254 @@
+# Daily and the lock screen
+
+From the owner's ideas of 2026-12-27, details by the planning chat. Not built. The owner said on 2026-12-27 to start building; the first part is
+[daily-build-1.md](daily-build-1.md). All of this is **version 3**.
+"The owner" marks what the owner asked for; the rest can still change. Confirmed on 2026-12-27: no clock on battery, the exercise rule, separate folders for phone and Kindle
+with only the phone's deployed, an example of the settings in the repository and the real ones private, totals from the owner's own expense app,
+the look of the Notes page with its pencil and bar, Old ticking cloth on the dashboard and in both apps, the home's wallpaper behind the clock while charging, Set as home and Set as
+dashboard in the Gallery, Bill due as an event type, and the LeetCode question in full without a browser button.
+
+Two things that share their data:
+- the **lock screen**: a clock while charging, a dashboard otherwise;
+- **Daily**: a small app for notes, exercise, calendar events, LeetCode and expense totals, on the Kindle and on the phone.
+
+## Where the data comes from
+
+| What | From |
+| --- | --- |
+| Clock, weekday, date, weather | What the [home](home.md) already has |
+| Currently reading | The reader chosen in System. How Verso stores it is still to be found |
+| LeetCode | LeetCode's website, by user name only |
+| Exercise, notes, calendar events | Daily |
+| Expenses | A small text file that the owner's expense app writes to Drive |
+
+## Lock screen
+
+### Charging
+- Full screen and landscape (owner): the chosen clock style, large, with weekday, date and weather. Which side is up is a setting.
+- Redrawn every minute, only where it changes, with a full refresh now and then.
+- Behind it is the home's own wallpaper (owner), cropped to fill the landscape screen. In light mode it is softened towards white, to about 55% of its strength. In dark mode it is
+  darkened as on the [home](home.md). So clock, date and weather stay readable on any picture. Prepared once for each wallpaper, side and mode, not at every redraw.
+
+### On battery
+The dashboard, portrait, from top to bottom:
+1. Weekday, date and weather. No clock (owner): it would only be right at the moment of drawing.
+2. Cards: LeetCode streak, Exercise streak, Currently reading.
+3. One panel: this month's calendar with its marks, and Expenses beside it, today and this month.
+4. Notes, in the space that is left.
+5. "Last synced" with its time.
+
+Redrawn when the Kindle locks, at midnight, and about every hour if the battery test allows it. Nothing is fetched only for a redraw when Wi-Fi is off.
+
+### Look of the dashboard
+For the lock screen on battery and for Daily, on the Kindle and the phone.
+- Its own quiet background, not the wallpaper, so nothing clashes with the panels (owner). Works in light and dark.
+
+| | Background | Stripes | Panels |
+| --- | --- | --- | --- |
+| Light | `e6e6e6` | `bdbdbd` | White with a border |
+| Dark | `222222` | `4c4c4c` | Black with a border |
+
+- On it is **Old ticking cloth** by default (owner, 2026-12-27): stripes like old mattress cloth, a thick line between two thin ones, over the full height. Solid lines, no waves.
+  - At 1072 px wide: a thick line of 9 px, and a thin one of 3 px at 17 px to each side, measured from centre to centre. It repeats every 81.5 px.
+  - One thick line stands in the middle of each gap between the 12 columns of the grid, the first at 128.5 px, and the pattern goes on to both edges. Scaled with the screen's width.
+  - The stripes also run behind the date, the weather and "Last synced". If the Kindle shows that small text is hard to read there, leave them out behind it.
+  - The same stripes are on the dashboard, the Kindle app and the phone app (owner), on every page. On the phone they repeat every 65 px at 768 px wide, and scale with the width.
+  - Pages other than the home have one solid sheet on the stripes, with the title and everything else inside it: 28 px from the left and right edges, 22 px below the status bar and
+    above the bottom bar, a border of 3 px, corners of 18 px. The status bar and the bottom bar stay solid. The Notes page keeps its lined paper as the sheet.
+- **Another background** (owner): there is no choice in System. In the Gallery, a picture's menu has **Set as home** and **Set as dashboard**. The dashboard's picture is used on the lock
+  screen on battery and in Daily on the Kindle.
+  - Old ticking cloth is in the Gallery as a built-in picture, so it can be chosen again. It cannot be deleted. It is drawn, not stored, so it fits every screen.
+  - A photo is faded towards white in light mode and darkened in dark mode, as behind the clock, and prepared once. Pages keep their solid sheet on it.
+  - If the photo is deleted or cannot be read, the stripes come back.
+  - The phone app always has the stripes. No background is synced.
+- The layout editor shows its column guides only while a widget is moved or resized, and they look different from the stripes.
+- To test on the Kindle: whether thin, light lines stay clean and leave no ghosts.
+- These are the greys the eye sees. The display inverts in dark mode, see [ui](ui.md#light-and-dark).
+- Notes (owner): a solid dot in front, no numbers, wrapped, small but readable (33 px at 1072 px wide). Only open notes, in their order, as many as fit. A
+  note that is too long for all the space ends with "...".
+- Calendar and expenses always show the present month. The calendar here shows symbols only, never the names of events.
+- A widget without data is left out or says so. Old data shows its age.
+- Anyone can see a locked Kindle, so each widget can be left off the lock screen. See [Widgets](#widgets-on-off-and-arranged).
+
+### Calendar widget
+One drawing for the dashboard, Daily and later the home. On the home it is added from System, takes whole cells of the icon grid, and can change the month
+(owner). On the dashboard it cannot.
+
+## Daily
+The same pages, look and settings on both sides (owner):
+- **Kindle:** an ordinary Inktop app in our own window code. Our browser runs no JavaScript, and it must work offline, so it is not the phone's web app.
+- **Phone:** a web app that can be installed (PWA).
+- Sizes, greys, icons and page layouts stand in one shared file that both read. Both use the same open font; Amazon's cannot be shipped.
+- Differences: the phone scrolls where the Kindle turns pages, and uses its own keyboard.
+
+**Home** (owner): the same dashboard, drawn live. It is preview and menu in one: a tap on a tile opens its page. On the phone the same tiles are arranged for a narrow
+screen: LeetCode and Exercise side by side, then current book, calendar, expenses and notes at full width.
+
+| Page | What it does |
+| --- | --- |
+| LeetCode | Question of the day in full, see below; streak; solved by difficulty. A gear opens the page for the user name. Without a question, that page opens directly |
+| Exercise | Streak, **Done today**, the last 30 days as a grid of dates, not a calendar; a tap on a day changes it. Best streak, this month, **Reset streak**, which asks first |
+| Calendar | Change month, marks, a list of events with symbol and dates; add, edit, delete, repeat, own event types |
+| Notes | Looks like a notebook, with ruled lines and a margin. Add, edit, drag to reorder, Done, Archive with its own page, Delete, which asks first |
+| Expenses | Today and this month, whether the connection works, file found, last entry, last fetch, **Sync now**. A gear opens **Where totals come from**: folder, file, Check connection, Use the defaults. No graph and no list of entries |
+| Sync | Opens from "Last synced". Each service with its own time and health, **Sync everything**, the account (only shown), the phone's last change, **New code**, Disconnect |
+
+Rules:
+- **Exercise:** a missed day sets the streak to 0, but today counts as missed only when it is over. Reset starts counting again from today and keeps the history.
+  Exercise has its own grid and puts no marks in the calendar.
+- **Notes:** Done strikes the text through and keeps its place (owner). The dashboard shows only what is not done. The order is the priority.
+- **Editing a note:** a small pencil in the left margin of every note (owner; the whole margin beside the note can be tapped) opens a small bar just under that note: Done (Not done on a finished note), Edit, Archive, Delete. For the
+  last visible line the bar opens above it. The three lines at the right are only for dragging.
+- **Event types** (owner): each has a name and one symbol, made and changed by the user. Symbols: solid and empty dot, triangle, square and diamond, plus, star. The example settings
+  have neutral types only: Birthday (solid triangle), Bill due (solid square), Holiday (solid diamond), Appointment (plus). A user's own types are personal data, see
+  [Settings](#settings).
+- Proposed: each event type has a switch **Hide on lock screen**. Types that users make themselves start hidden, the neutral ones start shown. A hidden type leaves no empty mark or
+  gap on the lock screen, and still shows in the app.
+- **Events** can repeat every month or every year. A day shows three marks at most; the list below shows all of them.
+- **Expenses:** if the file's date is not today, today is 0. If its month is not this month, the month is 0.
+- **The question in full** (owner): number, title, difficulty, acceptance, tags, description, examples, constraints. It scrolls by page on the Kindle. No button to open a browser.
+  - At the end, small: how many people solved it, likes and dislikes, and similar questions with their difficulty, when there are any.
+  - Hints are closed until tapped, one at a time. Not every question has them.
+  - Pictures are shown in grey, scaled to the width, and fetched with the text so that they work offline. If one is missing, a line says so.
+  - The text comes as a small piece of HTML. We draw only the tags we know and show the plain text of others; it is never run as a web page. Seen so far: `p`, `strong`, `em`,
+    `code`, `pre`, `sup`, `ul`, `li`, `div`, `span`, `img`. Expect `ol`, `sub`, `table`, `b`, `i`, `u`, `br` and `a` too. `sup` must stay raised: 10 to the 4th is not 104.
+  - Examples come in two forms: an older one with `pre`, a newer one with `div class="example-block"`. Constraints are a list after the bold word "Constraints:".
+  - A question only for paying members has no text, hints or examples. The page then shows title, difficulty and tags, and says why.
+  - The text and pictures belong to LeetCode. They are fetched for the owner and kept only on the devices, never in the repository, its tests or its pictures. Tests use a
+    question we wrote ourselves.
+- **LeetCode:** the user name only, never a password. Its interface is not official and may change; a failure keeps the last data and shows its age.
+- **Health** is shown for every outside service: works, old, or failed with the reason in plain words.
+
+## Widgets: on, off and arranged
+Every widget can be turned off, and the dashboard can be arranged by dragging and resizing (owner). Nobody needs an expense app or a LeetCode account.
+
+**On and off**, on the Kindle and on the phone, in a page **Widgets** that opens from Sync. Each widget has two switches:
+- **Use it.** Off: no tile, no fetching, no health warning, no question about an account. Its data stays and is back when it is turned on again.
+- **On the lock screen.** Off: still in Daily, but not where others can see it.
+- For someone new, only weather, calendar and notes are on. Expenses and LeetCode start off until they are set up.
+- When a widget is turned off, the others in its row widen, and an empty row closes up.
+- Weekday, date, weather and "Last synced" have fixed places. Of these only the weather can be switched off.
+
+**Arranging**, on the phone:
+- A grid of 12 columns with 18 px between them, inside side margins of 56 px, in the shape of the Kindle's screen (1072 px wide, scaled for others). Drag to move,
+  drag a corner to resize. Widths:
+
+| Widget | Columns |
+| --- | --- |
+| LeetCode, Exercise | 3 |
+| Currently reading | 6; 9 or 12 when there is room |
+| Calendar | 8 or 12 |
+| Expenses | 4 or 12 |
+| Notes | 12 or 6 |
+
+- Each widget has a few fixed heights. Notes takes the height that is left.
+- Widgets never overlap; one that is in the way moves down. **Start layout** goes back.
+- The editor is a live preview: the real data in the Kindle's shape, in light or dark. It is a draft until **Send to Kindle**. The Kindle takes it at its next sync, and the phone then says
+  "On the Kindle since 14:30". Before that it says "Waiting for the Kindle".
+- The phone's own home has its own arrangement. An option there uses the Kindle's widgets and order instead.
+- A layout that is damaged, or has a widget the Kindle does not know, shows the start layout and says so.
+
+The **Kindle** has only the switches and **Reset layout**, which asks first. Arranging there can come later, if the moving outline of the home's icons turns out quick
+enough.
+
+## Data
+A Drive folder **Daily** with plain text files is the database (owner). There is no server that holds the owner's data.
+- `phone.txt` and `kindle.txt`: each side writes only its own file and reads both. So neither can overwrite the other.
+- One entry per line, as JSON: kind, id, time of the change, content. The newest change of an entry wins.
+- A deleted entry stays as a mark, so that it does not come back from the other side.
+- Clocks can be wrong. A new change always gets a later time than the newest one seen for that entry.
+- The layout and the switches are entries like the others, so either side can change them and the newest counts.
+- `config.json` holds the personal settings and is written only by the phone. The Kindle's own current book and similar go into `kindle.txt`, so the phone can show them.
+- Everything works offline from a local copy, and syncs when Wi-Fi is on. A file is written under a new name first and then renamed.
+- A line that cannot be read is kept and reported, never dropped in silence.
+- A copy once a month, in the same folder.
+
+## Signing in
+Only the phone signs in to Google (owner). The Kindle is paired with it:
+1. The Kindle asks for pairing. It gets a long secret, which it keeps, and shows a code of 8 characters without look-alikes such as 0 and O.
+2. The owner types the code into the phone app, which is already signed in. The phone asks "Connect this Kindle?".
+3. The Kindle, with its long secret, collects its own key. Both sides show the account.
+
+- The code works once and for 10 minutes. The connection it makes stays until it is changed.
+- **New code** on the Kindle (owner) asks first, then ends the old connection and shows a new code. Until the phone has accepted it nothing syncs, and the question says so. Notes
+  and other data stay on both sides.
+- **Disconnect** is on both sides. On the phone it is for a lost Kindle.
+- A guessed code must never open anyone's data: the code alone gives nothing back, it only lets a signed-in phone share *its own* account. Tries are
+  limited.
+- The key and the long secret stay on the Kindle, under `/mnt/us/inktop/`. That drive can be read by any computer the unlocked Kindle is plugged into, so removing a lost
+  Kindle on the phone must work at once.
+- Google's `drive.file` permission only: it covers files made by the owner's own apps in the same Google project, not the rest of the Drive.
+- The sign-in service is a small Cloudflare Worker that keeps Google's long-lived token. The expense app already uses one. Data does not pass through it, except the LeetCode answer for the
+  phone, because LeetCode does not let other web pages ask it.
+
+**The phone app also works alone** (owner):
+- Without the Google sign-in the data stays on that phone. Signing in later uploads it. The app says that clearing the browser's data deletes it.
+- Without a Kindle there is no clock, weather, Currently reading, Send to Kindle, or Kindle rows in Sync.
+
+To take care of:
+- That Worker is live. Changes to it need tests, the old routes must behave as before, and the owner deploys it.
+- Its Disconnect withdraws Google's permission itself. That may end the sign-in of every app in the same Google project. Removing a Kindle must delete only
+  the Kindle's key.
+- It allows one app address today; the phone app is a second one.
+- To test first: whether the Daily app can see the file the expense app made, as both belong to the same Google project.
+
+## Settings
+Nothing that differs from person to person is in the code (owner). There are two kinds:
+
+| | Build settings | Personal settings |
+| --- | --- | --- |
+| What | Worker address, Google client id, folder names, which widgets start on | LeetCode user name, events and event types, weather place, layout, where totals come from |
+| Example in the repository | `.env.example` | `config.example.json`, neutral |
+| The real one | `.env`, ignored by git; for the phone's deploy, GitHub Actions variables | Typed in the app or imported from a JSON file, then saved in the user's own Drive |
+
+- Everything in the phone's build can be read by anyone who opens the site, also when it comes from a GitHub variable or secret. So personal settings are never built in.
+- Secrets, such as Google's client secret, are only in the Worker.
+- The account comes from the Google sign-in and is not a setting.
+- The deploy stops with a clear message when a build setting is missing. A test fails when the build holds a value from a personal settings file.
+- All names the phone app stores in the browser start with `inktop-daily-`. Apps on the same `github.io` address share that storage.
+
+## In the repository
+```
+apps/daily/
+  phone/     the web app, the only part that is deployed
+  kindle/    the Inktop app and the lock screen's widgets
+  shared/    data format, example settings, sizes, icons, sample data for tests
+```
+- Self-contained, with its own tests. A GitHub Actions workflow deploys only `phone/` and runs only when that folder or `shared/` changes.
+- Tests: the same sample data through both sides must give the same result, and pictures of each page from both are compared side by side.
+
+## Change in the expense app
+In its own repository, planned separately: a few seconds after each change it writes one small text file into its Drive folder, with the date, today's total, the month,
+the month's total and the time of writing. Nothing else in it changes.
+
+## Order of building
+[Build 1](daily-build-1.md) comes first: the shared part and the phone app alone, taken from steps 3 and 4, because it needs no Kindle.
+
+1. **Tests on the Kindle:** draw over the lock screen without changing system files, the events for plugging in and out, waking by timer, battery over a night.
+2. Lock clock and dashboard with what is already there.
+3. Data format; Notes, Exercise, Calendar and the switches for widgets on the Kindle, offline. From the start the dashboard is drawn from a layout, not from fixed places.
+4. Phone app, sign-in, pairing and sync. Then arranging the dashboard with Send to Kindle.
+5. Expense totals.
+6. LeetCode.
+7. Calendar widget on the home.
+
+**Set as dashboard** in the Gallery belongs to step 2.
+
+If step 1 shows that our picture cannot stand on the lock screen, stop and ask the owner before building step 2.
+
+## Known and not known
+- Known: the Kindle says when it locks and unlocks (`goingToScreenSaver`, `outOfScreenSaver`), its battery information has a "charging" field, and `powerd` has a setting
+  for a timed wake-up.
+- Known from a laptop on 2026-12-27: LeetCode answers for the question of the day and solved counts without signing in. For some accounts it refuses the calendar.
+- Not known: everything in step 1, and whether the Kindle itself can reach LeetCode and Google.
+- Verso turns off Amazon's lock-screen part while it runs, so its own picture stays. That is a hint, not a proof, and its code may not be copied.
+
+## To change elsewhere after version 2
+- `files.md`: **Set as home** and **Set as dashboard** in the Gallery's menu, and the built-in picture.
+- `dashboard.md`: this page replaces its layout and data table. The present preview in System stays until step 2.
+- `ui.md`: the row Dashboard in the page layouts.
+- `ideas.md`: the part Task app, including the Kindle's own Google sign-in, which is replaced by pairing.
+- `plan.md`: steps 5 and 6 follow the order above.
+- `decisions.md`: the owner's decisions above, once confirmed.
+- `home.md`: the calendar widget on the grid.
+- `credits.md`: the open font.

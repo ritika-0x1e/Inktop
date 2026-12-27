@@ -2,7 +2,8 @@
 
 The build plan for step 2 of the [plan](plan.md). What the home looks like and does is in [home.md](home.md); the window rules are in
 [ui.md](ui.md). Written by the planning chat on 2026-12-26. Numbers marked * are starting guesses; change them after measuring.
-**Nothing here is built yet.**
+**Parts 1 to 5 are built and pass on a laptop (2026-12-27).** Part 1 also ran on the Kindle. Next:
+[morning-test.md](morning-test.md) on the Kindle, then part 6.
 
 Start one part at a time. Stop after each, write the results in `build-log.md`, and wait for the owner.
 
@@ -31,6 +32,11 @@ Start one part at a time. Stop after each, write the results in `build-log.md`, 
 - Screens use `ui.lua`, not GTK directly. Add only what the home needs: a picture behind the page, a grid of tiles, large text.
 
 ## Part 1: takeover test
+**Ran on 2026-12-26: our page comes back by itself.** The measured facts are in
+[device.md](device.md#apps-coming-and-going-measured-in-the-takeover-test). Part 4 goes ahead as planned; the owner accepts the speed.
+Sleep and wake passed. Not tried: the last version with KOReader, plugging in the cable, Amazon's own windows and Remote's popup over
+our page, three times for each case, battery use.
+
 Goal: find out how our window gets back to the front. If this fails, part 4 changes, so nothing is designed around it before.
 
 A plain page stands in for the home. First log what happens, without reacting; then try to come back.
@@ -113,11 +119,11 @@ minute; it opens in 2.5 s or less; and it uses under 30 MB with the wallpaper.
 | Tile | Opens | To check |
 | --- | --- | --- |
 | Read | KOReader's own start script | Comes back afterwards |
-| Browser | `app://com.lab126.browser` | Opening it was never tried |
+| Browser | Amazon's, with `https://lite.duckduckgo.com/lite/` as the first page, until ours works | |
 | Terminal | kTerm, the way its library item does | |
 | Remote | Remote's page | Closing it shows the home |
 | System | Our System page | Part 5; no tile until then |
-| Settings | `app://com.lab126.booklet.settings` | Opening it was never tried |
+| Settings | `app://com.lab126.booklet.settings` | |
 | Kindle home | `app://com.lab126.booklet.home` | |
 
 - Pictures: the 14 line drawings in `docs/design/icons/`, made for Inktop: seven for the apps and seven for the weather. Prepare them
@@ -130,7 +136,8 @@ minute; it opens in 2.5 s or less; and it uses under 30 MB with the wallpaper.
 code, and memory has not grown after opening 20 apps.
 
 ## Part 4: in place of Amazon's home
-Built as part 1 showed. Until the next restart:
+Built as part 1 showed, and kept separate from the page, so that the home also works opened by hand without it. Until the next restart.
+It has its own switch, the library item **Inktop Takeover**, off after installing:
 - A small background script starts the home, notices when it should come back, and restarts it if it dies.
 - Tapping **Inktop** in the library starts it, or ends a pause. A second tap never starts a second copy.
 - **Kindle home** pauses it until Inktop is tapped again.
@@ -160,6 +167,7 @@ Built as part 1 showed. Until the next restart:
 - Ask for the temperature now, the weather code, day or night, and today's lowest and highest.
 - A separate short process that gives up after 10 s and never holds up the home. At most once an hour, only if Wi-Fi is already on, and
   it never wakes the Kindle. Tapping the weather asks again.
+- There is no moon picture: Clear at night uses the sun.
 - Shows a picture and a word: Sunny or Clear, Partly cloudy, Cloudy, Fog, Drizzle, Rain, Snow, Storm. Drizzle uses the rain picture.
 - The time of the last result is always shown. After 12 hours, or without any result, the space is empty.
 

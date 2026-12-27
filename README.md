@@ -8,22 +8,24 @@ choose. From there you can manage files, run commands in a terminal, browse the 
 tasks. It runs on top of Amazon's interface instead of removing it, so the status bar, settings and Wi-Fi keep working.
 
 Inktop also makes the Kindle reachable from a laptop. One tap turns on SSH over Wi-Fi, with key-only login and an approval
-popup on the Kindle before anyone gets in. A private link over the USB cable is planned as a backup.
+popup on the Kindle before anyone gets in. A private link over the USB cable is the backup.
 
 The project covers embedded Linux, e-ink interface design, USB networking and secure remote access.
 
 ## Status: early development
 
 **Working now**
-- Kindle Check, a read-only script that reports what a Kindle has. It has run on one Paperwhite 4.
-- There is nothing ready to install yet. SSH over Wi-Fi is an early version that has run on that Kindle.
+- Remote: SSH over Wi-Fi or the USB cable, with an approval popup and a list of allowed laptops. Tested on that Kindle.
+
+**Built, tested on a laptop only**
+- Home screen with wallpaper, clock, weather and icons, in place of Amazon's until a restart
+- File manager, with actions you can add as small scripts
+- Gallery that sets a picture as wallpaper and finds new ones
+- A light browser that can save pictures
+- Saved commands, and a preview of the dashboard
 
 **Planned**
-- Real windows for Remote, an approval popup for laptops, then SSH over the USB cable
-- Home screen with wallpaper, clock, weather and icons, in place of Amazon's
-- File manager, with "set as wallpaper"
-- Browser that can save pictures
-- Terminal with paste, and saved commands
+- Terminal with paste
 - Lock-screen dashboard with clock, calendar and current book
 - Daily tasks, synced with a phone
 
@@ -35,14 +37,15 @@ The project covers embedded Linux, e-ink interface design, USB networking and se
 The first target is the Paperwhite 10th generation (Paperwhite 4) on firmware 5.15.1.1.
 
 You need a Kindle that is **already jailbroken**. This project does not do that; see https://kindlemodding.org.
-[KOReader](https://koreader.rocks) must be installed too: Inktop uses its SSH server, and will use its Lua to draw windows.
+[KOReader](https://koreader.rocks) must be installed too: Inktop uses its SSH server, and its Lua to draw windows.
 
 ## Risk
 Changing a jailbroken Kindle can break it. Use this at your own risk, and never update the firmware without checking
 that your jailbreak survives it. Not affiliated with Amazon.
 
 ## Uninstall
-To be written together with the first part that can be installed. Every part will have its own uninstall.
+Every part has its own uninstall script in `laptop/`, such as `./laptop/uninstall-home.sh /path/to/the/Kindle/drive`. They ask before
+removing settings, keys and wallpapers. Uninstall the home last, and turn Remote off before removing it.
 
 ## Credits
 We learn from other people's Kindle projects. They are listed in [docs/credits.md](docs/credits.md).
@@ -52,8 +55,8 @@ We learn from other people's Kindle projects. They are listed in [docs/credits.m
 | --- | --- |
 | `docs/` | Plans, decisions and research. Start with [docs/plan.md](docs/plan.md) |
 | `kindle/` | Files that go on the Kindle, laid out as on its USB drive |
-| `laptop/` | Scripts that run on a laptop to connect |
-| `tests/` | Checks that run on a computer |
+| `laptop/` | Scripts that run on a laptop: install, uninstall and connect |
+| `tests/` | Checks that run on a computer. `tests/kindle/` has small checks for the Kindle itself, such as Kindle Check, which only reads |
 | `CLAUDE.md` | Rules for Claude Code, which does the building |
 
 ## Licence

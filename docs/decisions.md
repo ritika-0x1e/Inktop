@@ -26,6 +26,18 @@ All by the owner unless marked "proposed".
 | 2026-12-26 | Weather is part of the first home, next to the clock |
 | 2026-12-26 | Order after Remote, suggested by the owner: replace Amazon's home with ours and the basics first, then add Files, browser, daily app and lock-screen dashboard one by one |
 | 2026-12-26 | Home icons are four in a row, and the block is centred on the screen both ways |
+| 2026-12-27 | After the first test: one browser instead of two, Commands inside System, a Gallery instead of the Wallpaper app, test scripts and the takeover item cleaned up, icons in an order that makes sense with a modern, uncluttered look and vintage feel |
+| 2026-12-27 | Reader: try Verso, keep KOReader for now (decision card). If Verso does not suit, back to KOReader with ZenOS |
+| 2026-12-27 | Closing an app always leads back to Inktop, without a switch. A tap on Kindle home is enough to reach Amazon's |
+| 2026-12-27 | Home icons: the line drawings. Clock, weather and separate tiles stay as they are |
+| 2026-12-27 | No Dark mode switch in Inktop: the one in Amazon's quick panel is enough |
+| 2026-12-27 | Home: small square tiles on a grid, six across and as many rows as fit, moved by dragging. Replaces four in a row and the centred block. The owner approved the picture, with the start layout and the name Kindle |
+| 2026-12-27 | Weather: no flash on a tap; the time of the update is hidden until tapped, and the rest fills the space |
+| 2026-12-27 | The Settings icon is a gear, similar to Amazon's |
+| 2026-12-27 | No box behind the clock and weather, also in dark mode |
+| 2026-12-27 | Clock styles Bold (default), Dots, Dial and Classic, changed only in System with previews while choosing, the same clock on the home and the dashboard |
+| 2026-12-27 | Dark mode must look clearly different: darkened wallpaper, white clock and weather, black tiles. The owner approved the picture of the home |
+| 2026-12-27 | Gallery grouped by date, with delete and the other usual options |
 
 ## Set by the planning chat, the owner can change them
 | Date | Choice |
@@ -36,6 +48,11 @@ All by the owner unless marked "proposed".
 | 2026-12-26 | Remote has four screens: off, starting, on, problem. Closing the page leaves Remote on |
 | 2026-12-26 | The look in [ui.md](ui.md): white page, black text, rounded outlines, no solid title bar |
 | 2026-12-26 | Home: icon order, one small file per app, All apps and Wallpaper buttons only when they work, takeover until the next restart, "Kindle home" pauses it. Details in [home.md](home.md) |
+| 2026-12-27 | Updates: no copying by hand. An update icon on the home when a new release exists; tap it, see what is new, tap Update, and Inktop loads itself again. Details in [release.md](release.md) |
+| 2026-12-27 | First install by a command, the way KOReader was installed, not by copying files. Details in [release.md](release.md) |
+| 2026-12-27 | Version 3 is the Daily app with the live lock screen; version 4 is the public release. See [plan.md](plan.md#versions) |
+| 2026-12-27 | Whoever installs picks the reader and the parts, so nothing unused takes up room. Verso in the release only if the owner keeps it after the trial |
+| 2026-12-27 | Remote and Terminal are always installed. KOReader is required in version 4, the first release, and optional in version 5, the second. More readers can be added later. Licence, perhaps MIT, after version 5 is tested |
 
 ## Proposed, waiting for the owner
 - Terminal icon opens kTerm; Read opens KOReader.

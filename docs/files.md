@@ -1,6 +1,6 @@
 # Files
 
-A file manager for touch that can grow. **Nothing here is built yet.** This is the design for step 3 of the [plan](plan.md).
+A file manager for touch that can grow. Step 3 of the [plan](plan.md). Built and tested on a laptop on 2026-12-27, **not yet tried on the Kindle**.
 
 ## Small core, everything else is an action
 The core is fixed: browse, open, select, new folder, rename, move, copy, and delete with confirmation.
@@ -15,9 +15,45 @@ adding a script, with no change to Files itself.
 
 Files reads both folders each time the menu opens, so a new action shows up without rebuilding or restarting anything.
 
+## On the screen
+Set by the planning chat; the owner can change it.
+- Opens in `/mnt/us`, which is shown as "Kindle". It cannot go above it. `system`, `koreader`, `kmc`, `libkh`, `inktop` and names
+  starting with a dot are hidden, except `inktop/wallpapers` and `inktop/actions`, shown as "Wallpapers" and "Actions".
+- Top: the folder's name and a Back row. Then rows of 100 px: a sign for the kind, the name, and size and date. Folders first, then by
+  name. Previous and Next buttons with "Page 2 of 5" instead of scrolling. Bottom bar: Select, New folder, Close.
+- A tap opens a folder, a picture (full page, Previous and Next) or a text file (in pages, read only, up to 1 MB). Other files show
+  Details.
+- A long press of 0.7 s opens the menu of actions, or Select and a tap on several files, then Actions. Moving the finger more than 30 px
+  cancels it.
+- Copy and Move: choose it, go to the other folder, tap "Paste here". Never overwrite: ask for another name.
+- Delete always asks, and names the file or the number of files. It cannot be undone.
+- Never follow a link out of `/mnt/us`. When a computer takes the drive, show "The drive is in use by a computer" and touch nothing.
+- Stop ends the action and everything it started.
+
+## Gallery
+Asked for by the owner on 2026-12-27; details by the planning chat. Built and tested on a laptop on 2026-12-27, not yet tried on the Kindle. It replaces the Wallpaper app; setting a wallpaper becomes one
+of its functions.
+- Shows small pictures of the JPEG, PNG and GIF files in `inktop/wallpapers`, `pictures` and other folders the owner can see in Files. Never `system`,
+  `koreader` or hidden folders. Small pictures are made once and kept in `/tmp`, with a limit on the space.
+- **Grouped by date** (owner), newest first, with date headings, in pages. The date is the picture's own when it has one, else the file's.
+- A tap opens one on the full page. A swipe or Previous and Next show the next one.
+- The menu of a picture: Set as wallpaper, Rotate, Rename, Move or copy, Details (name, size, date, folder), Delete.
+- A long press starts selecting several, for Delete or Move.
+- Delete always asks first and says how many, or which one. There is no recycle bin, and the question says so. Rotate saves a copy.
+- It says which picture is the wallpaper. Deleting that one gives the plain page. "No wallpaper" stays possible.
+- **Find wallpapers** uses [Wallhaven](https://wallhaven.cc)'s search, without an account or key.
+  - Only on a tap: nothing is sent before the owner searches. Only the words typed go out.
+  - Always the family-safe setting (`purity=100`), portrait shapes only.
+  - Leave out what is over 10 MB or 20 million pixels, by the numbers in the answer, before downloading. Check again while downloading.
+  - Small previews first, one page of results at a time, at most one search every 2 seconds, and a clear message when the site says "too many".
+  - Saved to `pictures`, with the page's address kept in a small text list next to it, so the maker can be found.
+  - Everything from the site is handled by the same process without rights as pages in the [browser](browser.md#safety).
+- Downloaded pictures belong to their makers: for personal use, never in the repository.
+
 ## Using one
 - Long-press a file, a folder or a selection to see the actions that fit it.
-- The current folder has its own menu, for actions marked `For: folder`.
+- The **Menu** button is for the folder being viewed, with the actions marked `For: folder`.
+- `documents`, Wallpapers and Actions cannot be renamed, moved or deleted here.
 
 ## Header lines
 Each action starts with comment lines, like the library launchers.
@@ -56,13 +92,14 @@ Only add actions you trust.
     echo "Copied $# file(s)"
 
 ## First built-in actions
-These also prove the design: Set as wallpaper, Unzip here, Zip, Details (size, type, date), Save from link.
+These also prove the design: Set as wallpaper, Unzip here, Zip, Save from link, Save picture from this link. Details (size, type, date)
+is part of Files itself.
 
-Save from link takes a link sent from the phone or laptop. It is the fallback for the planned **Save pictures** button, which
-aims to need no links at all. See [ideas](ideas.md#saving-pictures-from-the-browser).
+Save from link asks for the link. **Save picture from this link** takes it from a text file sent from the phone or laptop, so nothing has
+to be typed. See [ideas](ideas.md#saving-pictures-from-the-browser).
 
 ## Adding one later
 Tell Claude Code what you keep doing by hand, for example "add a file action that moves all pictures here to Wallpapers".
 
-Repeated tasks that don't involve files belong in **saved commands**. They use the same header format, so one script style
-covers both.
+Repeated tasks that don't involve files belong in **saved commands**, in System, Commands. They are scripts in `/mnt/us/inktop/commands/`
+(Inktop's own in `commands/builtin/`) with the same header lines, without `# For:`. One tap runs a command, unless it has `# Confirm: yes`.

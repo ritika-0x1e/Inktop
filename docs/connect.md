@@ -2,8 +2,7 @@
 
 SSH is for development only. Daily use is by touch, and the task app syncs its own way without SSH.
 
-Wi-Fi first, the cable as a backup. SSH over home Wi-Fi works on the Kindle. The approval popup, the list of allowed laptops and the
-cable are built and installed, but tested only on the laptop. The pages are described in [ui.md](ui.md).
+Finished on 2026-12-26 and tested on the Kindle. Wi-Fi first, the cable as a backup. The pages are described in [ui.md](ui.md).
 The icon is called **Remote**; the scripts keep the names `connect.sh`.
 
 ## Over Wi-Fi
@@ -24,6 +23,7 @@ The icon is called **Remote**; the scripts keep the names `connect.sh`.
 - If the address changes, Remote turns off and says so.
 - The Kindle stays awake while Remote is on. The previous sleep setting is restored when it turns off, also after a failure.
 - It turns off after 30 minutes in a row with nobody connected. The count starts at the last real login or when the last session ends.
+- **To build:** on for 2 hours at most, see [the time limit](#to-build-the-time-limit).
 - Over Wi-Fi it never switches the cable's USB mode.
 - It stops before changing anything on a model or firmware that has not been tested.
 - If a step fails, it says which one, undoes what it started, and never claims something worked without checking.
@@ -53,13 +53,16 @@ The icon is called **Remote**; the scripts keep the names `connect.sh`.
   process.
 - Turning it off by a tap with a session open ended it, refused new connections and restored the sleep setting.
 
-Most of this was before the popup and the cable were added, so a login has to be tried again with the installed version.
+- The popup: Deny, Allow once, Always allow, and removing a laptop.
+- A phone hotspot, a changed address, the 30 minutes, uninstalling and installing again. Staying awake: marked as passed by the owner.
+- The cable plugged in while Remote is on over Wi-Fi: it turns off by itself.
+- The network over the cable: a terminal opens, and turning off ends it.
 
-### Still to test on the Kindle
-- The popup: a new laptop with matching codes, Allow once, Always allow, Deny, no answer, and removing a laptop from the list.
-- A phone hotspot, a changed address, the cable plugged in while Remote is on over Wi-Fi, and the 30 minutes.
-- Whether it really stays awake, and uninstalling.
-- The [cable](#the-cable-as-a-backup), last.
+### Good to know
+- This Kindle's Wi-Fi has only 2.4 GHz and no WPA3. Set a phone hotspot to 2.4 GHz and WPA2, or the Kindle does not list it.
+- The Kindle drops Wi-Fi within a second of opening its drive to a computer.
+- After using the network over the cable, the drive comes back only after unplugging and plugging in again.
+- Not tried on the Kindle: a short login starting the 30 minutes again.
 
 Known limit: a program started over SSH that detaches itself completely can outlive "off". Its connection does not.
 
@@ -69,8 +72,33 @@ Known limit: a program started over SSH that detaches itself completely can outl
 - A laptop that was not allowed is refused, and so is a password.
 - The normal sleep setting is back after Remote turns off.
 
+
+## To build: the time limit
+**Built and tested on the laptop on 2026-12-27, not yet on the Kindle.** `/proc/uptime` on the owner's Kindle does count sleep, read the same day.
+
+Asked for by the owner on 2026-12-27: Remote is on for 2 hours at most, then it has to be turned on by hand again. Details by the planning chat.
+
+**Today**, read in the code: there is no such limit. The 30 minutes count only while nobody is connected, so one open session keeps Remote on for as long as it lasts. It
+also ends when Wi-Fi or the address is lost, a computer takes the drive, or the SSH server stops. A restart leaves it off. If the monitor itself dies, nothing closes the
+SSH server or the firewall: that must change too.
+
+- **The end is fixed when Remote is turned on.** Logins, open sessions, "Always allow" or tapping Turn on while it is on do not move it. Off and on again starts new 2 hours.
+- **It ends like Turn off:** server, open sessions, firewall and the sleep setting. The page says "Remote was on for 2 hours and turned off".
+- **Sleep counts.** Use the time since the Kindle started, `/proc/uptime`, not the clock, so a changed clock makes no difference. On this kernel it should include sleep; check
+  that on the Kindle. After waking past the end, no new login may succeed: check the end again where a login is accepted, not only in the monitor's loop.
+- **If the monitor dies, Remote closes.** A second small watcher ends everything when the monitor is gone or the end has passed, and the monitor does the same if the watcher
+  is gone.
+- **The page** shows the time of this limit, "Turns off at 14:35". The switch-off after 30 minutes with nobody connected stays, on top of it.
+- **One value** in the settings file, in minutes. Missing, wrong or over 120 means 120.
+- **Two old faults in the same place** (`take_lock`): two quick taps can both take over a lock that was left behind, and with a full `/tmp` it tries for ever. Take over a
+  left lock in one step, and give up after a few tries with a clear message.
+- **Tests**, with a short limit: idle, an open session, during a copy, after a changed clock, monitor killed, watcher killed, on while on, off and on again, a wrong value,
+  full `/tmp`. Only the Kindle can show: sleep past the end, and the real 2 hours.
+- **When it is built:** run Remote's tests while working and `tests/run-all.sh` once at the end, and write it in `build-log.md`. Do not copy it to the Kindle: it is checked first and
+  then installed together with version 2.
+
 ## The approval popup
-Built, not used on the Kindle yet. Shows the laptop's name and a 6-digit code, with **Allow once**, **Always allow**, **Deny**. No
+Shows the laptop's name and a 6-digit code, with **Allow once**, **Always allow**, **Deny**. No
 answer in 30 seconds means Deny.
 - **Allow once**: this one connection. The next one asks again, also `scp`. It cannot forward ports.
 - **Always allow**: stored for this laptop's key. It then connects without a popup, only while Remote is on, until it is removed under
@@ -92,15 +120,15 @@ How it works:
 - Office and guest networks often keep devices apart. A phone hotspot usually avoids that, though some phones do the same.
 
 ## The cable as a backup
-Built, **never switched on this Kindle**. For places without a shared network. On Remote's page, set "Connect over" to USB cable, and on
+Works on this Kindle. For places without a shared network. On Remote's page, set "Connect over" to USB cable, and on
 the laptop run `./laptop/connect.sh cable`. For now that needs Linux with NetworkManager.
 - The cable is either a drive or a network, never both. Turning Remote off brings the drive back.
-- USB switch: Amazon's `volumd` property `useUsbForNetwork`, as UsbNetLite does. Its release is for 5.16.3+, so ours must be tested.
+- USB switch: Amazon's `volumd` property `useUsbForNetwork`, as UsbNetLite does. Its release is for 5.16.3+, but it works here on 5.15.1.1.
 - Never switch while a computer has the drive open: eject and unplug first. Remote does not start while a computer is connected.
 - Giving the drive back is the very last step, after the log is saved. Nothing uses `/mnt/us` after it.
-- UsbNetLite's source warns that two other models could crash when switching back while unplugged. Whether this one can is not known.
+- UsbNetLite's source warns that two other models could crash when switching back while unplugged. Turning off with the cable in
+  worked here; unplugged was not tried, so turn off with the cable still in.
 - The laptop recognises the Kindle by the hardware address Amazon's driver gives it, not by USB id.
-- First test: over Wi-Fi everything works and the owner's files are copied off the Kindle. Turn off with the cable still in.
 - Usual addresses: Kindle 192.168.15.244, laptop 192.168.15.201.
 - On Windows the USB network driver may have to be
   [picked by hand once](https://wiki.mobileread.com/wiki/Kindle_USB_driver_setup), which may need admin rights. Not tested.
