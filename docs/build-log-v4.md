@@ -10,15 +10,16 @@ Corrections for the planning chat to make in the other docs. Remove a line once 
   - Dropbear 2026.95, by Matt Johnston and others, a bundle of permissive licences, with its `scp` from OpenSSH. It contains LibTomCrypt and LibTomMath, with licence files of their own.
   - zlib 1.4, by Jean-loup Gailly and Mark Adler, zlib licence, inside `dropbear`.
   - Used for building only and not passed on: koxtoolchain 2026.08 and Zig 0.17.1.
-- **connect.md, "What works"**: `sftp`, and `scp` without `-O`, need a program named `sftp-server`. Dropbear has none, and it is not among the five downloads. See "To decide" below.
+- **connect.md, "What works"**: `sftp`, and `scp` without `-O`, need a program named `sftp-server`. Dropbear has none, and it is not among the five downloads. See "Decided by the owner" below.
   The command is now `scp -O -F ~/.ssh/inktop_config picture.png inktop:/mnt/us/`.
 - **README.md**: KOReader is no longer needed. Before installing, `laptop/build-tools.sh` has to be run, until there is a release with the programs.
 - **device.md, decisions.md, plan.md**: "Inktop and Remote use KOReader's `luajit`, `dropbear` and `libz.so.1`" is no longer true on this branch.
 - **own-tools.md**: a fourth program, `scp`, from the same Dropbear source. KOReader's server started KOReader's `scp`; without ours no file could be copied.
 - **plan.md, tests**: the tests need `tools/laptop/`, made by `tests/build-dropbear.sh`. `INKTOP_TEST_DROPBEAR` is now only for the fallback.
 
-## To decide, by the owner
-- **Copying files without `-O`.** New versions of `scp` use sftp unless told otherwise. Choices: leave it at `scp -O`, or allow a sixth download, OpenSSH, for its `sftp-server`.
+## Decided by the owner, 2026-12-27
+- **Copying files stays at `scp -O`.** Plain `scp` (without `-O`) and `sftp` do not work with our server: they need a program named `sftp-server`, which Dropbear does not have. OpenSSH is not added as a
+  sixth download. We look at this again after the first Kindle test.
   Until then the laptop gets the message "The Kindle has no sftp. To copy files, use scp with -O".
 
 ## 2026-12-27: our own tools
