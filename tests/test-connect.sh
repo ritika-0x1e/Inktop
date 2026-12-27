@@ -3,23 +3,28 @@
 # It checks the scripts' logic, not a real Kindle.
 # First, once: tests/build-dropbear.sh /some/folder
 # Usage: INKTOP_TEST_DROPBEAR=/some/folder INKTOP_TEST_LUAJIT=/path/to/luajit tests/test-connect.sh [part]
-# Parts: refuse login ask cable fail watch files page. No name runs all, side by side. page opens Remote's page in a nested screen.
+# Parts: refuse login ask cable fail watch limit values end wake guard stuck lock taps files short page. No name runs all, side by side. page opens Remote's page in a nested screen.
 
 cd "$(dirname "$0")/.." || exit 1
 DB="$INKTOP_TEST_DROPBEAR"
 [ -x "$DB/dropbear" ] && [ -x "$DB/dbclient" ] || { echo "Set INKTOP_TEST_DROPBEAR to a folder made by tests/build-dropbear.sh"; exit 1; }
 
-PARTS="refuse login ask cable fail watch files page"
+PARTS="refuse login ask cable fail watch limit values end wake guard stuck lock taps files short page"
 [ -x "$INKTOP_TEST_LUAJIT" ] || { echo "Set INKTOP_TEST_LUAJIT to a luajit program"; exit 1; }
 if [ -z "$1" ]; then
     OUT="$(mktemp -d)"; bad=0; jobs=""
-    for p in $PARTS; do sh "$0" "$p" > "$OUT/$p" 2>&1 & jobs="$jobs $p:$!"; done
-    for j in $jobs; do wait "${j#*:}" || { bad=1; echo "part ${j%:*} failed" >> "$OUT/${j%:*}"; }; done
+    # The longest part takes about 100 seconds, more when the computer is busy. One that hangs is stopped, and its name and what it said so far are shown.
+    for p in $PARTS; do timeout -k 40 240 sh "$0" "$p" < /dev/null > "$OUT/$p" 2>&1 & jobs="$jobs $p:$!"; done
+    for j in $jobs; do
+        wait "${j#*:}"; result=$?
+        [ $result = 0 ] || { bad=1; echo "part ${j%:*} failed" >> "$OUT/${j%:*}"; }
+        case $result in 124 | 137) echo "FAIL ${j%:*} took longer than 240 seconds and was stopped" >> "$OUT/${j%:*}" ;; esac
+    done
     for p in $PARTS; do echo "-- $p"; cat "$OUT/$p"; done
     rm -rf "$OUT"; exit $bad
 fi
 
-case "$1" in refuse) N=1 ;; login) N=2 ;; fail) N=3 ;; watch) N=4 ;; files) N=5 ;; page) N=6 ;; ask) N=7 ;; cable) N=8 ;; *) echo "No part named $1"; exit 1 ;; esac
+case "$1" in refuse) N=1 ;; login) N=2 ;; fail) N=3 ;; watch) N=4 ;; files) N=5 ;; page) N=6 ;; ask) N=7 ;; cable) N=8 ;; short) N=9 ;; limit) N=10 ;; guard) N=11 ;; lock) N=12 ;; end) N=13 ;; wake) N=14 ;; stuck) N=15 ;; taps) N=16 ;; values) N=17 ;; *) echo "No part named $1"; exit 1 ;; esac
 P=$((22020 + N)); AP=$((22040 + N)); IP="127.0.7.$N"; CABLE="127.0.8.$N"; ME="$(id -un)"
 SH="${TEST_SH:-dash}"                                  # not busybox: its built-in commands would bypass the stand-ins
 T="$(mktemp -d)"; B="$T/bin"; US="$T/us"; IK="$US/inktop"
@@ -28,8 +33,9 @@ mkdir "$T/real"; ln -s real "$T/link"; RUN="$(cd "$T/real" && pwd -P)/inktop-rem
 mkdir -p "$B" "$HOME" "$IK/keys" "$US/documents" "$US/system" "$US/koreader/libs" "$T/root/etc" "$T/root/proc/device-tree" "$T/root/sys/class/udc/x"
 run() { $SH "$IK/connect.sh" "$@"; }
 trap 'touch "$RUN/stop" 2>/dev/null; sleep 2; run off > /dev/null 2>&1; rm -rf "$T"' EXIT
+trap 'exit 1' TERM
 
-stub() { printf '#!/bin/sh\n%s\n' "$2" > "$B/$1"; chmod +x "$B/$1"; }
+stub() { printf '#!/bin/sh\nulimit -S -f unlimited\n%s\n' "$2" > "$B/$1"; chmod +x "$B/$1"; }
 stub eips 'case "$1" in -i) echo "    xres:   $(cat "$T/xres")   yres:   1448" ;; *) echo "$*" >> "$T/painted" ;; esac'
 stub lipc-get-prop 'case "$2" in driveModeState) cat "$T/drive" ;; useUsbForNetwork) cat "$T/usbnet" ;; *) cat "$T/awake" ;; esac 2>/dev/null'
 stub lipc-send-event 'echo "$6" >> "$T/events"
@@ -45,6 +51,7 @@ stub ifconfig 'if [ "$1" = usb0 ]; then
 fi
 a="$(cat "$T/addr")"; echo "wlan0  Link encap:Ethernet"; [ -n "$a" ] && echo "  inet addr:$a  Bcast:0.0.0.0  Mask:255.0.0.0"; exit 0'
 # keeps the list of rules in a file; -D fails when the rule is not there, as the real one does
+stub date '[ -e "$T/shift" ] && set -- -d "$(cat "$T/shift")" "$@"; exec /bin/date "$@"'
 stub iwgetid 'echo "Test network"'
 stub iptables 'o="$1"; shift; touch "$T/fw"
 case "$o" in -I) [ -e "$T/nofw" ] && exit 1; echo "$*" >> "$T/fw" ;;
@@ -66,12 +73,15 @@ export PATH="$B:$PATH" INKTOP_TEST=1 INKTOP_HOME="$IK" INKTOP_KOREADER="$US/kore
 
 bad=0
 ok() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; bad=1; sed 's/^/     state: /' "$RUN.state"; tail -n 8 "$RUN/log" "$IK/connect.log" 2>/dev/null; fi; }
-says() { grep -qF -- "$1" "$RUN.state"; }                # what the page would show
-is() { grep -qx "state=$1" "$RUN.state"; }
+# What the page would show. "off" returns when the monitor's folder is gone, and the last state is written just after that. So wait for it a little.
+soon() { tries=0; until "$@"; do tries=$((tries + 1)); [ $tries -gt 30 ] && return 1; sleep 0.1; done; }
+says() { soon grep -qF -- "$1" "$RUN.state"; }
+is() { soon grep -qx "state=$1" "$RUN.state"; }
 wait_off() { n=0; while [ "$(run status)" = on ] && [ $n -lt "${1:-15}" ]; do sleep 1; n=$((n + 1)); done; [ "$(run status)" = off ]; }
 sshds() { ls -l /proc/[0-9]*/exe 2>/dev/null | grep -cF -- "-> $RUN/dropbear"; }
 askers() { ls -l /proc/[0-9]*/exe 2>/dev/null | grep -cF -- "-> $RUN/ui/luajit"; }
-all_undone() { [ "$(run status)" = off ] && [ "$(sshds)" = 0 ] && [ "$(askers)" = 0 ] && [ "$(cat "$T/usbnet")" = 0 ] && [ ! -e "$T/root/sys/class/net/usb0" ] && [ ! -s "$T/fw" ] && [ "$(cat "$T/awake")" = "${1:-0}" ] && [ ! -e "$RUN" ] && [ ! -e "$RUN.lock" ]; }
+all_undone() { [ "$(run status)" = off ] && [ "$(sshds)" = 0 ] && [ "$(askers)" = 0 ] && [ "$(cat "$T/usbnet")" = 0 ] && [ ! -e "$T/root/sys/class/net/usb0" ] && [ ! -s "$T/fw" ] && [ "$(cat "$T/awake")" = "${1:-0}" ] && [ ! -e "$RUN" ] && soon no_locks; }
+no_locks() { ! ls -d "$RUN".busy* "$RUN".gone* > /dev/null 2>&1; }
 add_laptop() {
     mkdir -p "$HOME/.ssh" "$IK/keys"; [ -f "$HOME/.ssh/inktop" ] || ssh-keygen -q -t ed25519 -N "" -C first -f "$HOME/.ssh/inktop"
     cat "$HOME/.ssh/inktop.pub" >> "$IK/keys/authorized_keys"
@@ -93,6 +103,13 @@ part_refuse() {
     cp "$T/root/proc/mounts" "$T/m"; echo "fsp /mnt/us fuse.fsp rw 0 0" > "$T/root/proc/mounts"
     run on; ok "the same when only the storage is gone" 'says "cable is connected" && all_undone'; cp "$T/m" "$T/root/proc/mounts"
     mv "$US/koreader/dropbear" "$T/away"; run on; ok "without KOReader it says so" 'says "KOReader" && all_undone'
+}
+
+part_short() {  # connections shorter than the time between two looks
+    add_laptop; run on; trust; run off
+    INKTOP_POLL_SECONDS=3 INKTOP_IDLE_SECONDS=9 run on
+    n=0; while [ $n -lt 6 ]; do sleep 2; laptop "$IP" true 2>/dev/null; n=$((n + 1)); done
+    ok "short connections also keep it on" '[ "$(run status)" = on ]'; run off
 }
 
 part_login() {
@@ -263,6 +280,121 @@ part_cable() {
     rm "$T/stuckcable"; run off; ok "a later try finishes the job" 'is off && all_undone'
     echo "${CABLE%.*}.99" > "$T/addr"; run on cable
     ok "it does not start when Wi-Fi uses the same addresses" 'is problem && says "same addresses" && all_undone'; echo "$IP" > "$T/addr"
+}
+
+end() { sed -n "s/^until=//p" "$RUN.state"; }
+now() { cut -d. -f1 /proc/uptime; }
+part_limit() {  # on for a limited time, whatever happens
+    add_laptop; run on; trust
+    ok "without a settings file it is 2 hours" 'soon grep -q "^until=" "$RUN.state" && left=$(($(end) - $(now))) && [ $left -gt 7170 ] && [ $left -le 7200 ]'; run off
+    printf 'remote_minutes=60\r\n' > "$IK/settings.conf"; run on; ok "a file edited on Windows is understood" 'left=$(($(end) - $(now))) && [ $left -gt 3570 ] && [ $left -le 3600 ]'; run off; rm "$IK/settings.conf"
+
+    export INKTOP_LIMIT_SECONDS=8
+    run on; e="$(end)"; ok "idle: it closes at the end" 'wait_off 20 && says "reason=Remote was on for 2 hours and turned off." && all_undone && [ $(($(now) - e)) -le 6 ]'
+    INKTOP_LIMIT_SECONDS=30 run on; e="$(end)"; run off; sleep 1; INKTOP_LIMIT_SECONDS=30 run on; ok "off and on again starts anew" '[ "$(end)" -gt "$e" ]'; run off
+    INKTOP_LIMIT_SECONDS=40 INKTOP_IDLE_SECONDS=4 run on; ok "nobody connected: the earlier end still counts" 'wait_off 15 && says "No laptop was connected" && all_undone'
+}
+
+part_values() {
+    add_laptop
+    wrong=""; for v in 5 05 0 -5 121 1000 99999999999 abc "" "12x" "1 ;reboot"; do
+        printf 'reader=verso\nremote_minutes=%s\nother=1\n' "$v" > "$IK/settings.conf"; want=120; [ "$v" = 5 ] && want=5
+        run on; soon grep -q "^until=" "$RUN.state"; left=$((($(end) - $(now) + 59) / 60)); [ "$left" = "$want" ] || wrong="$wrong '$v' gave $left;"; run off
+    done
+    ok "5 minutes count, and a wrong value or more than 120 means 120 $wrong" '[ -z "$wrong" ]'
+}
+
+part_end() {  # the end comes whatever a laptop does
+    add_laptop; run on; trust; run off; export INKTOP_LIMIT_SECONDS=8
+    INKTOP_LIMIT_SECONDS=14 run on; e="$(end)"; laptop "$IP" "sleep 971" 2>/dev/null & sleep 2; laptop "$IP" true 2>/dev/null; run on; sleep 1
+    ok "a session, another login and Turn on while it is on do not move the end" '[ "$(run status)" = on ] && [ -n "$e" ] && [ "$(end)" = "$e" ] && says "laptops=1"'
+    ok "an open session: it closes all the same" 'wait_off 25 && says "on for 2 hours" && all_undone && ! pgrep -xf "sleep 971" > /dev/null && [ $(($(now) - e)) -le 6 ]'
+    run on; mkfifo "$T/pipe"; C="$HOME/.ssh/inktop_config"; ( while :; do echo data; sleep 0.1; done | timeout 40 ssh -F "$C" inktop "cat > $T/copied" 2>/dev/null; echo ended > "$T/copy-end" ) & sleep 2
+    ok "during a copy" '[ -s "$T/copied" ] && wait_off 25 && all_undone && soon test -e "$T/copy-end"'
+    run on; e="$(end)"; echo "+3 hours" > "$T/shift"; sleep 2; ok "a clock set ahead does not end it early" '[ "$(run status)" = on ] && [ "$(end)" = "$e" ]'
+    echo "-5 hours" > "$T/shift"; ok "nor does one set back make it longer" 'wait_off 20 && says "on for 2 hours" && all_undone && [ $(($(now) - e)) -le 6 ]'; rm "$T/shift"
+}
+
+part_wake() {
+    add_laptop; run on; trust; run off; export INKTOP_LIMIT_SECONDS=8; C="$HOME/.ssh/inktop_config"
+    # Sleep: everything of ours stands still, and the end passes. A login right after waking, before anything of ours has run again.
+    run on; m="$(cat "$RUN/monitor.pid")"; w="$(cat "$RUN/watcher.pid")"
+    ok "before the end a login works" '[ "$(laptop "$IP" echo early 2>/dev/null)" = early ]'
+    kill -STOP $m $w; sleep 9
+    ok "after the end no login works, although nothing has closed yet" '[ "$(sshds)" -ge 1 ] && ! laptop "$IP" echo late 2> "$T/err" | grep -q late && grep -q "Remote has turned off" "$T/err"'
+    ok "and no copy" '! scp -q -F "$C" "$T/xres" "inktop:$T/late" 2>/dev/null && ! [ -e "$T/late" ]'
+    ok "and a new laptop is refused without asking" '[ "$(sh "$RUN/connect.sh" decide z "$(cut -d" " -f2 "$HOME/.ssh/inktop.pub")" 1)" = denied ]'
+    kill -CONT $m $w; ok "then it closes" 'wait_off 20 && says "on for 2 hours" && all_undone'
+}
+
+closed() { n=0; while [ -e "$RUN" ] && [ $n -lt "$1" ]; do sleep 1; n=$((n + 1)); done; [ ! -e "$RUN" ]; }
+part_guard() {  # the two background parts look after each other
+    add_laptop; run on; trust; run off
+    run on; laptop "$IP" "sleep 972" 2>/dev/null & sleep 2; kill -KILL "$(cat "$RUN/monitor.pid")"
+    ok "the monitor dies: the watcher closes everything" 'closed 15 && says "stopped by itself" && is off && all_undone && ! pgrep -xf "sleep 972" > /dev/null'
+    run off; ok "a later off keeps the reason" 'says "stopped by itself"'
+    run on; w="$(cat "$RUN/watcher.pid")"; kill -KILL "$w"; ok "the watcher dies: the monitor closes everything" 'closed 15 && says "stopped by itself" && all_undone'
+    run on; kill -KILL "$(cat "$RUN/monitor.pid")"; kill -KILL "$(cat "$RUN/watcher.pid")"
+    ok "both die: no login works any more" '! laptop "$IP" echo late 2>/dev/null | grep -q late'; run off; ok "and off cleans up" 'is off && all_undone'
+    run on; w="$(cat "$RUN/watcher.pid")"; run off; run on; ok "off and on at once: only the new watcher is left" 'sleep 3; [ ! -d "/proc/$w" ] && [ "$(pgrep -fc "$RUN/connect.sh watcher")" = 1 ] && [ "$(run status)" = on ]'
+    run off; sleep 3; ok "after off no background part is left" '! pgrep -f "$RUN/connect.sh" > /dev/null'
+    printf '%s\nno-pty %s\n# a note\n' "$(cat "$HOME/.ssh/inktop.pub")" "$(cat "$HOME/.ssh/inktop.pub" | sed s/first/second/)" > "$IK/keys/authorized_keys"
+    cp "$IK/keys/authorized_keys" "$T/list"; run on
+    ok "every key in the server's copy asks first, the saved list is as it was" '[ "$(grep -c "connect.sh login" "$RUN/settings/SSH/authorized_keys")" = 2 ] && cmp -s "$T/list" "$IK/keys/authorized_keys"'
+    laptop "$IP" "exit 7" 2>/dev/null; code=$?; ok "the exit code of a command is as before ($code)" '[ $code = 7 ]'
+    got="$(laptop "$IP" 'echo "x$SSH_ORIGINAL_COMMAND"' 2>/dev/null)"; ok "its environment too ($got)" '[ "$got" = x ]'
+    { sleep 2; echo 'echo shell-$((6*7)); exit'; sleep 2; } | timeout 20 ssh -tt -F "$HOME/.ssh/inktop_config" inktop > "$T/shell" 2>&1
+    ok "and a login shell" 'grep -q shell-42 "$T/shell" || ! tail -n 5 "$T/shell"'
+    run off
+}
+
+part_stuck() {  # a monitor that hangs
+    add_laptop; run on; trust; run off
+    INKTOP_LIMIT_SECONDS=12 run on; laptop "$IP" "sleep 973" 2>/dev/null & soon grep -q "^state=on" "$RUN.state"; sleep 1; m="$(cat "$RUN/monitor.pid")"; kill -STOP "$m"
+    ok "a monitor that hangs: the watcher closes after the end" '[ ! -e "$RUN/closing" ] && closed 45 && says "on for 2 hours" && all_undone && ! [ -d "/proc/$m" ] && ! pgrep -xf "sleep 973" > /dev/null'
+    INKTOP_LIMIT_SECONDS=8 run on; m="$(cat "$RUN/monitor.pid")"; n=0; until [ -e "$RUN/closing" ] || [ $n -gt 1500 ]; do sleep 0.01; n=$((n + 1)); done; kill -STOP "$m"
+    ok "one that hangs while turning off: the watcher finishes it" 'closed 65 && says "stuck while turning off" && all_undone && ! [ -d "/proc/$m" ]'
+}
+
+part_taps() {  # many at once
+    # The start of connect.sh, up to what it does, gives the lock on its own. Each try notes when it got the lock and when it gave it back.
+    sed '/^case "$1" in$/,$d' "$IK/connect.sh" > "$T/lock.sh"
+    cat >> "$T/lock.sh" <<'TRY'
+take_lock 30 || { echo "none $?" >> "$T/got"; exit; }
+mkdir "$T/inside" 2>/dev/null || echo "two at once" >> "$T/got"
+sleep 0.05; rmdir "$T/inside"; echo one >> "$T/got"
+[ "$1" = die ] && kill -KILL $$
+release_lock
+TRY
+    many() {  # many <rounds> <shell>
+        : > "$T/got"; n=0; while [ $n -lt "$1" ]; do
+            [ -L "$RUN.busy" ] || ln -s "99999999-$n" "$RUN.busy"; pids=""                    # left behind by one that died
+            for i in 1 2 3 4 5 6 7 8; do [ $i = 3 ] && how=die || how=""; $2 "$T/lock.sh" $how 2>/dev/null & pids="$pids $!"; done
+            wait $pids 2>/dev/null; n=$((n + 1))
+        done
+        [ "$(grep -c one "$T/got")" = $(($1 * 8)) ] && ! grep -v one "$T/got"
+    }
+    ok "a lock left behind, 8 at once, one of them dies: always one after the other" 'many 8 "$SH"'
+    if command -v busybox > /dev/null; then ok "the same in BusyBox, the Kindle's shell" 'many 8 "busybox sh"'; else echo "     not tested here: the lock in BusyBox"; fi
+    rm -f "$RUN".busy*
+}
+
+part_lock() {
+    add_laptop
+    ln -s "$$-1" "$RUN.busy"; run on; ok "a lock of an earlier program with the same number is left behind too" 'is on && [ "$(run status)" = on ]'
+    run off; ln -s "99999999-1" "$RUN.busy"; ( run on & run on & wait ); ok "two taps on a left lock: one server" 'is on && [ "$(sshds)" = 1 ] && [ "$(grep -c . "$T/fw")" = 4 ]'; run off
+    ok "and nothing is left" all_undone
+    chmod 555 "$T/real"; since="$(date +%s)"; run on 2> "$T/err"; took=$(($(date +%s) - since)); chmod 755 "$T/real"
+    ok "when nothing can be written there it gives up after $took s and says so" '[ $took -le 6 ] && grep -q "is it full" "$T/err" && all_undone'
+    # A full /tmp: files can be made, but nothing can be written into them. The stand-ins themselves may still write (see stub).
+    full() { ( trap "" XFSZ; ulimit -S -f 0; "$@" ); }
+    since="$(date +%s)"; full timeout 40 $SH "$IK/connect.sh" on 2>&1 | cat > "$T/err"; took=$(($(date +%s) - since))
+    ok "a full /tmp: it gives up after $took s, leaves nothing, and says why" '[ $took -le 10 ] && grep -q "is it full" "$T/err" && all_undone'
+    ( trap "" XFSZ; run on ); ok "with space again it turns on" 'is on && [ "$(run status)" = on ]'
+    for p in monitor watcher; do prlimit --fsize=0:unlimited --pid "$(cat "$RUN/$p.pid")"; done
+    full timeout 60 $SH "$IK/connect.sh" off 2> /dev/null; ok "when it fills up while on, off still closes everything" all_undone
+    ( trap "" XFSZ; INKTOP_LIMIT_SECONDS=6 run on ); for p in monitor watcher; do prlimit --fsize=0:unlimited --pid "$(cat "$RUN/$p.pid")"; done
+    ok "and so does the time limit" 'wait_off 30 && all_undone'
 }
 
 part_files() {

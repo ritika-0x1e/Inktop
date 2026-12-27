@@ -43,6 +43,14 @@ local function look_around()                -- the Wi-Fi, and the laptops that a
     age = 0
 end
 
+local function tmp_full()
+    local f = io.open(STATE .. ".try", "w")
+    local good = f and f:write("x") and f:flush()
+    if f then f:close() end
+    os.remove(STATE .. ".try")
+    return not good
+end
+
 local waiting                               -- after a tap: { want, raw, since }, until connect.sh answers
 local win, refresh = ui.page(), nil
 local function order(what)
@@ -70,8 +78,9 @@ end
 
 local clocks = {}
 local function clock(at)                    -- seconds since the Kindle started, as a time of day
-    clocks[at] = clocks[at] or os.date("%H:%M", math.floor(os.time() + tonumber(at) - uptime() + 0.5))
-    return clocks[at]
+    local now = os.time() + tonumber(at) - uptime()
+    if not clocks[at] or math.abs(clocks[at] - now) > 5 then clocks[at] = now end       -- the clock was changed. Smaller steps are rounding
+    return os.date("%H:%M", math.floor(clocks[at] + 0.5))
 end
 local function count(n) return n == 1 and "1 laptop" or n .. " laptops" end
 local function add_text(w, s) if s and s ~= "" then w:text(s) end end
@@ -104,8 +113,9 @@ function screens.on(w, s)
     w:command("./laptop/connect.sh " .. (s.link == "cable" and "cable" or s.address or "?"))
     if s.link == "cable" then w:row("Connect over", "USB cable") else w:row("Wi-Fi", s.wifi ~= "" and s.wifi or "Unknown") end
     w:row("Connected", n == 0 and "No laptop" or count(n))
-    if n == 0 and tonumber(s.ends) then w:row("Turns off by itself", "At " .. clock(s.ends) .. " if no laptop connects")
-    else w:row("Turns off by itself", (s.minutes or "?") .. " min after the last one leaves") end
+    local limit, idle = tonumber(s["until"]), tonumber(s.ends)
+    w:row(limit and "Turns off at " .. clock(limit) or "Turns off by itself", limit and idle and idle >= limit and "Time limit"
+        or n == 0 and idle and "At " .. clock(idle) .. " if no laptop connects" or (s.minutes or "?") .. " min after the last one leaves")
     laptops_row(w)
     if s.link == "cable" then w:small("Plug the cable in now, if it is not in yet.") end
     w:small("A new laptop asks first: a popup opens here with a 6-digit code to compare.")
@@ -142,7 +152,10 @@ local function current()                    -- which screen, and what it needs
     local s = read_state()
     if waiting then
         local answered = s.raw ~= waiting.raw and not (waiting.want == "off" and s.state == "on")
-        if answered or (waiting.want == "on" and s.state == "on") then waiting = nil
+        if answered or waiting.want == s.state then waiting = nil
+        elseif uptime() - waiting.since > 5 and tmp_full() then           -- then connect.sh cannot write its answer either
+            return "problem", { stuck = waiting.want == "off" or nil, reason = "The Kindle's space for temporary files, /tmp, is full.",
+                hint = "Restart the Kindle: hold power about 40 seconds. After that Remote is off." }
         elseif uptime() - waiting.since < PATIENCE then return waiting.want == "on" and "starting" or "stopping", s
         else
             return "problem", { stuck = waiting.want == "off" or nil, reason = "Remote did not answer.",
@@ -163,7 +176,7 @@ function refresh()
     local key = { name, s.raw or s.reason }
     if calm then
         for _, l in ipairs(laptops) do key[#key + 1] = l.key .. l.name end
-        key[#key + 1] = wifi .. tostring(by_cable)
+        key[#key + 1] = wifi .. tostring(by_cable) .. (tonumber(s["until"]) and clock(tonumber(s["until"])) or "")
     end
     if view.name ~= "main" then key[1], key[2] = view.name .. (view.page or view.laptop.key), ""; name = view.name end
     key = table.concat(key, "\n")
@@ -171,13 +184,12 @@ function refresh()
     shown = key
     win:change(function(w) screens[name](w, s) end)
 end
-local function tick() refresh(); ui.after(1000, tick) end
 
 -- An old problem that left nothing behind is not news when the page is opened again.
 local first = read_state()
 if first.state == "problem" and not first.stuck then os.remove(STATE) end
 if os.getenv("INKTOP_UI_TRACE") then dofile(os.getenv("INKTOP_UI_TRACE"))(ui) end          -- for tests
 refresh()
-ui.after(1000, tick)
+ui.every(1000, refresh)                     -- the news from connect.sh, only while somebody can see it
 win:show()
 ui.run()

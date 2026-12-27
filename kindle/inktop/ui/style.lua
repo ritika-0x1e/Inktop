@@ -11,10 +11,14 @@ return {
     line = 3, corner = 18,                  -- borders
     bar = 104,                              -- bottom bar
     bar_button = 300,                       -- width of a button that is alone in it
+    hold = 700, moved = 30,                 -- a long press in ms; a finger that moved further cancels it
+    swipe = 140,                            -- a finger that went this far to the side turns the page
+    foot = 102, foot_text = 34,             -- the bottom bar of every page but Remote's: plain words over a line
+    head = 130,                             -- where the line below a page's title stands
     popup_border = 8,
     popup_width = 960,
     -- Colours by role, 0 black to 1 white. Screens always use "light": in dark mode the Kindle inverts the whole display by itself,
     -- and drawing with "dark" would turn it back.
-    light = { page = 1, text = 0, border = 0, main = 0, main_text = 1 },
-    dark = { page = 0, text = 1, border = 1, main = 1, main_text = 0 },
+    light = { page = 1, text = 0, border = 0, main = 0, main_text = 1, faint = 0.6 },
+    dark = { page = 0, text = 1, border = 1, main = 1, main_text = 0, faint = 0.4 },     -- faint: lines between rows
 }

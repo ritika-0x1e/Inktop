@@ -1,0 +1,11 @@
+inktop/saved/saved.lua
+inktop/commands/builtin/logs.sh
+inktop/commands/builtin/largest.sh
+inktop/commands/builtin/address.sh
+inktop/lib/fs.lua
+inktop/lib/header.lua
+inktop/lib/list.lua
+inktop/lib/keyboard.lua
+inktop/lib/screens.lua
+inktop/lib/running.lua
+inktop/icons/commands.svg

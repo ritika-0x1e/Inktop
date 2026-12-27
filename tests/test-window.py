@@ -5,7 +5,7 @@ Needs Xephyr, GTK 2, Pillow and a LuaJIT:  INKTOP_TEST_LUAJIT=/path/to/luajit te
 """
 import os, shutil, subprocess, sys, tempfile, time
 import kindle_screen
-from kindle_screen import SCREEN, finger, shrink, tap
+from kindle_screen import finger, shrink, tap
 
 LUA = os.environ.get("INKTOP_TEST_LUAJIT") or sys.exit("Set INKTOP_TEST_LUAJIT to a luajit program")
 UI = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../kindle/inktop/ui")
@@ -45,15 +45,15 @@ def ok(what, good):
         print("     " + open(log).read().replace("\n", "\n     "))
 
 
-shutil.copytree(UI, T + "/ui")
+shutil.copytree(UI, T + "/ui"); shutil.copy(os.path.join(os.path.dirname(os.path.abspath(__file__)), "kindle/window-test.lua"), T + "/ui")
 os.mkdir(T + "/bin")
 with open(T + "/bin/lipc-get-prop", "w") as f:
     f.write("#!/bin/sh\ncat %s/mode\n" % T)
 os.chmod(T + "/bin/lipc-get-prop", 0o755)
 mode = lambda m: open(T + "/mode", "w").write(m + "\n")
 mode("Y8")
-env = dict(os.environ, DISPLAY=SCREEN, PATH=T + "/bin:" + os.environ["PATH"])
 server = kindle_screen.open_screen()
+env = dict(os.environ, DISPLAY=kindle_screen.SCREEN, PATH=T + "/bin:" + os.environ["PATH"])
 try:
     CLOSE = (200, 1448 - 60)                    # where the button has to be on the glass
 

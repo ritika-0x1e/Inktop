@@ -1,0 +1,220 @@
+#!/usr/bin/env python3
+"""Runs the Gallery and Find wallpapers on a computer, with a stand-in for the site. It does not test a real Kindle, and uses no internet.
+
+INKTOP_TEST_LUAJIT=/path/to/luajit tests/test-gallery.py [part] [folder for pictures]
+"""
+import importlib.util, io, json, os, shutil, subprocess, time, urllib.parse
+from PIL import Image, ImageDraw
+import fake_kindle as fk, kindle_screen as ks
+from fake_kindle import *
+spec = importlib.util.spec_from_file_location("test_files", HERE + "/test-files.py")
+tf = importlib.util.module_from_spec(spec); spec.loader.exec_module(tf)
+logs += [TMP + "/inktop-gallery.log"]
+PICS, WALLS = US + "/Pictures", IK + "/wallpapers"
+NOW = time.time()
+
+
+def day(text):
+    return time.mktime(time.strptime(text, "%Y-%m-%d %H:%M"))
+
+
+def photo(path, changed=None, taken=None, size=(300, 400), colour=120, how=None):       # taken: what a camera writes into the file
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    im = Image.new("L" if how != "rgb" else "RGB", size, colour); e = Image.Exif()
+    if taken:
+        e[0x8769] = {0x9003: taken}; e[0x0132] = taken if taken[0] == "0" else "2001:01:01 00:00:00"; e[0x010F] = "Camera" * 50
+    im.save(path, **(dict(exif=e) if taken else {}))
+    if changed: os.utime(path, (changed, changed))
+
+
+def content():
+    for d in ("system", "koreader", "inktop/icons"): photo(US + "/" + d + "/secret.png")
+    photo(US + "/.hidden/secret.png"); photo(US + "/.secret.png"); os.symlink("/usr/share/icons", US + "/link")
+    write(US + "/notes.txt", "x")
+    photo(PICS + "/today.png", NOW); photo(PICS + "/yesterday.png", NOW - 86400, colour=60)
+    photo(PICS + "/camera.jpg", NOW, taken="2024:05:17 10:00:00", size=(800, 600), colour=90)          # its own date counts, not the file's
+    photo(PICS + "/no date.jpg", day("2025-01-02 03:04"), taken="0000:00:00 00:00:00")
+    photo(US + "/Trip/deep/er/lake.gif", day("2024-05-17 23:00")); photo(WALLS + "/old.png", day("2023-03-01 12:00"), size=(1072, 1448), colour=40)
+    write(PICS + "/broken.png", b"\x89PNG\r\n\x1a\nxx"); os.utime(PICS + "/broken.png", (day("2022-01-01 10:00"),) * 2); write(PICS + "/empty.jpg", "")
+
+
+def photos():                                   # on this page, in order
+    return [l[1].split("|")[1].split("/")[-1] for l in trace() if l[1].startswith("photo|")]
+
+
+def days():
+    return [l[1][4:] for l in trace() if l[1].startswith("day ")]
+
+
+def tile(name):
+    return next(l[1].split("|") for l in trace() if l[1].startswith("photo|") and l[1].split("|")[1].endswith("/" + name))
+
+
+def touch(name, seconds=0):
+    settled(); l = next(l for l in trace() if l[1].startswith("photo|") and l[1].split("|")[1].endswith("/" + name)); x, y = int(float(l[2])), int(float(l[3])) + BAR
+    ks.finger(x, y, 1); time.sleep(seconds); ks.finger(x, y, 0); time.sleep(0.25)
+
+
+def stroke(way):                                # -1: from right to left
+    settled(); x = 536 - way * 250; ks.finger(x, 700, 1); [ks.move(x + way * 60 * i, 700) for i in range(9)]; ks.finger(x + way * 480, 700, 0); time.sleep(0.2)
+
+
+def settings(text):
+    write(IK + "/settings.conf", text)
+
+
+def conf(name):
+    return next((l.split("=", 1)[1] for l in read(IK + "/settings.conf").splitlines() if l.startswith(name + "=")), None)
+
+
+def go_to(name):                                # the page with this picture
+    for way in ["Previous"] * 9 + ["Next"] * 18:
+        if wait(lambda: name in photos(), 0.6): return
+        if any(l[1] == way for l in trace()): press(way, 0.7); time.sleep(0.4)
+    ok("found " + name, False)
+
+
+def menu_of(name):
+    touch(name); wait(lambda: shows("picture " ) and shows("button\tMenu"), 4); press("Menu", 0.7); wait(lambda: shows("row|Rotate"), 3)
+
+
+def part_show():
+    content(); settings("wallpaper=old.png\n"); p = tf.start("gallery")
+    ok("every picture that Files shows, newest first: %s" % photos(), wait(lambda: len(photos()) >= 2, 5) and photos()[0] == "today.png")
+    ok("grouped by day, the camera's date before the file's: %s" % days(), wait(lambda: days() == ["Today", "Yesterday"], 3)); wait(lambda: all(tile(n)[2] != "nil" for n in photos()), 6); time.sleep(0.4); fk.picture("gallery")
+    seen, dates = photos(), days(); squares = [l for l in trace() if l[1].startswith("photo|")]
+    ok("previews are square, three fit in a row", abs(float(squares[0][2]) - 208) < 2)
+    while any(l[1] == "Next" for l in trace()):
+        press("Next", 0.7); time.sleep(0.4); wait(lambda: all(tile(n)[2] != "nil" for n in photos()), 6); seen += photos(); dates += days()
+    ok("all of them, and none of the hidden ones: %s" % seen, seen == ["today.png", "yesterday.png", "no date.jpg", "lake.gif", "camera.jpg", "old.png", "broken.png"]); ok("both of that day under one heading: %s" % dates, dates == ["Today", "Yesterday", "2 January 2025", "17 May 2024", "1 March 2023", "1 January 2022"])
+    ok("a broken one says so", tile("broken.png")[2] == "false"); go_to("old.png"); ok("the wallpaper is marked", tile("old.png")[3] == "wallpaper"); fk.picture("gallery-2")
+    at = next(l[1] for l in trace() if l[1].startswith("Page ")); stroke(1); time.sleep(0.4); ok("a stroke to the right: the page before", shows("Page %d of" % (int(at.split()[1]) - 1))); stroke(-1); time.sleep(0.4); ok("and to the left: the next", shows(at)); go_to("yesterday.png")
+    touch("yesterday.png"); ok("a tap shows one on the whole page", wait(lambda: shows("picture " + PICS + "/yesterday.png"), 4)); time.sleep(0.4); ok("in the middle", ks.look().getpixel((536, 700)) == 60); fk.picture("photo")
+    press("Next", 0.7); ok("Next: the older one", wait(lambda: shows("picture " + PICS + "/no date.jpg"), 4)); press("Previous", 0.7); wait(lambda: shows("picture " + PICS + "/yesterday.png"), 4); stroke(-1); ok("a stroke does the same", wait(lambda: shows("picture " + PICS + "/no date.jpg"), 4)); stroke(1); wait(lambda: shows("picture " + PICS + "/yesterday.png"), 4); stroke(1); ok("back to the first", wait(lambda: shows("picture " + PICS + "/today.png") and not shows("button\tPrevious"), 4)); stroke(1); time.sleep(0.4); ok("where it ends", shows("picture " + PICS + "/today.png"))
+    press("Menu", 0.7); ok("the menu, in this order", wait(lambda: [l[1].split("|")[1] for l in trace() if l[1].startswith("row|")] == ["Set as wallpaper", "Rotate", "Rename", "Move or copy", "Details", "Delete"], 3)); time.sleep(0.3); fk.picture("photo-menu"); press("Back", 0.6); wait(lambda: shows("picture "), 3); press("Back", 0.7); ok("back to all of them", wait(lambda: days()[:1] == ["Today"], 3))
+    dark = lambda on: (write(T + "/prop.epdcMode", "Y8INV\n" if on else "Y8\n"), event("winmgr", "nightModeStateChanged"), time.sleep(1.2))
+    x, y = [int(float(v)) for v in next(l for l in trace() if "yesterday.png" in l[1])[2:4]]; dark(True); ok("dark mode: pictures keep their tones", abs(255 - ks.look().getpixel((x, y + BAR)) - 60) < 3); fk.PICTURES and ks.look().point(lambda v: 255 - v).save(fk.PICTURES + "/gallery-dark.png"); dark(False)
+    computer(True); ok("a computer takes the drive", wait(lambda: shows("in use by a computer"), 3)); photo(PICS + "/new one.png", NOW); computer(False); ok("afterwards it goes on, with what is new", wait(lambda: "new one.png" in photos(), 7))
+    press("Close", 0.8); p.wait(4); ok("nothing is left running", wait(lambda: not processes("inktop-app-gallery"), 3))
+    for d in ("Pictures", "Trip"): shutil.rmtree(US + "/" + d)
+    shutil.rmtree(WALLS); p = tf.start("gallery"); ok("without any picture it says how to get some", wait(lambda: shows("There are no pictures yet"), 5)); fk.picture("gallery-empty"); press("Close", 0.8); p.wait(4)
+
+
+def part_work():
+    content(); settings("mine=kept\nwallpaper=old.png\n"); home_events = T + "/home"; os.makedirs(TMP + "/inktop-home"); os.mkfifo(TMP + "/inktop-home/events"); pipe = os.open(TMP + "/inktop-home/events", os.O_RDWR | os.O_NONBLOCK)
+    def told():
+        try: return "reload" in os.read(pipe, 1000).decode()
+        except BlockingIOError: return False
+    p = tf.start("gallery"); wait(lambda: len(photos()) >= 2, 5)
+    menu_of("today.png"); press("row|Set as wallpaper", 0.7); ok("Set as wallpaper", wait(lambda: conf("wallpaper") == "today.png" and os.path.exists(WALLS + "/today.png") and shows("The wallpaper now"), 4)); ok("the home hears of it, the other settings stay", wait(told, 2) and conf("mine") == "kept")
+    ok("the copy has the time of the first one", abs(os.stat(WALLS + "/today.png").st_mtime - os.stat(PICS + "/today.png").st_mtime) < 2)
+    press("No wallpaper", 0.7); ok("No wallpaper asks", wait(lambda: shows("No wallpaper?"), 3)); time.sleep(0.4); press("No wallpaper", 0.4, exact=True); ok("and gives a plain page", wait(lambda: conf("wallpaper") == "", 3) and wait(told, 2) and os.path.exists(WALLS + "/today.png")); time.sleep(0.5)
+
+    menu_of("yesterday.png"); before = open(PICS + "/yesterday.png", "rb").read(); im = Image.new("RGB", (300, 400), (200, 30, 30)); ImageDraw.Draw(im).rectangle((0, 0, 299, 99), fill=(0, 0, 255)); im.save(PICS + "/yesterday.png"); os.utime(PICS + "/yesterday.png", (NOW - 86400,) * 2); before = open(PICS + "/yesterday.png", "rb").read()
+    press("row|Rotate", 0.7); new = PICS + "/yesterday rotated.png"; ok("Rotate saves a copy beside it", wait(lambda: os.path.exists(new) and "yesterday rotated.png" in photos(), 6)); r = Image.open(new).convert("RGB")
+    ok("turned to the right, in colour: %s" % (r.size,), r.size == (400, 300) and r.getpixel((390, 150)) == (0, 0, 255) and r.getpixel((10, 150)) == (200, 30, 30)); ok("the first one is as it was, and nothing half-done is left", open(PICS + "/yesterday.png", "rb").read() == before and not [f for f in os.listdir(PICS) if ".new" in f] and days()[1] == "Yesterday")
+    write(PICS + "/large.png", b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR" + (4000).to_bytes(4, "big") * 2 + b"\x08\0\0\0\0" + b"\0" * 40)
+
+    menu_of("yesterday.png"); press("row|Rename", 0.7); ok("Rename keeps the ending", wait(lambda: shows("typed yesterday"), 3) and not shows("typed yesterday.png")); fk.picture("photo-rename"); press("key clear", 0.6); press("key done", 0.2); ok("not to nothing", wait(lambda: shows("The name is empty"), 2)); tf.typing("today"); press("key done"); ok("nor over another one", wait(lambda: shows("already something with this name"), 3)); press("key clear", 0.3); tf.typing("it's $(x)"); press("key done")
+    ok("a name full of signs", wait(lambda: os.path.exists(PICS + "/it's $(x).png") and "it's $(x).png" in photos(), 4) and not os.path.exists(PICS + "/yesterday.png"))
+    settings("wallpaper=old.png\n"); press("Next", 0.7); time.sleep(0.4)
+    go_to("old.png")
+    menu_of("old.png"); ok("the wallpaper's own menu starts with No wallpaper", True); press("row|Rename", 0.7); wait(lambda: shows("typed old"), 3); tf.typing("er"); press("key done"); ok("the wallpaper is renamed: the setting follows", wait(lambda: conf("wallpaper") == "older.png" and os.path.exists(WALLS + "/older.png"), 4)); wait(told, 1); time.sleep(0.5)
+
+    go_to("camera.jpg")
+    menu_of("camera.jpg"); press("row|Details", 0.7); ok("Details", wait(lambda: shows("camera.jpg", "800 x 600 pixels", "17.05.2024 10:00", "Folder: Kindle / Pictures"), 3)); fk.picture("photo-details"); press("Back", 0.6)
+    wait(lambda: shows("row|Move"), 3); press("row|Move", 0.7); ok("Move or copy: folders to choose", wait(lambda: shows("To: Kindle", "row|" + US + "/Trip", "Copy here", "Move here"), 3)); fk.picture("photo-move"); press("row|" + US + "/Trip", 0.6); wait(lambda: shows("To: Kindle / Trip"), 3); press("Copy here", 0.7); ok("Copy", wait(lambda: os.path.exists(US + "/Trip/camera.jpg") and os.path.exists(PICS + "/camera.jpg") and shows("Copied 1 picture to Trip"), 4)); time.sleep(0.4)
+    go_to("camera.jpg")
+    ok("the copy stands beside it", photos().count("camera.jpg") == 2)
+    settled(); x, y = [int(float(v)) for v in next(l for l in trace() if "Pictures/camera.jpg" in l[1])[2:4]]; ks.finger(x, y + BAR, 1); time.sleep(0.9); ks.finger(x, y + BAR, 0); time.sleep(0.3); ok("a long press starts selecting", shows("1 selected") and tile("lake.gif")[4] == "free"); touch("lake.gif"); ok("a tap adds one", wait(lambda: shows("2 selected"), 3)); time.sleep(0.3); fk.picture("gallery-select")
+    press("Move", 0.6); wait(lambda: shows("Move here"), 3); ok("it starts where the last one went", shows("To: Kindle / Trip")); press("Move here", 0.7)
+    ok("Move moves both, and never over another", wait(lambda: sorted(os.listdir(US + "/Trip")) == ["camera 2.jpg", "camera.jpg", "deep", "lake.gif"], 4) and not os.path.exists(PICS + "/camera.jpg") and os.listdir(US + "/Trip/deep/er") == []); wait(lambda: shows("Moved 2 pictures to Trip"), 3)
+    time.sleep(0.4); press("Select", 0.7); ok("Select", wait(lambda: shows("Tap pictures to select them"), 3))
+    go_to("lake.gif")
+    touch("lake.gif"); touch("camera.jpg"); press("Delete", 0.6); ok("Delete says how many, and that there is no recycle bin", wait(lambda: shows("Delete 2 pictures?", "no recycle bin"), 3)); time.sleep(0.4); fk.picture("gallery-delete"); press("Cancel", 0.6); ok("Cancel keeps them, still selected", wait(lambda: shows("2 selected"), 3) and os.path.exists(US + "/Trip/lake.gif"))
+    press("Delete", 0.7); wait(lambda: shows("Delete 2 pictures?"), 3); press("Delete", 0.7); ok("Delete deletes those two only", wait(lambda: os.listdir(US + "/Trip").count("camera.jpg") + os.listdir(US + "/Trip").count("camera 2.jpg") == 1 and not os.path.exists(US + "/Trip/lake.gif"), 4)); wait(lambda: shows("Deleted 2 pictures"), 3)
+
+    go_to("older.png")
+    menu_of("older.png"); ok("the menu of the wallpaper", shows("row|No wallpaper") and not shows("Set as wallpaper")); press("row|Delete", 0.7); ok("deleting the wallpaper is said", wait(lambda: shows('Delete "older.png"?', "It is the wallpaper"), 3)); press("Delete", 0.7); ok("and leaves a plain page", wait(lambda: conf("wallpaper") == "" and not os.path.exists(WALLS + "/older.png"), 4) and wait(told, 2)); wait(lambda: shows("plain page now"), 3); time.sleep(0.5)
+    go_to("today.png")
+    if "large.png" in photos(): menu_of_large = touch("large.png"); wait(lambda: shows("Menu"), 3); press("Menu", 0.8); wait(lambda: shows("row|Rotate"), 3); press("row|Rotate", 0.7); ok("a huge one is not turned", wait(lambda: shows("too large to turn"), 5)); press("Back", 0.7); time.sleep(0.4)
+    n = len(os.listdir(PICS)); touch("today.png"); wait(lambda: shows("picture "), 4); press("Menu", 0.7); wait(lambda: shows("row|Delete"), 3); press("row|Delete", 0.7); wait(lambda: shows("no recycle"), 3); computer(True, tell=False); press("Delete", 0.7); ok("nothing is deleted while a computer has the drive", wait(lambda: shows("in use by a computer"), 3) and len(os.listdir(PICS)) == n); computer(False)
+    wait(lambda: len(photos()) > 2, 5); press("Close", 0.8); p.wait(4); os.close(pipe)
+
+
+def part_many():                                # a full drive: 400 pictures, and /tmp stays small
+    for n in range(400): photo(PICS + "/%d/p%03d.png" % (n % 7, n), NOW - 3600 * 7 * n, size=(60, 80), colour=n % 250)
+    p = tf.start("gallery"); ok("400 pictures", wait(lambda: len(photos()) >= 5, 10)); seen = list(photos()); start = time.time()
+    folder = TMP + "/inktop-app-gallery"
+    for _ in range(14): press("Next", 0.65); time.sleep(0.25); wait(lambda: all(tile(n)[2] != "nil" for n in photos()), 6); seen += photos()
+    ok("%d seen on 15 pages, none twice" % len(seen), len(seen) == len(set(seen)) > 60)
+    kept = [f for f in os.listdir(folder) if f.startswith("small")]; size = sum(os.stat(folder + "/" + f).st_size for f in kept); ok("small pictures are kept up to a limit: %d files, %.1f MB" % (len(kept), size / 1e6), len(kept) <= 82 and size < 8e6)
+    press("Previous", 0.7); ok("a page from before is there at once", wait(lambda: all(tile(n)[2] == "ready" for n in photos()), 1)); press("Close", 0.8); p.wait(4)
+
+
+def picture(size, colour, kind="JPEG"):
+    b = io.BytesIO(); Image.new("RGB", size, colour).save(b, kind); return b.getvalue()
+
+
+def result(n, **more):
+    d = {"id": "abc%03d" % n, "url": "http://walls.test/w/abc%03d" % n, "purity": "sfw", "dimension_x": 1000, "dimension_y": 1500, "file_size": 300000, "file_type": "image/jpeg", "path": "http://walls.test/full/wallhaven-abc%03d.jpg" % n,
+         "thumbs": {"original": "http://walls.test/orig/abc%03d.jpg" % n}}
+    d.update(more); return d
+
+
+def part_find():
+    when = []
+    def answer(path):
+        if path.startswith("/orig/"): return 200, "image/jpeg", picture((300, 450), (int(path[-7:-4]) * 9 % 250,) * 3)
+        if path.startswith("/full/"): return (200, "image/jpeg", picture((1000, 1500), (77, 77, 77))) if "abc102" not in path else (200, "text/html", "<html>no picture</html>")
+        when.append(time.time()); q = urllib.parse.parse_qs(path.split("?")[1]); words, page = q["q"][0], int(q["page"][0])
+        if words == "none": return 200, "application/json", json.dumps({"data": [], "meta": {"last_page": 1}})
+        if words == "toomany": return 429, "text/html", "slow down"
+        if words == "broken": return 200, "application/json", '{"data":[{'
+        if words == "slow": time.sleep(5)
+        return 200, "application/json", json.dumps({"data": [result(n + 100 * page) for n in range(1, 9 if page == 1 else 4)], "meta": {"last_page": 2}})
+    asked = serve(answer, "walls.test"); os.environ["INKTOP_TEST_WALLPAPERS"] = "http://walls.test/api/v1/search?categories=111&purity=100&ratios=portrait&sorting=relevance"
+    photo(PICS + "/a.png", NOW); settings("wallpaper=\n"); p = tf.start("gallery"); wait(lambda: photos(), 5)
+    def look_for(words): wait(lambda: shows("key done"), 3); press("key clear", 0.7); tf.typing(words); press("key done")
+    press("Find wallpapers", 0.8); ok("Find wallpapers asks for words, and says what is sent", wait(lambda: shows("wallhaven.cc", "Only your words are sent", "key done"), 3)); time.sleep(0.5); fk.picture("find-ask"); press("key done", 0.4); ok("nothing typed, nothing sent", wait(lambda: shows("Nothing was typed"), 2) and not asked)
+    odd = "a&purity=111 #x'$(id)"; look_for(odd); ok("results: six small pictures", wait(lambda: sum(l[1].startswith("result ") for l in trace()) == 6, 6)); ok("they load one after the other", wait(lambda: sum(l[1].endswith(" ready") for l in trace()) == 6, 8)); time.sleep(0.4); fk.picture("find-results")
+    q = urllib.parse.parse_qs(asked[0].split("?")[1]); ok("family-safe, upright, and the words change nothing in the address: " + asked[0], q["purity"] == ["100"] and q["ratios"] == ["portrait"] and q["q"] == [odd] and q["page"] == ["1"] and set(q) == {"categories", "purity", "ratios", "sorting", "page", "q"})
+    ok("no large picture was asked for", not any("/full/" in a for a in asked)); press("Next", 0.7); wait(lambda: shows("Page 2"), 3); ok("the rest of this answer, without a new search", sum(l[1].startswith("result ") for l in trace()) == 2 and len(when) == 1)
+    press("Next", 0.7); ok("then the next page of the search", wait(lambda: shows("result abc201"), 6) and len(when) == 2 and "page=2" in [a for a in asked if "search" in a][1]); ok("at least 2 s later: %.1f s" % (when[1] - when[0]), when[1] - when[0] >= 2); ok("the last page has no Next", not any(l[1] == "Next" for l in trace())); press("Previous", 0.7); wait(lambda: shows("Page 1"), 3)
+    press("result abc103", 0.7); ok("a tap loads one large", wait(lambda: shows("found abc103", "Save", "Set as wallpaper"), 6)); time.sleep(0.4); fk.picture("find-one"); ok("on the whole page", abs(ks.look().getpixel((536, 700)) - 77) < 3)
+    press("Save", 0.7, exact=True); ok("Save puts it into pictures", wait(lambda: os.path.isdir(US + "/pictures") and any(f.endswith(".jpg") for f in os.listdir(US + "/pictures")), 3)); wait(lambda: shows("Saved in pictures"), 3)
+    name = next(f for f in os.listdir(US + "/pictures") if f.endswith(".jpg")); ok("with the address of its page beside it", "%s\thttp://walls.test/w/abc103\n" % name in read(US + "/pictures/wallpaper sources.txt"))
+    press("result abc102", 0.7); ok("something else than a picture is refused", wait(lambda: shows("cannot be shown") or shows("Not loaded"), 6) and not shows("button\tSave")); press("Back", 0.7)
+    wait(lambda: shows("result abc104"), 3); press("result abc104", 0.7); wait(lambda: shows("found abc104"), 6); press("Set as wallpaper", 0.8); ok("Set as wallpaper saves it and sets it", wait(lambda: (conf("wallpaper") or "").startswith("picture 20") and os.path.exists(WALLS + "/" + conf("wallpaper")), 5) and read(US + "/pictures/wallpaper sources.txt").count("walls.test/w/") == 2); ok("and the Gallery shows both", wait(lambda: len([n for n in photos() if n.startswith("picture 20")]) >= 2, 5))
+    for words, said in (("none", "Nothing was found"), ("toomany", "too many requests"), ("broken", "not understood")):
+        press("Find wallpapers", 0.8); look_for(words); ok("%s: %s" % (words, said), wait(lambda: shows(said), 7)); words == "toomany" and fk.picture("find-problem"); press("Back", 0.7); wait(lambda: shows("key done"), 3); press("key cancel", 0.7); wait(lambda: shows("Select"), 4); time.sleep(0.4)
+    gaps = [b - a for a, b in zip(when, when[1:])]; ok("never two searches within 2 s: %s" % ["%.1f" % g for g in gaps], min(gaps) >= 2)
+    press("Find wallpapers", 0.8); look_for("slow"); wait(lambda: shows("Searching"), 3); press("Stop", 0.7); ok("a search can be stopped", wait(lambda: shows("key done") and not processes("fetch.lua"), 4)); n = len(asked)
+    write(T + "/prop.cmState", "NA\n"); press("key done", 0.7); ok("without Wi-Fi nothing is sent", wait(lambda: shows("Wi-Fi is off"), 3) and len(asked) == n); press("Back", 0.7); wait(lambda: shows("key done"), 3); press("key cancel", 0.7); wait(lambda: shows("Select"), 4); press("Close", 0.8); p.wait(4)
+
+
+def part_answers():                             # what may come through from the site, without a screen
+    run = T + "/run"; subprocess.run(["sh", "-c", '. "$INKTOP_HOME/lib/common.sh"; copy_part "$0" gallery', run], check=True)
+    def lines(data):
+        write(T + "/a", data if isinstance(data, str) else json.dumps(data)); r = subprocess.run([run + "/luajit", run + "/read-json.lua", T + "/a", T + "/b", "wallpapers", "walls.test"], capture_output=True, text=True); return r.returncode, read(T + "/b.new").splitlines()
+    good = lambda **m: lines({"data": [result(1, **m)], "meta": {"last_page": 3}})
+    ok("a good one", good() == (0, ["pages\t3", "abc001\t1000\t1500\t300000\thttp://walls.test/w/abc001\thttp://walls.test/full/wallhaven-abc001.jpg\thttp://walls.test/orig/abc001.jpg"]))
+    for what, more in (("not family-safe", dict(purity="sketchy")), ("no word about it", dict(purity=None)), ("a wide one", dict(dimension_x=2000)), ("more than 20 million pixels", dict(dimension_x=4000, dimension_y=5001)), ("more than 10 MB", dict(file_size=10485761)), ("no size", dict(file_size=None)), ("a size as text", dict(dimension_x="1000")),
+                       ("another kind", dict(file_type="image/gif")), ("a program for a picture", dict(path="file:///etc/passwd")), ("another site", dict(path="http://evil.test/a.jpg")), ("a site that only looks like it", dict(path="http://evilwalls.test/a.jpg")), ("an address with signs", dict(url="http://walls.test/w/a\tb")), ("no small picture", dict(thumbs=None)), ("an id with signs", dict(id="../x"))):
+        ok("left out: " + what, good(**more) == (0, ["pages\t3"]))
+    ok("a part of the site on another machine is fine", len(good(path="http://w.walls.test/a.jpg")[1]) == 2)
+    for text in ("", "[]", "{}", "<html>", '{"data":5}', "[" * 100000, '{"data":[' + "1," * 1000 + "]}", '"\\ud800"', "nul", '{"a":1}x'): code, out = lines(text); ok("not understood: %r" % text[:12], code != 0 and out == [])
+    # the programs that read pictures, as given by strangers
+    photo(T + "/p.jpg", taken="2020:02:30 25:61:61"); data = open(T + "/p.jpg", "rb").read(); write(T + "/try.lua", 'package.path = arg[1] .. "/?.lua"; local p = require("photo"); local f = io.open(arg[2], "rb"); local d = f:read("*a"); print(p.size(d), p.taken(d))'); bad = 0
+    import random
+    random.seed(4)
+    for n in range(150):
+        b = bytearray(data[:random.randrange(4, 400)] if n % 3 == 0 else data)
+        for _ in range(random.randrange(1, 12)): b[random.randrange(2, len(b))] = random.randrange(256)
+        write(T + "/q.jpg", bytes(b)); r = subprocess.run([LUA, T + "/try.lua", IK + "/lib", T + "/q.jpg"], capture_output=True, timeout=5); bad += r.returncode != 0
+    ok("150 damaged photos: reading their start never fails: %d" % bad, bad == 0)
+
+
+parts = {"show": part_show, "work": part_work, "many": part_many, "find": part_find, "answers": part_answers}
+if __name__ == "__main__":
+    run_parts(parts)

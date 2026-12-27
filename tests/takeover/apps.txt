@@ -1,0 +1,6 @@
+# name|command. One row on the test page for each.
+KOReader|/mnt/us/koreader/koreader.sh --asap
+Browser|lipc-set-prop com.lab126.appmgrd start "app://com.lab126.browser?view=https://lite.duckduckgo.com/lite/"
+Settings|lipc-set-prop com.lab126.appmgrd start app://com.lab126.booklet.settings
+Terminal|/var/local/kmc/bin/kpm launch kterm
+Remote|sh /mnt/us/inktop/ui/open.sh remote

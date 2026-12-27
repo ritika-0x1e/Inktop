@@ -2,6 +2,7 @@
 # Name: Remote Check
 # Author: inktop
 # Answers the open questions for Remote. Changes no settings and does not start SSH.
+# Never installed. To use it: copy it to documents/ on the drive, and tap it in the library. Uninstalling Inktop removes it and what it wrote.
 # Writes /mnt/us/inktop/check-remote.txt, and uses a folder in /tmp that it removes again.
 # No Wi-Fi name, password or address is written down.
 

@@ -7,7 +7,7 @@ test-connect.sh page runs it with the real connect.sh instead (--live).
 """
 import os, shutil, signal, subprocess, sys, tempfile, time
 import kindle_screen
-from kindle_screen import BAR, SCREEN, finger, shrink, tap
+from kindle_screen import BAR, finger, shrink, tap
 
 LUA = os.environ.get("INKTOP_TEST_LUAJIT") or sys.exit("Set INKTOP_TEST_LUAJIT to a luajit program")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -21,7 +21,7 @@ failed, page = [], None
 
 
 def ok(what, good):
-    print(("ok   " if good else "FAIL ") + what)
+    print(("ok   " if good else "FAIL ") + what, flush=True)
     if not good:
         failed.append(what)
         print("     page: " + read(T + "/trace").replace("\n", "\n     "))
@@ -221,9 +221,37 @@ def with_stand_in():
     press("Turn on")
     ok("if connect.sh never answers, it says so", wait(lambda: shows("did not answer") and buttons() == ["Close", "Try again"], 6))
     page.terminate(); closed()
+    time_limit()
     laptops_list()
     cable()
     popups()
+
+
+def time_limit():
+    up = lambda: float(open("/proc/uptime").read().split()[0])
+    at = lambda s: [time.strftime("%H:%M", time.localtime(time.time() + s + d)) for d in (-2, -1, 0, 1)]
+    until = int(up()) + 5000
+    on(until=until)
+    open_page()
+    ok("limit: when it turns off", any(shows("Turns off at " + t) for t in at(5000)) and fits())
+    ok("limit: the 30 minutes without a laptop are still there", shows("if no laptop connects"))
+    picture("on-time-limit")
+    on(1, until=until)
+    ok("limit: a laptop does not change it", wait(lambda: shows("1 laptop", "30 min after")) and any(shows("Turns off at " + t) for t in at(until - up())) and fits())
+    with open(T + "/trace.shift", "w") as f:
+        f.write("7200")
+    ok("limit: after the clock was changed, the time shown follows it", wait(lambda: any(shows("Turns off at " + t) for t in at(until - up() + 7200)), 5))
+    os.remove(T + "/trace.shift")
+    ok("limit: and back", wait(lambda: any(shows("Turns off at " + t) for t in at(until - up())), 5))
+    state("off", reason="Remote was on for 2 hours and turned off.", hint="", clock="16:35")
+    ok("limit: after it, the page says why", wait(lambda: shows("Remote is off", "Remote was on for 2 hours and turned off")) and fits())
+    ok("limit: it does not turn on again by itself", (time.sleep(2) or shows("Remote is off")) and "Turn on" in buttons())
+    picture("off-time-limit")
+    press("Turn on"); os.chmod(TMP, 0o555)
+    ok("a full /tmp: the page says so, and what to do", wait(lambda: shows("/tmp, is full", "Restart the Kindle"), 9) and fits())
+    os.chmod(TMP, 0o755)
+    picture("tmp-full")
+    page.terminate(); closed()
 
 
 def laptops_list():
@@ -352,10 +380,11 @@ def live():
     ok("page: closes", closed())
 
 
+signal.signal(signal.SIGTERM, lambda *_: sys.exit("stopped"))
 server = kindle_screen.open_screen()
-helper = subprocess.Popen(["sh", "-c", "while :; do sleep 1; done", "connect.sh"])      # looks like connect.sh to the page
+helper = subprocess.Popen(["sh", "-c", "while :; do sleep 1; done", "connect.sh"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)      # looks like connect.sh to the page
 try:
-    os.environ.update(DISPLAY=SCREEN, INKTOP_UI_TRACE=HERE + "/ui-trace.lua", INKTOP_UI_TRACE_TO=T + "/trace")
+    os.environ.update(DISPLAY=kindle_screen.SCREEN, INKTOP_UI_TRACE=HERE + "/ui-trace.lua", INKTOP_UI_TRACE_TO=T + "/trace")
     if not LIVE:
         shutil.copytree(HERE + "/../kindle/inktop", T + "/inktop")
         os.makedirs(T + "/koreader"); os.mkdir(TMP)

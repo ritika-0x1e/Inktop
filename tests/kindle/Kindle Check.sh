@@ -1,6 +1,7 @@
 #!/bin/sh
 # Name: Kindle Check
 # Author: inktop
+# Never installed. To use it: copy it to documents/ on the drive, and tap it in the library. Uninstalling Inktop removes it and what it wrote.
 # Reads system details and saves them to /mnt/us/inktop/check.txt.
 # Changes no settings.
 
