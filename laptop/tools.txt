@@ -1,0 +1,11 @@
+# Inktop's own programs for the Kindle: checksum (SHA-256), file, project and version, source. Built by laptop/build-tools.sh with
+# koxtoolchain 2026.08 (kindlepw2) and Zig 0.17.1. The install scripts copy only files that match. On the Kindle this is tools/list.txt.
+726d1b6390fcb1fdde219665eefc889ecd9b0b14b4d6b591972d6bf02913bbfd  luajit  LuaJIT b82d612fe6d4d9901e63cb9fb9d7ddd201b03180  https://github.com/LuaJIT/LuaJIT
+0385eae9a47f4573c5115f091748eff7d2b3e126d748e4d045c00eb852dca87b  dropbear  Dropbear 2026.95  https://matt.ucc.asn.au/dropbear/releases/dropbear-2026.95.tar.bz2
+14abdda1a04844dfa8816e72f28114d9c9b38e2393d582edf4bba1b9d39c88d4  dropbearkey  Dropbear 2026.95  https://matt.ucc.asn.au/dropbear/releases/dropbear-2026.95.tar.bz2
+173dc754d19c055e69f10ccc127c2e731baed25637b5f7fb84d131278656bda6  scp  Dropbear 2026.95  https://matt.ucc.asn.au/dropbear/releases/dropbear-2026.95.tar.bz2
+6cda3076a8c09b31bb1f90da614ea89e7ee194589626eeac613e522849604e47  licences/LuaJIT.txt  LuaJIT b82d612fe6d4d9901e63cb9fb9d7ddd201b03180  https://github.com/LuaJIT/LuaJIT
+a99ce657d790b761c132ee7e0de18edb437ae6361e536d991c6a12f36e770445  licences/Dropbear.txt  Dropbear 2026.95  https://matt.ucc.asn.au/dropbear/releases/dropbear-2026.95.tar.bz2
+8f196cb13afd271f5e267fd29543fc454596382ad580e7592709492843996ac8  licences/libtomcrypt.txt  part of Dropbear 2026.95  https://matt.ucc.asn.au/dropbear/releases/dropbear-2026.95.tar.bz2
+2fa64b163659f41965c9815882a8296d3d03ff546b76153e11445f9bdecf955a  licences/libtommath.txt  part of Dropbear 2026.95  https://matt.ucc.asn.au/dropbear/releases/dropbear-2026.95.tar.bz2
+e32ff4e00d9d94930537635291da39e7e612703334bf6fde8c7f1686fe8a45a2  licences/zlib.txt  zlib 1.4, built into dropbear  https://zlib.net/zlib-1.4.tar.xz

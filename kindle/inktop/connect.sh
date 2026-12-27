@@ -12,7 +12,7 @@
 # the watcher is gone, the monitor turns Remote off.
 
 SRC="${INKTOP_HOME:-/mnt/us/inktop}"
-KOREADER="${INKTOP_KOREADER:-/mnt/us/koreader}"
+KOREADER="${INKTOP_KOREADER:-/mnt/us/koreader}"        # only for use_koreaders
 # The real path, even if /tmp is a link: running programs are recognised by it.
 RUN="$(cd "${INKTOP_TMP:-/tmp}" && pwd -P)/inktop-remote" || exit 1
 FROM="$(cd "$(dirname "$0")" && pwd -P)"
@@ -23,13 +23,17 @@ POLL_SECONDS="${INKTOP_POLL_SECONDS:-3}"
 MOST_MINUTES=120                                 # the longest that Remote stays on. remote_minutes in settings.conf can make it shorter
 CHECK_SECONDS="${INKTOP_CHECK_SECONDS:-15}"         # how often each session is checked; a laptop that left is dropped after a few
 
+# What is made in $RUN is only for its owner. Our SSH server refuses a list of laptops that others could change, and files copied from the
+# Kindle's drive are open to all. The programs a laptop starts get the usual rights back, see start_sshd and login.
+USUAL_RIGHTS="$(umask)"; umask 077
 LOCK="$RUN.busy"                                 # see take_lock
 LOG="$RUN/log"
 STATE="$RUN.state"                               # stays after Remote is off, for the reason. A restart clears it
 SAVED_KEYS="$SRC/keys"
 KEY_NAME=dropbear_ed25519_host_key
 ANSWER_SECONDS="${INKTOP_ANSWER_SECONDS:-30}"
-KEY_DIR=settings/SSH                             # where KOReader's dropbear looks, below the folder it is started in
+KEY_DIR=settings/SSH                             # below $RUN. Always given to the server like this and not as a full path: then it checks the rights of
+                                                 # these folders only, and not of /tmp, which is open to all
 PATH="$PATH:/usr/sbin:/sbin"
 RESTART_HINT="Restart the Kindle: hold power about 40 seconds."
 
@@ -95,7 +99,7 @@ drive_mode() {  # has the cable made the Kindle a USB drive, or is a computer ab
 # --- Processes ---------------------------------------------------------------------------------------------------------
 
 running_from() { ls -l /proc/[0-9]*/exe 2>/dev/null | grep -F -- "-> $1" | sed 's#.*/proc/\([0-9]*\)/exe.*#\1#'; }
-our_sshd() {  # our SSH server and one process per connection. Never KOReader's own server, which runs from another folder
+our_sshd() {  # Remote's SSH server and one process per connection. Never the one in KOReader's menu, which runs from another folder
     running_from "$RUN/dropbear"
 }
 
@@ -265,10 +269,10 @@ listening_on() { netstat -ltn 2>/dev/null | grep -qF "$1:$PORT "; }
 
 start_sshd() {  # start_sshd <address> <more options>
     where="$1"; shift
-    # -s: no passwords. -E: log to our file.
+    # -s: no passwords, for KOReader's server; ours is built without them. -D: the folder with the list of laptops. -E: log to our file.
     # -K: without it a laptop that left without a goodbye counts as connected for hours, and Remote stays on.
     # -F: it would throw its messages away if it went to the background by itself, and laptops() needs them.
-    ( cd "$RUN" && exec setsid ./dropbear -F -E -s -K "$CHECK_SECONDS" -p "$where:$PORT" -P "$RUN/sshd.pid" "$@" ) < /dev/null >> "$LOG" 2>&1 &
+    ( cd "$RUN" && umask "$USUAL_RIGHTS" && exec setsid ./dropbear -F -E -s -D "$KEY_DIR" -K "$CHECK_SECONDS" -p "$where:$PORT" -P "$RUN/sshd.pid" "$@" ) < /dev/null >> "$LOG" 2>&1 &
     n=0
     until listening_on "$where" && our_sshd | grep -qx "$(listener)"; do
         n=$((n + 1)); [ $n -gt 5 ] && return 1
@@ -276,17 +280,40 @@ start_sshd() {  # start_sshd <address> <more options>
     done
 }
 
-make_host_key() {
-    # dropbear makes its key when somebody first connects. Do that here, inside the Kindle, so that the
-    # fingerprint can be shown before a laptop connects.
-    start_sshd 127.0.0.1 -R || return 1
-    HOME="$RUN" "$KOREADER/dbclient" -y -y -o BatchMode=yes -p "$PORT" root@127.0.0.1 true < /dev/null >> "$LOG" 2>&1 &
-    n=0
-    until [ -s "$RUN/$KEY_DIR/$KEY_NAME" ] || [ $n -ge 15 ]; do sleep 1; n=$((n + 1)); done
-    stop_ssh || return 1
-    rm -f "$RUN/sshd.pid"
-    [ -s "$RUN/$KEY_DIR/$KEY_NAME" ] || return 1
-    cp "$RUN/$KEY_DIR/$KEY_NAME" "$SAVED_KEYS/$KEY_NAME.new" && mv "$SAVED_KEYS/$KEY_NAME.new" "$SAVED_KEYS/$KEY_NAME" && sync
+try_server() {  # does it start and answer inside the Kindle? On 127.0.0.1, which the firewall is known to let through
+    start_sshd 127.0.0.1 -r "$KEY_DIR/$KEY_NAME" && answers 127.0.0.1; good=$?
+    stop_ssh && rm -f "$RUN/sshd.pid" && return $good
+}
+answers() { "$RUN/ui/luajit" "$RUN/ui/answers.lua" "$1" "$PORT" < /dev/null >> "$LOG" 2>&1; }
+
+keep_host_key() {  # the new one, for the next times
+    chmod 600 "$RUN/$KEY_DIR/$KEY_NAME" && cp "$RUN/$KEY_DIR/$KEY_NAME" "$SAVED_KEYS/$KEY_NAME.new" && mv "$SAVED_KEYS/$KEY_NAME.new" "$SAVED_KEYS/$KEY_NAME" && sync
+}
+make_host_key() {  # now, so that a laptop can be shown it before it connects. What the program says holds the Kindle's name, so it is not logged
+    copy_tool dropbearkey "$RUN/bin/dropbearkey" 2>> "$LOG" && "$RUN/bin/dropbearkey" -t ed25519 -f "$RUN/$KEY_DIR/$KEY_NAME" < /dev/null > /dev/null 2>&1 &&
+        [ -s "$RUN/$KEY_DIR/$KEY_NAME" ] && keep_host_key
+}
+has_host_key() { [ -s "$RUN/$KEY_DIR/$KEY_NAME" ]; }
+
+use_ours() { copy_tool dropbear "$RUN/dropbear" 2>> "$LOG" && copy_tool scp "$RUN/bin/scp" 2>> "$LOG" && { has_host_key || make_host_key; } && try_server; }
+
+# For one version: if our server does not work here and KOReader is installed, its server is used, as before version 4. This goes away
+# when ours has worked on the Kindle. Nothing else in Remote uses KOReader.
+use_koreaders() {
+    [ -f "$KOREADER/dropbear" ] || return 1
+    log "Inktop's own SSH server did not work. Trying KOReader's"
+    cp "$KOREADER/dropbear" "$RUN/dropbear.new" 2>> "$LOG" && chmod 700 "$RUN/dropbear.new" && mv "$RUN/dropbear.new" "$RUN/dropbear" &&
+        cp "$KOREADER/libs/libz.so.1" "$RUN/" 2>> "$LOG" || return 1
+    if ! has_host_key; then                          # it has no program that makes one: the server does when somebody first connects
+        start_sshd 127.0.0.1 -R || return 1
+        HOME="$RUN" "$KOREADER/dbclient" -y -y -o BatchMode=yes -p "$PORT" root@127.0.0.1 true < /dev/null >> "$LOG" 2>&1 &
+        n=0
+        until has_host_key || [ $n -ge 15 ]; do sleep 1; n=$((n + 1)); done
+        stop_ssh || return 1
+        rm -f "$RUN/sshd.pid"
+        has_host_key && keep_host_key || return 1
+    fi
+    try_server && echo koreader > "$RUN/server" && log "KOReader's SSH server is used"
 }
 
 public_key() {  # the Kindle's own, as ssh writes it
@@ -365,6 +392,11 @@ decide() {  # decide <name> <key> <code>: asks the owner, and prints once, alway
 login() {  # what the SSH server runs for every session of a laptop, in place of its command
     may_enter || { echo "Remote has turned off. Turn it on again on the Kindle." >&2; exit 1; }
     wanted="$SSH_ORIGINAL_COMMAND"; unset SSH_ORIGINAL_COMMAND
+    umask "$USUAL_RIGHTS"
+    case "$wanted" in
+        scp | "scp "*) PATH="$RUN/bin:$PATH"; export PATH ;;                  # the Kindle has none of its own
+        */sftp-server) [ -x "$wanted" ] || { echo "The Kindle has no sftp. To copy files, use scp with -O (a capital o)." >&2; exit 1; } ;;
+    esac
     [ -z "$wanted" ] && exec "${SHELL:-/bin/sh}" -l
     exec "${SHELL:-/bin/sh}" -c "$wanted"
 }
@@ -432,17 +464,16 @@ turn_on() {  # turn_on [cable]
     fi
     echo "$address" > "$RUN/address"
 
-    mkdir -p "$RUN/$KEY_DIR"
-    cp "$KOREADER/dropbear" "$KOREADER/libs/libz.so.1" "$RUN/" 2>> "$LOG" && chmod 700 "$RUN/dropbear" ||
-        fail "KOReader's SSH server was not found." "Install KOReader first."
-    cp "$KOREADER/luajit" "$RUN/ui/" 2>> "$LOG" && chmod 700 "$RUN/ui/luajit" || fail "KOReader's Lua was not found." "Install KOReader first."
+    mkdir -p "$RUN/$KEY_DIR" "$RUN/bin" && chmod 700 "$RUN/settings" "$RUN/$KEY_DIR" || fail "Its files could not be copied to /tmp. It may be full."
+    copy_tool luajit "$RUN/ui/luajit" 2>> "$LOG" || fail "One of Inktop's own programs is missing: luajit." "Install Remote again."
     mkdir -p "$SAVED_KEYS" && touch "$SAVED_LIST" && with_login "$SAVED_LIST" > "$RUN_LIST" || fail "The list of laptops could not be read."
     start_part watcher || fail "The part that watches over the time limit did not start."     # before anything is open
     if [ -e "$SAVED_KEYS/$KEY_NAME" ]; then
-        cp "$SAVED_KEYS/$KEY_NAME" "$RUN/$KEY_DIR/" || fail "The Kindle's own key could not be read."
-    else
-        make_host_key || fail "The Kindle could not make its own key."
+        cp "$SAVED_KEYS/$KEY_NAME" "$RUN/$KEY_DIR/" && chmod 600 "$RUN/$KEY_DIR/$KEY_NAME" && [ "$(public_key | wc -c)" -eq 68 ] ||
+            fail "The Kindle's own key could not be read."
     fi
+    # All of it before the cable changes
+    use_ours || use_koreaders || { has_host_key || fail "The Kindle could not make its own key."; fail "The SSH server does not work here."; }
     [ "$(public_key | wc -c)" -eq 68 ] || fail "The Kindle's own key could not be read."
 
     if [ "$1" = cable ]; then
@@ -467,7 +498,7 @@ tell_on() {
     logins_before="$logins"
     ends=""; [ "$count" = 0 ] && ends="$((quiet_since + IDLE_SECONDS))"        # in seconds since the Kindle started
     if [ "$link" = "$USB_LINK" ]; then set -- "link=cable"; else set -- "link=wifi" "wifi=$(wifi_name)"; fi
-    tell on "address=$address" "$@" "laptops=$count" "ends=$ends" "minutes=$((IDLE_SECONDS / 60))" "until=$(cat "$RUN/end")"
+    tell on "address=$address" "$@" "laptops=$count" "ends=$ends" "minutes=$((IDLE_SECONDS / 60))" "server=$(cat "$RUN/server" 2>/dev/null)" "until=$(cat "$RUN/end")"
 }
 
 monitor() {
@@ -609,14 +640,14 @@ if [ "$0" != "$RUN/connect.sh" ]; then
         fi
         if [ "$1" = off ]; then grep -qx state=off "$STATE" 2>/dev/null || tell off; release_lock; exit 0; fi         # keep the reason
         rm -rf "$RUN"
-        ( umask 077; mkdir "$RUN" ) && cp "$FROM/connect.sh" "$FROM/device.conf" "$RUN/" && mkdir "$RUN/ui" &&
-            ( [ -d "$FROM/ui" ] && cd "$FROM/ui" || cd "$FROM"; cp ask.lua approve.lua ui.lua style.lua "$RUN/ui/" ) ||
+        mkdir "$RUN" && cp "$FROM/connect.sh" "$FROM/tools.sh" "$FROM/device.conf" "$RUN/" && mkdir "$RUN/ui" &&
+            ( [ -d "$FROM/ui" ] && cd "$FROM/ui" || cd "$FROM"; cp ask.lua answers.lua approve.lua ui.lua style.lua "$RUN/ui/" ) ||
             { tell problem "reason=Its files could not be copied to /tmp. It may be full." "hint=$RESTART_HINT"; rm -rf "$RUN"; release_lock; exit 1; }
     fi
-    exec sh "$RUN/connect.sh" "$@"
+    umask "$USUAL_RIGHTS"; exec sh "$RUN/connect.sh" "$@"
 fi
 
-. "$RUN/device.conf"
+. "$RUN/device.conf"; . "$RUN/tools.sh"
 [ "$1" = monitor ] && monitor
 [ "$1" = watcher ] && watcher
 trap release_lock EXIT

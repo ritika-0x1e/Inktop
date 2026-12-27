@@ -4,10 +4,10 @@
 # DontUseFBInk
 # One window with a Close button, to measure it. Changes no settings. The numbers go to /tmp/inktop-window.log.
 # Never installed. To use it: copy this to documents/ and window-test.lua to inktop/ui/ on the drive. Uninstalling removes both.
-# Runs from a copy in /tmp: that leaves /mnt/us free for the laptop, and keeps KOReader's own libraries out of the window.
+# Runs from a copy in /tmp: that leaves /mnt/us free for the laptop.
 START="$(cut -d' ' -f1 /proc/uptime)"
 T=/tmp/inktop-ui
-mkdir -p "$T" && cp /mnt/us/koreader/luajit /mnt/us/inktop/ui/*.lua "$T/" || exit 1
+mkdir -p "$T" && cp /mnt/us/inktop/tools/luajit /mnt/us/inktop/ui/*.lua "$T/" || exit 1
 chmod 700 "$T/luajit"
 cd /
 export DISPLAY=:0

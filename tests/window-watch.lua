@@ -1,7 +1,7 @@
 -- For the first-window test: notes when the Kindle's screen changes and when it is touched.
--- Run from the laptop, nothing is copied: ssh inktop-kindle '/mnt/us/koreader/luajit - 60' < tests/window-watch.lua
+-- Run from the laptop, nothing is copied: ssh inktop-kindle '/mnt/us/inktop/tools/luajit - 60' < tests/window-watch.lua
 -- Watching the screen takes about 40% of the Kindle's processor and slows what it measures. To time a tap, watch touches only:
---   ssh inktop-kindle '/mnt/us/koreader/luajit - 60 touches' < tests/window-watch.lua
+--   ssh inktop-kindle '/mnt/us/inktop/tools/luajit - 60 touches' < tests/window-watch.lua
 -- Only checksums of screen rows are compared. No picture is kept or sent.
 local ffi = require("ffi")
 local touches_only = arg[2] == "touches"

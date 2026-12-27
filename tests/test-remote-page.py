@@ -294,6 +294,10 @@ def cable():
     picture("off-cable")
     press("Turn on")
     ok("cable: Turn on uses it", wait(lambda: asked()[n:] == ["on", "cable"]))
+    on(server="koreader")
+    ok("it says when KOReader's server is used", wait(lambda: shows("Remote is on", "Remote uses KOReader's")))
+    on(server="")
+    ok("and only then", wait(lambda: not shows("KOReader"))  and shows("Remote is on"))
     on(link="cable", wifi="", address="192.168.15.244")
     ok("cable: on, with its own command", wait(lambda: shows("./laptop/connect.sh cable", "Connect over\tUSB cable", "Plug the cable in")) and fits())
     picture("on-cable")
@@ -387,8 +391,8 @@ try:
     os.environ.update(DISPLAY=kindle_screen.SCREEN, INKTOP_UI_TRACE=HERE + "/ui-trace.lua", INKTOP_UI_TRACE_TO=T + "/trace")
     if not LIVE:
         shutil.copytree(HERE + "/../kindle/inktop", T + "/inktop")
-        os.makedirs(T + "/koreader"); os.mkdir(TMP)
-        shutil.copy(LUA, T + "/koreader/luajit")
+        os.makedirs(T + "/inktop/tools"); os.mkdir(TMP)
+        shutil.copy(LUA, T + "/inktop/tools/luajit")
         with open(T + "/inktop/connect.sh", "w") as f:
             f.write('#!/bin/sh\ncase "$1" in wifi) cat "%s/wifi" ;; *) for a; do echo "$a"; done >> "%s/asked" ;; esac\n' % (T, T))
         os.environ.update(INKTOP_HOME=T + "/inktop", INKTOP_KOREADER=T + "/koreader", INKTOP_TMP=TMP)

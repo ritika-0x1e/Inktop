@@ -4,10 +4,11 @@
 # Usage: ./install-home.sh /path/to/the/Kindle/drive
 . "$(dirname "$0")/parts.sh"
 check_drive "$1"
-needs_koreader
+check_tools
 for part in home files browser dashboard commands; do        # they share files, so all of them get the same version
     if [ "$part" = home ] || installed "$part"; then install_part "$part"; fi
 done
+install_tools
 old_items update
 
 conf="$DRIVE/inktop/settings.conf"
@@ -15,8 +16,8 @@ conf="$DRIVE/inktop/settings.conf"
 # Inktop's settings. Updates never change this file.
 # clock_style: bold, dots, dial or classic. Easier in System on the Kindle
 clock_style=bold
-# reader: what the tile Read opens, koreader or verso. If it is missing, the other opens
-reader=koreader
+# reader: what the tile Read opens: amazon, koreader or verso. Easier in System on the Kindle
+reader=amazon
 # wallpaper: a file name in inktop/wallpapers. Empty: a plain page
 wallpaper=
 # The place for the weather, one decimal is enough. Empty: no weather. Easier in System on the Kindle

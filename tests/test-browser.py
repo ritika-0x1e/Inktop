@@ -148,7 +148,7 @@ def fetch(address, kind="page", env=None, before=()):
         if os.path.exists(out + e): os.remove(out + e)
     run = T + "/run"
     if not os.path.isdir(run):
-        subprocess.run(["sh", "-c", '. "$INKTOP_HOME/lib/common.sh"; copy_part "$0" browser', run], check=True)
+        subprocess.run(["sh", "-c", '. "$INKTOP_HOME/tools.sh"; . "$INKTOP_HOME/lib/common.sh"; copy_part "$0" browser', run], check=True)
     r = subprocess.run(list(before) + [run + "/luajit", run + "/fetch.lua", address, out, kind], env=dict(os.environ, **(env or {})), capture_output=True, text=True, timeout=60)
     info = read(out + ".info.new").split("\n") + ["", "", ""]
     return r.returncode, info[2], read(out + ".new")

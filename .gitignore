@@ -17,3 +17,6 @@ __pycache__/
 
 # Wallpapers stay on this laptop and the Kindle
 /wallpapers/
+
+# Programs built by laptop/build-tools.sh and tests/build-dropbear.sh
+/tools/

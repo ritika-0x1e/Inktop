@@ -176,7 +176,7 @@ def shot_dashboard():
 
 def shot_note():
     for m in both():
-        subprocess.run(["sh", "-c", '. "$INKTOP_HOME/lib/common.sh"; copy_part "$0" files', T + "/run"], check=True)
+        subprocess.run(["sh", "-c", '. "$INKTOP_HOME/tools.sh"; . "$INKTOP_HOME/lib/common.sh"; copy_part "$0" files', T + "/run"], check=True)
         os.path.exists(T + "/trace.drawn") and os.remove(T + "/trace.drawn")
         p = subprocess.Popen([T + "/run/luajit", T + "/run/note.lua", "The drive is in use", "A computer has the Kindle's drive. Eject it there, then try again."]); wait(lambda: os.path.exists(T + "/trace.drawn"), 6); ks.shrink(); time.sleep(0.8); keep("message"); p.kill(); p.wait()
 

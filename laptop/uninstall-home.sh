@@ -8,6 +8,7 @@ for list in "$DRIVE"/inktop/parts/*.txt; do
 done
 ask "Is the home closed? If not, eject, unplug, tap Kindle home, or restart the Kindle, and come back." || stop "Nothing was removed."
 uninstall_part home
+remove_tools
 old_items
 rm -f "${DRIVE:?}/inktop/home.log" "${DRIVE:?}/inktop/home.log.new"
 if [ -f "$DRIVE/inktop/settings.conf" ]; then

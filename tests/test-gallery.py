@@ -143,7 +143,8 @@ def part_work():
 
 
 def part_many():                                # a full drive: 400 pictures, and /tmp stays small
-    for n in range(400): photo(PICS + "/%d/p%03d.png" % (n % 7, n), NOW - 3600 * 7 * n, size=(60, 80), colour=n % 250)
+    noon = day(time.strftime("%Y-%m-%d 12:00", time.localtime(NOW - 86400)))          # a set hour: how many fit on a page depends on how the days fall
+    for n in range(400): photo(PICS + "/%d/p%03d.png" % (n % 7, n), noon - 3600 * 7 * n, size=(60, 80), colour=n % 250)
     p = tf.start("gallery"); ok("400 pictures", wait(lambda: len(photos()) >= 5, 10)); seen = list(photos()); start = time.time()
     folder = TMP + "/inktop-app-gallery"
     for _ in range(14): press("Next", 0.65); time.sleep(0.25); wait(lambda: all(tile(n)[2] != "nil" for n in photos()), 6); seen += photos()
@@ -194,7 +195,7 @@ def part_find():
 
 
 def part_answers():                             # what may come through from the site, without a screen
-    run = T + "/run"; subprocess.run(["sh", "-c", '. "$INKTOP_HOME/lib/common.sh"; copy_part "$0" gallery', run], check=True)
+    run = T + "/run"; subprocess.run(["sh", "-c", '. "$INKTOP_HOME/tools.sh"; . "$INKTOP_HOME/lib/common.sh"; copy_part "$0" gallery', run], check=True)
     def lines(data):
         write(T + "/a", data if isinstance(data, str) else json.dumps(data)); r = subprocess.run([run + "/luajit", run + "/read-json.lua", T + "/a", T + "/b", "wallpapers", "walls.test"], capture_output=True, text=True); return r.returncode, read(T + "/b.new").splitlines()
     good = lambda **m: lines({"data": [result(1, **m)], "meta": {"last_page": 3}})

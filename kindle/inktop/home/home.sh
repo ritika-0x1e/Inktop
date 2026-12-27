@@ -7,7 +7,7 @@
 # Once open, it comes back after every app, until the tile Kindle is tapped: front.lua. After a crash it starts again, once in ten minutes.
 # A file named DESKTOP_OFF at the top of the drive keeps it from starting, also after a crash, and ends it the next time it would come back.
 cd "$(dirname "$0")" || exit 1
-if [ -f ./common.sh ]; then . ./common.sh; else . ../lib/common.sh; fi       # the running copy has everything in one folder
+if [ -f ./common.sh ]; then . ./tools.sh; . ./common.sh; else . ../tools.sh; . ../lib/common.sh; fi       # the running copy has everything in one folder
 RUN="$TMP/inktop-home"
 LOCK="$TMP/inktop-home.lock"                 # holds the number of the one process that may touch $RUN: first "open", then "run"
 LOG="$TMP/inktop-home.log"
@@ -66,7 +66,7 @@ open)
     rm -rf "$RUN"; mkdir "$RUN" 2>/dev/null || { clean_up; exit 1; }
     tested_device || { clean_up; note "Not tested here" "This Kindle or its firmware has not been tested with Inktop. Nothing was changed."; exit 1; }
     if drive_taken; then clean_up; exit 1; fi
-    copy_part "$RUN" home || { clean_up; note "Inktop" "Could not copy the home's files. Is KOReader installed, and is there space in /tmp?"; exit 1; }
+    copy_part "$RUN" home || { clean_up; note "Inktop" "Could not copy the home's files. Is there space in /tmp? If so, install Inktop again."; exit 1; }
     # The library's launcher stays in front until this script ends, so the home goes on by itself.
     cd / || { clean_up; exit 1; }
     setsid sh "$RUN/home.sh" run < /dev/null > /dev/null 2>&1 &

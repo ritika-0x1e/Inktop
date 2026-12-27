@@ -9,32 +9,49 @@ run() { script="$1"; printf "$2" | $SH "laptop/$script" "$K" > "$T/out" 2>&1; }
 files() { (cd "$K" && find . -type f | sort); }
 fresh() {  # a new, empty drive each time
     n=$((n + 1)); K="$T/My Kindle $n"
-    mkdir -p "$K/documents" "$K/system" "$K/koreader"; echo book > "$K/documents/book.txt"; echo x > "$K/koreader/luajit"; echo x > "$K/koreader/dropbear"
+    mkdir -p "$K/documents" "$K/system"; echo book > "$K/documents/book.txt"
+    [ -z "$INKTOP_TEST_KOREADER" ] || { mkdir "$K/koreader"; echo x > "$K/koreader/luajit"; echo x > "$K/koreader/dropbear"; }
 }
+# Stand-ins for Inktop's own programs, with a list of their own
+export INKTOP_TOOLS_FROM="$T/tools" INKTOP_TOOLS_LIST="$T/tools.txt"
+mkdir -p "$T/tools/licences"; for f in luajit dropbear dropbearkey scp licences/LuaJIT.txt; do echo "$f" > "$T/tools/$f"; done
+{ echo "# a list"; ( cd "$T/tools" && sha256sum luajit dropbear dropbearkey scp licences/LuaJIT.txt ) | sed 's/$/  Something 1  https:\/\/example.org/'; } > "$T/tools.txt"
+own() { [ -z "$(cd "$T/tools" && find . -type f | while IFS= read -r f; do cmp -s "$f" "$K/inktop/tools/$f" || echo "$f"; done)" ] && cmp -s "$T/tools.txt" "$K/inktop/tools/list.txt"; }
 
 for f in kindle/inktop/parts/*.txt; do
     p="$(basename "$f" .txt)"
     missing="$(while IFS= read -r l; do [ -f "kindle/$l" ] || [ -f "docs/design/icons/${l##*/}" ] || echo "$l"; done < "$f")"
     [ -z "$missing" ]; ok "every file in the list of $p exists $missing" $?
 done
-unlisted="$(cd kindle && find inktop documents -type f | grep -v -e '^inktop/parts/' -e 'inktop/connect.sh' -e 'inktop/ui/\(open.sh\|remote.lua\|ask.lua\|approve.lua\)' -e 'documents/Connect.sh' |
+unlisted="$(cd kindle && find inktop documents -type f | grep -v -e '^inktop/parts/' -e 'inktop/connect.sh' -e 'inktop/ui/\(open.sh\|remote.lua\|ask.lua\|answers.lua\|approve.lua\)' -e 'documents/Connect.sh' |
     while IFS= read -r f; do grep -qxF -- "$f" inktop/parts/*.txt || echo "$f"; done)"
 [ -z "$unlisted" ]; ok "every file belongs to a part $unlisted" $?
 
-fresh; mv "$K/koreader/luajit" "$T/lua"; before="$(files)"; run install-home.sh ""
-[ $? != 0 ] && [ "$(files)" = "$before" ]; ok "without KOReader nothing is copied" $?
-mv "$T/lua" "$K/koreader/luajit"; before="$(files)"
+left="$(grep -rnil koreader kindle laptop | sort | tr "\n" " ")"
+want="kindle/inktop/connect.sh kindle/inktop/dashboard/data.lua kindle/inktop/dashboard/draw-dashboard.lua kindle/inktop/device.conf kindle/inktop/home/front.lua kindle/inktop/home/home.lua kindle/inktop/lib/fs.lua kindle/inktop/lib/kindle.lua kindle/inktop/lib/readers.lua kindle/inktop/ui/remote.lua laptop/build-tools.sh laptop/install-home.sh "
+[ "$left" = "$want" ]; ok "KOReader is named only where it is a reader, in the fallback, and as the maker of the compiler $left" $?
+[ -z "$(grep -rnE "koreader/(luajit|dropbear|dbclient|libs)" kindle laptop | grep -v "^kindle/inktop/connect.sh:")" ] && [ "$(grep -c '\$KOREADER/' kindle/inktop/connect.sh)" = 4 ]; ok "its programs only in Remote's fallback" $?
+
+fresh; before="$(files)"
+for p in luajit licences/LuaJIT.txt; do
+    mv "$T/tools/$p" "$T/away"; run install-home.sh ""; [ $? != 0 ] && [ "$(files)" = "$before" ] && grep -q "$p is missing.*build-tools.sh" "$T/out"; ok "without our $p nothing is copied" $?
+    echo other > "$T/tools/$p"; for i in home remote; do run install-$i.sh ""; [ $? != 0 ] && [ "$(files)" = "$before" ] && grep -q "checksum differs" "$T/out"; ok "nor with another $p: $i" $?; done
+    mv "$T/away" "$T/tools/$p"
+done
 $SH laptop/install-home.sh "$T" > "$T/out" 2>&1; [ $? != 0 ]; ok "another folder is refused" $?
 $SH laptop/uninstall-home.sh "" > "$T/out" 2>&1; [ $? != 0 ]; ok "and so is no folder at all" $?
 run install-home.sh "52.5234, 13.4055\n"; ok "the home installs" $?
+own; ok "with our own programs, their licences and the list" $?
+grep -qx reader=amazon "$K/inktop/settings.conf"; ok "a new install reads with Amazon's reader" $?
 grep -qx latitude=52.5 "$K/inktop/settings.conf" && grep -qx longitude=13.4 "$K/inktop/settings.conf"; ok "the place is rounded" $?
 ! grep -q takeover "$K/inktop/settings.conf" && [ ! -e "$K/documents/Inktop Takeover.sh" ]; ok "there is no switch for coming back any more" $?
 [ -f "$K/inktop/icons/read.svg" ] && [ -f "$K/documents/Inktop.sh" ] && [ -f "$K/inktop/fonts/OFL.txt" ]; ok "pictures, the font with its licence, and the library item are there" $?
 [ ! -f "$K/inktop/connect.sh" ] && [ ! -f "$K/documents/Connect.sh" ]; ok "Remote is not installed by it" $?
 echo mine > "$K/inktop/apps/mine.app"; echo changed > "$K/inktop/apps/read.app"; echo old > "$K/inktop/lib/old.lua"; echo x > "$K/outside"
 printf 'inktop/lib/old.lua\n../outside\noutside\ninktop/../outside\n' >> "$K/inktop/parts/home.txt"
+sed 's/^reader=.*/reader=koreader/' "$K/inktop/settings.conf" > "$T/c"; cp "$T/c" "$K/inktop/settings.conf"; echo old > "$K/inktop/tools/luajit"
 printf 'takeover=on\ncells=read:1.1\n' >> "$K/inktop/settings.conf"; kept="$(cat "$K/inktop/settings.conf")"
-run install-home.sh ""; ok "installing again updates" $?
+run install-home.sh ""; ok "installing again updates" $?; own; ok "our programs too" $?
 [ "$(cat "$K/inktop/settings.conf")" = "$kept" ] && [ "$(cat "$K/inktop/apps/mine.app")" = mine ] && grep -q name=Read "$K/inktop/apps/read.app"; ok "settings and own app files stay" $?
 [ ! -e "$K/inktop/lib/old.lua" ] && [ -e "$K/outside" ]; ok "files of the old version go, and nothing outside" $?
 run uninstall-home.sh "n\n"; [ -f "$K/documents/Inktop.sh" ]; ok "uninstalling asks first" $?
@@ -45,9 +62,9 @@ fresh; before="$(files)"; run install-home.sh "\n"; run uninstall-home.sh "y\ny\
 run install-home.sh "north 5\n"; grep -qx latitude= "$K/inktop/settings.conf"; ok "a place that makes no sense is left out" $?
 run install-remote.sh ""; ok "Remote installs next to it" $?
 run uninstall-home.sh "y\ny\ny\n"
-[ -f "$K/inktop/ui/ui.lua" ] && [ -f "$K/inktop/device.conf" ] && [ -f "$K/inktop/connect.sh" ] && [ ! -e "$K/inktop/home" ]; ok "uninstalling the home leaves Remote whole" $?
+[ -f "$K/inktop/ui/ui.lua" ] && [ -f "$K/inktop/device.conf" ] && [ -f "$K/inktop/connect.sh" ] && [ ! -e "$K/inktop/home" ] && [ -f "$K/inktop/tools.sh" ] && own; ok "uninstalling the home leaves Remote whole" $?
 run install-home.sh "\n"; run uninstall-remote.sh "y\ny\n"
-[ -f "$K/inktop/ui/ui.lua" ] && [ -f "$K/inktop/device.conf" ] && [ ! -e "$K/inktop/connect.sh" ]; ok "uninstalling Remote leaves the home whole" $?
+[ -f "$K/inktop/ui/ui.lua" ] && [ -f "$K/inktop/device.conf" ] && [ ! -e "$K/inktop/connect.sh" ] && [ -f "$K/inktop/tools.sh" ] && own; ok "uninstalling Remote leaves the home whole" $?
 run uninstall-home.sh "y\ny\ny\n"; [ "$(files)" = "$before" ]; ok "and after both nothing is left" $?
 
 # The parts that need the home

@@ -5,9 +5,8 @@
 #   ./connect.sh                       connect as the last time
 #   ./connect.sh 192.0.2.10 free -m    run one command there. The address can be left out here too
 # The first time, the Kindle asks whether this laptop is allowed. Both show a code to compare.
-# After that, scp and sftp work with the same settings:
-#   scp -F ~/.ssh/inktop_config picture.png inktop:/mnt/us/
-#   sftp -F ~/.ssh/inktop_config inktop
+# After that, scp works with the same settings. The -O is needed: the Kindle has no sftp, which newer versions of scp use without it.
+#   scp -O -F ~/.ssh/inktop_config picture.png inktop:/mnt/us/
 # For plain "ssh inktop-kindle", put this line at the top of ~/.ssh/config:
 #   Include ~/.ssh/inktop_config
 

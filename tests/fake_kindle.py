@@ -187,6 +187,12 @@ def serve(answer, name):                        # a small web server that our pr
     return asked
 
 
+def add_koreader():                             # the reader. Its other programs are there but do not work: nothing of ours may start them
+    write(US + "/koreader/koreader.sh", '#!/bin/sh\necho "koreader $*" >> "%s/opened"\n' % T, 0o755)
+    for name in ("luajit", "dropbear", "dbclient"):
+        write(US + "/koreader/" + name, '#!/bin/sh\necho "koreader\'s %s was started" >> "%s/opened"\nexit 1\n' % (name, T), 0o755)
+
+
 def install():                                  # all of Inktop, or only the files in the list of the part ONLY
     shutil.copytree(ROOT + "/kindle/inktop", IK)
     if ONLY:
@@ -199,7 +205,10 @@ def install():                                  # all of Inktop, or only the fil
         shutil.copy(ROOT + "/docs/design/icons/" + f, IK + "/icons/")
     for f in os.listdir(IK + "/apps"):          # the same app files, but this folder's programs
         write(IK + "/apps/" + f, read(IK + "/apps/" + f).replace("/mnt/us", US).replace("/var/local/kmc", T + "/kmc"))
-    write(US + "/koreader/koreader.sh", '#!/bin/sh\necho "koreader $*" >> "%s/opened"\n' % T, 0o755)
+    os.makedirs(IK + "/tools", exist_ok=True)
+    shutil.copy(LUA, IK + "/tools/luajit")
+    if os.environ.get("INKTOP_TEST_KOREADER"):
+        add_koreader()
     write(T + "/kmc/bin/kpm", '#!/bin/sh\necho "kpm $*" >> "%s/opened"\n' % T, 0o755)
 
 
@@ -211,8 +220,6 @@ def setup(parts=True):
     os.makedirs(TMP); os.makedirs(US + "/documents"); os.makedirs(US + "/system")
     if parts:
         install()
-    os.makedirs(US + "/koreader", exist_ok=True)
-    shutil.copy(LUA, US + "/koreader/luajit")
     stub("lipc-wait-event", 'exec tail ---disable-inotify -n 0 -s 0.05 -f "%s/ev.${4#com.lab126.}"' % T)
     stub("lipc-get-prop", 'cat "%s/prop.$2" 2>/dev/null' % T)
     stub("lipc-set-prop", 'echo "$*" >> "%s/set"' % T)

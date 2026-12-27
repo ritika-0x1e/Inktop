@@ -4,7 +4,6 @@
 #   run.sh stop     end it, also over SSH
 # It runs from a copy in /tmp and changes nothing of Amazon's. A restart of the Kindle ends it.
 SRC="${INKTOP_HOME:-/mnt/us/inktop}"
-KOREADER="${INKTOP_KOREADER:-/mnt/us/koreader}"
 TMP="$(cd "${INKTOP_TMP:-/tmp}" && pwd -P)" || exit 1
 ROOT="${INKTOP_ROOT:-}"
 RUN="$TMP/inktop-takeover"
@@ -20,9 +19,9 @@ case "$1" in
 start)
     if running; then say resume; exit; fi
     rm -rf "$RUN"; mkdir -p "$RUN" || exit 1
-    cp "$KOREADER/luajit" "$SRC/device.conf" "$SRC/ui/ui.lua" "$SRC/ui/style.lua" "$SRC/takeover/run.sh" \
+    . "$SRC/tools.sh"
+    copy_tool luajit "$RUN/luajit" && cp "$SRC/device.conf" "$SRC/ui/ui.lua" "$SRC/ui/style.lua" "$SRC/takeover/run.sh" \
         "$SRC/takeover/takeover.lua" "$SRC/takeover/apps.txt" "$RUN/" || exit 1
-    chmod 700 "$RUN/luajit"
     cd / && setsid sh "$RUN/run.sh" run < /dev/null > /dev/null 2>&1 &
     ;;
 run)

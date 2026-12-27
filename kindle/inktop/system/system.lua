@@ -60,11 +60,14 @@ local function opens(part) return function() note = nil; kindle.start({ "sh", ki
 -- The rows ---------------------------------------------------------------------------------------------------------------------
 local function to_clock() note = nil; clocks.prepare(); show(clocks) end
 local function to_place() note = nil; place.new(ui, { icon = PLACE, change = change, show = show, done = function(said) open(); note = said; change() end }) end
-local function next_reader()                 -- there are two, so a tap changes to the other one
-    local now = readers.chosen(kindle.settings())
-    for _, r in ipairs(readers.installed()) do
-        if r.id ~= now.id then
-            if kindle.set("reader", r.id) then note = "Read now opens " .. r.name; kindle.tell_home("reload") else note = "Not saved. Does a computer have the Kindle's drive?" end
+local function next_reader()                 -- a tap changes to the next one that is there
+    local now, all = readers.chosen(kindle.settings()), readers.installed()
+    for i, r in ipairs(all) do
+        if r.id == now.id then
+            local new = all[i % #all + 1]
+            if #all == 1 then note = "No other reader is here"
+            elseif kindle.set("reader", new.id) then note = "Read now opens " .. new.name; kindle.tell_home("reload")
+            else note = "Not saved. Does a computer have the Kindle's drive?" end
             break
         end
     end
@@ -98,7 +101,7 @@ system = { compose = function(w, width, height)
     local function row(label, value, fn) rows[#rows + 1] = { label = label, note = value, fn = fn } end
     row("Clock", clock.names[clock.style(settings)], to_clock)
     row("Weather place", place.words(settings) or "Not set", to_place)
-    if #readers.installed() > 1 then row("Reader", readers.chosen(settings).name, next_reader) end
+    row("Reader", readers.chosen(settings).name, next_reader)
     if kindle.exists(kindle.home .. "/dashboard/dashboard.lua") then row("Dashboard", "Preview", to_dashboard) end
     if kindle.exists(kindle.home .. "/saved/saved.lua") then row("Commands", nil, to_commands) end
     row("Reset icon layout", nil, reset)

@@ -1,6 +1,7 @@
 #!/bin/sh
 # Opens one of Inktop's screens as a program of its own: app.sh <part> [words for it]
 # Stays until the screen is closed. What goes wrong is written to /tmp/inktop-<part>.log.
+. "$(dirname "$0")/tools.sh"
 . "$(dirname "$0")/lib/common.sh"
 part="$1"; shift
 case "$part" in ""|*[!a-z]*) echo "Usage: $0 <part>"; exit 1 ;; esac

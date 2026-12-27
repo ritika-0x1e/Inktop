@@ -37,6 +37,7 @@ inktop/lib/json.lua
 inktop/lib/read-json.lua
 documents/Inktop.sh
 inktop/app.sh
+inktop/tools.sh
 inktop/device.conf
 inktop/version
 inktop/ui/ui.lua

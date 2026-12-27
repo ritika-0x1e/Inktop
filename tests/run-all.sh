@@ -1,5 +1,6 @@
 #!/bin/sh
-# Runs every test, side by side, and says what failed. Needs INKTOP_TEST_LUAJIT and INKTOP_TEST_DROPBEAR; see the tests themselves.
+# Runs every test, side by side, and says what failed. Needs INKTOP_TEST_LUAJIT and tools/laptop/, and INKTOP_TEST_DROPBEAR for Remote's
+# fallback; see the tests themselves. The pretended Kindle has no KOReader. With INKTOP_TEST_KOREADER=1 it has: run it both ways.
 # Usage: tests/run-all.sh [folder for the results]
 cd "$(dirname "$0")/.." || exit 1
 OUT="${1:-$(mktemp -d)}"; mkdir -p "$OUT" || exit 1; bad=0; jobs=""

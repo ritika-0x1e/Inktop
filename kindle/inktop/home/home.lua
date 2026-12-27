@@ -67,8 +67,8 @@ local function watch_app(b)                  -- a reader has no window that coul
     end
     ui.after(500, function() watch_app(b) end)
 end
-local function amazon_home()
-    log("Kindle home was tapped")
+local function amazon_home(why)
+    log("%s was tapped", why)
     kindle.start({ "lipc-set-prop", "com.lab126.appmgrd", "start", "app://" .. OPENER })
     ahead.pause()
     -- Amazon's home may still count as the app in front. Then opening it changes nothing, so also step aside.
@@ -77,14 +77,24 @@ end
 local function open_app(a, item)
     busy = { item = item, name = a.name, at = now() }
     ahead.other_app()                        -- or we would come back over the app that is just opening
-    if a.run == "@kindle-home" then return amazon_home() end
+    if a.run == "@kindle-home" then return amazon_home("Kindle home") end
+    local reader, missing
+    if a.run == "@reader" then
+        reader, missing = readers.chosen(settings)
+        if not reader.argv then              -- Amazon's: its books are in its library, and we stay away until Inktop is tapped
+            if not missing then return amazon_home("Read, Amazon's reader,") end
+            -- Amazon's home would cover a note, so the note comes first
+            rest(); log("the reader %s is not there", missing)
+            popup = ui.popup("Read opens Amazon's reader", 520)
+            popup:text(missing .. " is chosen as the reader, but it is not on this Kindle. You can choose another one in System.")
+            popup:button("Cancel", function() popup:close() end)
+            popup:main("Open", function() popup:close(); amazon_home("Read, Amazon's reader,") end)
+            return popup:show()
+        end
+    end
     if kindle.drive_taken() then rest(); return problem("The drive is in use", "A computer has the Kindle's drive. Eject it there, then try again.") end
     local argv = a.argv or { "sh", "-c", a.run }
-    if a.run == "@reader" then
-        local r = readers.chosen(settings)
-        if not r then rest(); return problem("There is no reader", "Neither KOReader nor Verso is on this Kindle.") end
-        argv, busy.name = r.argv, r.name
-    end
+    if reader then argv, busy.name = reader.argv, reader.name end
     log("opens %s", busy.name)
     local b = busy
     local pid = kindle.start(argv, function(code)

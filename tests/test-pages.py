@@ -235,7 +235,7 @@ def part_time():
         p, q = start(name, INKTOP_OPENED_BY=by); time.sleep(1.5)
         w = cover(); time.sleep(1.5)
         least = 1e9
-        for _ in range(4):                      # what is repeated shows every time; what only comes late, on a busy computer, does not
+        for _ in range(8):                      # what is repeated shows every time; what only comes late, on a busy computer, does not
             a = used(q); time.sleep(3); least = min(least, used(q) - a)
             if least < 0.3:
                 break

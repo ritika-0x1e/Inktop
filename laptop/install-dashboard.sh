@@ -3,7 +3,6 @@
 # Usage: ./install-dashboard.sh /path/to/the/Kindle/drive
 . "$(dirname "$0")/parts.sh"
 check_drive "$1"
-needs_koreader
 needs_home
 install_part dashboard
 sync

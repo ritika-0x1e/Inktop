@@ -238,22 +238,34 @@ def part_apps():
     ok("the app that was started goes on", processes("sleep 30") != []); home("off")
 
 
-def part_read():                                # the tile Read, with both readers, one of them and none
+def part_read():                                # the tile Read: Amazon's reader, KOReader and Verso, there or not
+    shutil.rmtree(US + "/koreader", ignore_errors=True)
     VERSO = US + "/verso/verso.sh"
     def reads(what, expect):
         write(T + "/opened"); home(); opened(); press("read.app")
         ok(what, wait(lambda: expect in read(T + "/opened"), 3) and read(T + "/opened").count("\n") == 1)
         koreader(True); ok("  and it counts as open, though it has no window", wait(lambda: "is in front, without a window" in read(LOG)[opened_at:], 3)); koreader(False); time.sleep(0.5)
         home("off")
-    settings(); reads("KOReader alone: Read starts it with --asap", "koreader --asap")
-    settings(reader="verso"); reads("Verso is chosen but not there: KOReader opens", "koreader --asap")
+    def amazons(what, note=None):               # note: what a note says before
+        write(T + "/opened"); home(); opened(); ok(what + ": the tile is there", shows("read.app")); m = mark(); before = len(calls()); press("read.app")
+        if note:
+            ok("  a note says why", wait(lambda: all(any(w in str(l) for l in popup_trace()) for w in ("Read opens Amazon's reader", note)), 3) and len(calls()) == before)
+            press_popup("Cancel"); time.sleep(0.5); ok("  Cancel opens nothing", page_shows() and len(calls()) == before)
+            os.remove(T + "/trace.popup"); press("read.app"); wait(lambda: os.path.exists(T + "/trace.popup"), 3); press_popup("Open"); time.sleep(0.5); os.remove(T + "/trace.popup")
+        ok("  Amazon's home is asked for", wait(lambda: "app://com.lab126.booklet.home" in calls()[before:], 3) and read(T + "/opened") == "")
+        ok("  and the home steps aside", wait(lambda: not page_shows(), 3) and os.path.exists(TMP + "/inktop-home/paused")); app(AMAZON); time.sleep(3)
+        ok("  and stays away when Amazon's home has opened", not page_shows() and since(m, "paused") and raises(m) == 0)
+        home(); ok("  until Inktop is tapped", wait(page_shows, 4)); home("off")
+    settings(); amazons("no choice and no reader")
+    settings(reader="amazon"); amazons("Amazon's reader is chosen")
+    settings(reader="koreader"); amazons("KOReader is chosen but not there", "KOReader is chosen")
+    settings(reader="rubbish"); amazons("a choice that means nothing", '"rubbish" is chosen')
+    fk.add_koreader()
+    settings(reader="koreader"); reads("KOReader is chosen and there: it starts with --asap", "koreader --asap")
+    settings(reader="verso"); amazons("Verso is chosen but not there, though KOReader is", "Verso is chosen")
     write(VERSO, '#!/bin/sh\necho "verso $*" >> "%s/opened"\n' % T, 0o755)
     reads("Verso is chosen and there", "verso ")
-    settings(); reads("both and no choice: KOReader", "koreader --asap")
-    settings(reader="rubbish"); reads("a choice that means nothing: KOReader", "koreader --asap")
-    os.remove(US + "/koreader/koreader.sh")
-    settings(reader="koreader"); reads("KOReader is chosen but gone: Verso opens", "verso ")
-    os.remove(VERSO); home(); opened(); ok("without a reader there is no tile", not shows("read.app")); home("off")
+    settings(); amazons("all of them and no choice")
 
 
 def part_many():
@@ -364,6 +376,7 @@ def conf(name):
 
 
 def part_system():
+    shutil.rmtree(US + "/koreader", ignore_errors=True)         # it comes later, see the row Reader
     logs.append(TMP + "/inktop-system.log")
     write(IK + "/dashboard/dashboard.lua", ""); write(IK + "/saved/saved.lua", "")
     settings(takeover="off"); p = screen(); fk.picture("system")
@@ -371,7 +384,7 @@ def part_system():
     ok("battery, free memory and free space on top", shows("Battery|87%|", "Free memory|210 MB|of 490 MB", "Free space|"))
     ok("space as df says", abs(float(read(T + "/trace").split("Free space|")[1].split()[0]) - int(df[3]) / 1048576) < 1)      # other programs write meanwhile
     rows = [l[1].split("|")[1] for l in trace() if l[1].startswith("row|")]
-    ok("the rows, without Reader while there is only one: %s" % rows, rows == ["Clock", "Weather place", "Dashboard", "Commands", "Reset icon layout", "About Inktop"])
+    ok("the rows: %s" % rows, rows == ["Clock", "Weather place", "Reader", "Dashboard", "Commands", "Reset icon layout", "About Inktop"])
     ok("nothing about dark mode or a takeover", "ark" not in read(T + "/trace") and "ake" not in read(T + "/trace"))
     write(T + "/prop.isCharging", "1\n"); press("Refresh"); ok("Refresh reads again", wait(lambda: shows("87%|charging"), 3))
     computer(True); press("Refresh", 0.8); ok("the drive is left alone while a computer has it", wait(lambda: shows("a computer has it"), 3)); computer(False)
@@ -381,8 +394,8 @@ def part_system():
     ok("Back leads to System", wait(lambda: shows("Reset icon layout"), 3)); press("Close", 0.8); ok("Close closes it", wait(lambda: not processes("system.lua"), 3)); p.wait(3)
 
     write(US + "/verso/verso.sh", "#!/bin/sh\n", 0o755); home(); opened(); screen(tile=(4, 1))        # with the home behind it
-    ok("with both readers there is a row for them", shows("Reader|KOReader")); press("row|Reader"); ok("a tap changes to Verso", wait(lambda: shows("Reader|Verso", "Read now opens Verso"), 3) and conf("reader") == "verso" and conf("takeover") == "off")
-    press("row|Reader", 0.8); ok("and back", wait(lambda: conf("reader") == "koreader", 3)); computer(True); time.sleep(0.3); press("row|Reader", 0.8); ok("nothing is written while a computer has the drive", wait(lambda: shows("Not saved"), 3) and conf("reader") == "koreader"); computer(False)
+    ok("the row Reader: KOReader is chosen but not there, so Amazon's", shows("Reader|Amazon's")); press("row|Reader"); ok("a tap changes to Verso, which is there", wait(lambda: shows("Reader|Verso", "Read now opens Verso"), 3) and conf("reader") == "verso" and conf("takeover") == "off")
+    press("row|Reader", 0.8); ok("and to Amazon's", wait(lambda: conf("reader") == "amazon", 3)); fk.add_koreader(); press("row|Reader", 0.8); ok("KOReader, once it is there", wait(lambda: conf("reader") == "koreader", 3)); computer(True); time.sleep(0.3); press("row|Reader", 0.8); ok("nothing is written while a computer has the drive", wait(lambda: shows("Not saved"), 3) and conf("reader") == "koreader"); computer(False)
     write(IK + "/settings.conf", read(IK + "/settings.conf") + "cells=read:1.1 system:2.2\n"); time.sleep(0.3)
     press("row|Reset", 0.8); ok("Reset icon layout asks first", wait(lambda: shows("Reset icon layout?"), 3)); time.sleep(0.5); fk.picture("reset"); press("Cancel", 0.6); ok("Cancel changes nothing", wait(lambda: shows("row|Clock"), 3) and conf("cells") is not None)
     m = mark(); press("row|Reset", 0.8); wait(lambda: shows("Reset icon layout?"), 3); press("Reset", 0.8, exact=True); ok("Reset does, and the home hears of it", wait(lambda: conf("cells") is None and since(m, "reload"), 3) and conf("reader") == "koreader")
