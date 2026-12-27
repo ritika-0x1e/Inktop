@@ -65,13 +65,15 @@ In the first version the page once stood still for 25 seconds after the tap and 
 **Way back:** choose Bold; Weather place, Clear.
 
 ## 6. Moving tiles
+Holding and dragging passed on 2026-12-27, with round 1 of the [fixes](fixes.md). A faint trace of the grid stayed after Done; that is in round 2.
+
 1. Hold a tile for a second. Dashed outlines and **Done** appear, and no app opens.
 2. Drag it to an empty cell and lift. **Please note: how fast does the outline follow the finger**, and do Amazon's own swipes (from the top or the edges) get in
    the way?
 3. Drag it onto another tile: they swap. Tap a tile, then a cell: it moves without dragging. Done.
 4. Close and open Inktop: the places are kept.
 
-**Way back:** **System**, **Reset icon layout**.
+**Way back:** **System**, **Reset screen layout**.
 
 ## 7. Browser
 | Tap | Should happen |

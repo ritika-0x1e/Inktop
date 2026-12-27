@@ -42,10 +42,10 @@ four in a row and the centred block. Numbers by the planning chat, for 1072x1448
   white refresh of only the cells that change. The tile is drawn once, in its new cell, when the finger lifts.
 - On another tile, the two swap. Lifting outside the grid cancels.
 - Without dragging: tap a tile, then tap a cell.
-- Done, or 30 s without a touch, ends it with one clean refresh. The clock never draws over a drag.
+- Done, or 30 s without a touch, ends it with one full refresh of the screen, so that no trace of the grid stays. The clock never draws over a drag.
 - Each drop is saved at once in `settings.conf`, as a cell for each app. It survives updates and restarts.
 - A new app takes the first free cell, a removed app frees its cell. A bad or doubled position falls back to the first free cell, so two apps never share one.
-- System gets the row **Reset icon layout**, which asks first.
+- System gets the rows **Screen layout**, to move tiles without holding one, and **Reset screen layout**, which asks first.
 - More than fit: a second page, as now. Moving between pages comes later.
 
 **Closing an app always leads back to Inktop** (owner). There is no switch for it:
@@ -65,7 +65,8 @@ four in a row and the centred block. Numbers by the planning chat, for 1072x1448
 | Reader | KOReader or Verso, when both are installed |
 | Dashboard | The preview |
 | Commands | The saved commands |
-| Reset icon layout | Back to the start layout, asks first |
+| Screen layout | Opens the home with the outlines and Done, to move tiles without holding one |
+| Reset screen layout | Back to the start layout, asks first |
 | About Inktop | Version, Wi-Fi, largest programs, credits |
 
 **Clock** (owner): four looks to choose from, changed only in System. The home and the [dashboard](dashboard.md) use the same clock and the same choice.

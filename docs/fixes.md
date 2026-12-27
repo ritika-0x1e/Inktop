@@ -24,6 +24,7 @@ Working on the Kindle, tried by the owner: closing Remote's page, Amazon's home 
 - **Test, in the order and times of the table,** with a real button 9 in the nested screen: on a tile, in Files and in the Gallery. The long press begins once, no app opens, and after it a drag
   and a lift work. Also a quick tap with 0.1 ms between down and up, and other buttons (2 to 9) alone, which do nothing.
 - **Only the Kindle can show** whether the finger's movement still arrives after button 9. If not, a tap on the tile and a tap on the new place still move it.
+- **Passed on the Kindle on 2026-12-27**, after a restart: holding and dragging work. A faint trace of the grid stays afterwards, see round 2, point 11.
 
 ### 2. Two GTK warnings at the start
 - **Seen in the log:** Amazon's home opened 0.4 s before our page was made. `front.lua` then asked for the front, and `window:raise` hid and showed a window that did not exist yet
@@ -168,6 +169,21 @@ In this order. Each is wanted by the owner; details by the planning chat. Causes
 - **Rule:** a clear gap of about 24 px at 1072 px wide between the status bar and the real top of the digits, in all four clock styles. Measure the drawn digits, not the font's line. Date and weather move with the
   clock and stay lined up with it.
 - The grid does not move. The **Done** button of moving tiles must not cover the weather's lowest line. If something does not fit, say so in the log and do not move the grid.
+
+### 10. "Arrange icons" is called "Screen layout"
+- **Owner:** the row Arrange icons in System gets the name **Screen layout**. So that they match, Reset icon layout becomes **Reset screen layout** (planning chat).
+- Only the names change, also in messages and tests. Both do the same as before.
+
+### 11. A faint grid stays after moving tiles
+- **Seen by the owner** after Done, with round 1 on the Kindle: the outlines go away, but a light trace of them stays on the screen. Holding and dragging itself works.
+- **Likely cause, from the code:** the end of moving (`grid:finish`, then `ended` in `home.lua`) draws the whole page again. On e-ink that is not enough: a normal update leaves traces of the fast black and
+  white drawing. Only a full refresh of the glass, which flashes once, removes them. We have none in `ui.lua`.
+- **Seen by the owner:** locking and unlocking the Kindle removes the trace. So it is only on the glass, not in our picture, and a full refresh is the right remedy.
+- **Rule:** when moving ends, one full refresh of the whole home, after the page has been drawn. Once, for every way it can end while the home is in front: Done, 30 s without a touch, or a place that could not be saved.
+  Never while dragging. When another app has come to the front, not over it: once, when the home is back.
+- It is one function in `ui.lua`, for later uses too, with the way to do it in the device settings. Ways to try, none tried on the Kindle by us yet: the screen driver's full update
+  without changing the picture, or Amazon's `eips`. It must work in light and dark mode and draw nothing of its own.
+- **Laptop test:** it is asked for exactly once, after the last drawing, and not during a drag. **Only the Kindle can show** that the trace is gone. A small check in `tests/kindle/` lets the owner compare the ways.
 
 ## Later rounds
 New faults are added here by the planning chat.

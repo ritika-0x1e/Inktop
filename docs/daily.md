@@ -102,8 +102,8 @@ Rules:
 - **Event types** (owner): each has a name and one symbol, made and changed by the user. Symbols: solid and empty dot, triangle, square and diamond, plus, star. The example settings
   have neutral types only: Birthday (solid triangle), Bill due (solid square), Holiday (solid diamond), Appointment (plus). A user's own types are personal data, see
   [Settings](#settings).
-- Proposed: each event type has a switch **Hide on lock screen**. Types that users make themselves start hidden, the neutral ones start shown. A hidden type leaves no empty mark or
-  gap on the lock screen, and still shows in the app.
+- **No switch to hide a type on the lock screen** (owner, 2026-12-27). Every type shows there, as its symbol only, never with its name. Whoever wants none of it there switches the calendar off for the
+  lock screen, see [Widgets](#widgets-on-off-and-arranged).
 - **Events** can repeat every month or every year. A day shows three marks at most; the list below shows all of them.
 - **Expenses:** if the file's date is not today, today is 0. If its month is not this month, the month is 0.
 - **The question in full** (owner): number, title, difficulty, acceptance, tags, description, examples, constraints. It scrolls by page on the Kindle. No button to open a browser.
@@ -219,7 +219,7 @@ Asked for by the owner on 2026-12-27. Part of the build that adds the Google sig
   README. The owner's two other apps are the model for the wording.
 - **The policy says plainly:** what is kept on the phone, in the user's own Drive, in the Worker (only the sign-in and the Kindle's key) and on the Kindle; what LeetCode, GitHub and Cloudflare get to see; that
   nothing is sold, used for ads or read by anyone; how to disconnect and how to delete everything; and that Google's rules for its user data are followed.
-- It also says that notes and calendar entries can contain health information, that they are treated like everything else, and that types can be hidden on the lock screen. It names no event type.
+- It also says that notes and calendar entries can contain health information, that they are treated like everything else, and that the lock screen shows symbols without names. It names no event type.
 - The contact link is a setting, because other people run their own copy with their own Google project and Worker.
 - The pages are built, apart from the sign-in, and must follow the points below.
 - **One policy link for each Google project:** Daily shares the project of the owner's expense app, `expense-track`. Google's screen may therefore show that app's name. Proposed: its policy gets a short

@@ -155,7 +155,7 @@ left, or Back on a page inside another, and the page's own buttons on the right.
 | Files | A line with the path. Folders first, with how many items they hold, then files with their size. Footer: Select, New |
 | Gallery | Date headings, three square small pictures in a row. Footer: Select, Find wallpapers |
 | Photo | Full screen. Footer: Back, Menu. The menu in this order: Set as wallpaper, Rotate, Rename, Move or copy, Details, Delete |
-| System | Battery, free memory and free space across the top. Rows: Clock, Weather place, Reader, Dashboard, Commands, Reset icon layout, About Inktop |
+| System | Battery, free memory and free space across the top. Rows: Clock, Weather place, Reader, Dashboard, Commands, Screen layout, Reset screen layout, About Inktop |
 | About Inktop | Everything else System shows today: Wi-Fi, version, largest programs, the credit for the weather data |
 | Clock | Four previews, 256 px high, the name at the top right of each, a tick on the chosen one. Footer: Back |
 | Remote | As built, with its row Allowed laptops |
