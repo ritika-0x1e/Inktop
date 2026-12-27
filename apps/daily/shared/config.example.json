@@ -1,0 +1,19 @@
+{
+  "format": "inktop-daily-settings",
+  "version": 1,
+  "weekStart": "monday",
+  "theme": "phone",
+  "widgets": {
+    "leetcode": false,
+    "exercise": true,
+    "calendar": true,
+    "expenses": false,
+    "notes": true
+  },
+  "eventTypes": [
+    { "id": "birthday", "name": "Birthday", "symbol": "triangle", "hideOnLock": false },
+    { "id": "bill-due", "name": "Bill due", "symbol": "square", "hideOnLock": false },
+    { "id": "holiday", "name": "Holiday", "symbol": "diamond", "hideOnLock": false },
+    { "id": "appointment", "name": "Appointment", "symbol": "plus", "hideOnLock": false }
+  ]
+}

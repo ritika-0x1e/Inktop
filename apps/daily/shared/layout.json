@@ -1,0 +1,31 @@
+{
+  "about": "The dashboard's grid, in pixels of a screen 1072 wide and 1448 high. Scale for other screens.",
+  "screen": { "width": 1072, "height": 1448 },
+  "columns": 12,
+  "columnGap": 18,
+  "sideMargin": 56,
+  "top": 258,
+  "rows": 20,
+  "rowHeight": 36,
+  "rowGap": 18,
+  "widgets": {
+    "leetcode": { "name": "LeetCode", "heights": { "3": [3, 4] } },
+    "exercise": { "name": "Exercise", "heights": { "3": [3, 4] } },
+    "reading": { "name": "Currently reading", "heights": { "6": [3, 4], "9": [3, 4], "12": [3, 4] } },
+    "calendar": { "name": "Calendar", "heights": { "8": [10, 12], "12": [10, 12] } },
+    "expenses": { "name": "Expenses", "heights": { "4": [5, 10], "12": [3, 5] } },
+    "notes": { "name": "Notes", "fills": true, "heights": { "6": [3], "12": [3] } }
+  },
+  "start": {
+    "items": [
+      { "widget": "leetcode", "x": 0, "y": 0, "w": 3, "h": 3 },
+      { "widget": "exercise", "x": 3, "y": 0, "w": 3, "h": 3 },
+      { "widget": "reading", "x": 6, "y": 0, "w": 6, "h": 3 },
+      { "widget": "calendar", "x": 0, "y": 3, "w": 8, "h": 10 },
+      { "widget": "expenses", "x": 8, "y": 3, "w": 4, "h": 10 },
+      { "widget": "notes", "x": 0, "y": 13, "w": 12, "h": 7 }
+    ],
+    "off": [],
+    "weather": true
+  }
+}

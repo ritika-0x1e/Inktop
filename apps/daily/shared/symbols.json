@@ -1,0 +1,16 @@
+{
+  "box": 20,
+  "emptyLine": 2.4,
+  "symbols": {
+    "dot": { "name": "Solid dot", "path": "M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z", "solid": true },
+    "dot-empty": { "name": "Empty dot", "path": "M4 10a6 6 0 1 0 12 0a6 6 0 1 0 -12 0Z", "solid": false },
+    "triangle": { "name": "Solid triangle", "path": "M10 2L18.5 17H1.5Z", "solid": true },
+    "triangle-empty": { "name": "Empty triangle", "path": "M10 4.2L16.8 16H3.2Z", "solid": false },
+    "square": { "name": "Solid square", "path": "M3 3H17V17H3Z", "solid": true },
+    "square-empty": { "name": "Empty square", "path": "M4.2 4.2H15.8V15.8H4.2Z", "solid": false },
+    "diamond": { "name": "Solid diamond", "path": "M10 1L19 10L10 19L1 10Z", "solid": true },
+    "diamond-empty": { "name": "Empty diamond", "path": "M10 2.8L17.2 10L10 17.2L2.8 10Z", "solid": false },
+    "plus": { "name": "Plus", "path": "M8 2H12V8H18V12H12V18H8V12H2V8H8Z", "solid": true },
+    "star": { "name": "Star", "path": "M10 1L12.7 7.1L19.4 7.8L14.4 12.2L15.8 18.8L10 15.4L4.2 18.8L5.6 12.2L0.6 7.8L7.3 7.1Z", "solid": true }
+  }
+}

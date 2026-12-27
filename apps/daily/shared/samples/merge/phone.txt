@@ -1,0 +1,12 @@
+{"format":"inktop-daily","version":1,"writer":"phone"}
+{"kind":"note","id":"n1","time":1000,"content":{"text":"Water the plants","done":false,"archived":false,"order":1048576}}
+{"kind":"note","id":"n2","time":3000,"deleted":true}
+{"kind":"note","id":"n3","time":2000,"content":{"text":"Return the ladder","done":true,"archived":false,"order":3145728}}
+{"kind":"note","id":"tie-text","time":5000,"content":{"text":"Zebra","done":false,"archived":false,"order":1}}
+{"kind":"note","id":"tie-bytes","time":5000,"content":{"text":"😀","done":false,"archived":false,"order":1}}
+{"kind":"note","id":"tie-deleted","time":5000,"deleted":true}
+{"kind":"exercise","id":"2026-12-26","time":1000,"content":{"done":true}}
+{"kind":"exercise","id":"2026-12-27","time":7000,"content":{"done":false}}
+{"kind":"later-idea","id":"x","time":1,"content":{"list":[],"box":{}}}
+{"kind":"note","id":"cut-off","time":90
+{"kind":"note","id":"half","time":1.5,"content":{}}

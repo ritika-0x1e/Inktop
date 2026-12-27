@@ -1,0 +1,16 @@
+[
+  { "what": "LeetCode off: the current book widens", "steps": [["turnOff", "leetcode"]],
+    "places": [["exercise", 0, 0, 3, 3], ["reading", 3, 0, 9, 3], ["calendar", 0, 3, 8, 10], ["expenses", 8, 3, 4, 10], ["notes", 0, 13, 12, 7]] },
+  { "what": "Expenses off: the calendar widens", "steps": [["turnOff", "expenses"]],
+    "places": [["leetcode", 0, 0, 3, 3], ["exercise", 3, 0, 3, 3], ["reading", 6, 0, 6, 3], ["calendar", 0, 3, 12, 10], ["notes", 0, 13, 12, 7]] },
+  { "what": "a whole row off: it closes up and the notes grow", "steps": [["turnOff", "leetcode"], ["turnOff", "exercise"], ["turnOff", "reading"]],
+    "places": [["calendar", 0, 0, 8, 10], ["expenses", 8, 0, 4, 10], ["notes", 0, 10, 12, 10]] },
+  { "what": "off and back on gives the start layout", "steps": [["turnOff", "leetcode"], ["turnOff", "expenses"], ["bringBack", "leetcode"], ["bringBack", "expenses"]],
+    "places": [["leetcode", 0, 0, 3, 3], ["exercise", 3, 0, 3, 3], ["reading", 6, 0, 6, 3], ["calendar", 0, 3, 8, 10], ["expenses", 8, 3, 4, 10], ["notes", 0, 13, 12, 7]] },
+  { "what": "the notes to the top: the rest moves down", "steps": [["moveWidget", "notes", 0, 0]],
+    "places": [["notes", 0, 0, 12, 7], ["leetcode", 0, 7, 3, 3], ["exercise", 3, 7, 3, 3], ["reading", 6, 7, 6, 3], ["calendar", 0, 10, 8, 10], ["expenses", 8, 10, 4, 10]] },
+  { "what": "Exercise on LeetCode's place: LeetCode moves down", "steps": [["moveWidget", "exercise", 0, 0]],
+    "places": [["exercise", 0, 0, 3, 3], ["reading", 6, 0, 6, 3], ["leetcode", 0, 3, 3, 3], ["expenses", 8, 3, 4, 10], ["calendar", 0, 6, 8, 10], ["notes", 0, 16, 12, 4]] },
+  { "what": "a wider widget takes the nearest size it has", "steps": [["turnOff", "leetcode"], ["resizeWidget", "reading", 7, 3]],
+    "places": [["exercise", 0, 0, 3, 3], ["reading", 3, 0, 6, 3], ["calendar", 0, 3, 8, 10], ["expenses", 8, 3, 4, 10], ["notes", 0, 13, 12, 7]] }
+]

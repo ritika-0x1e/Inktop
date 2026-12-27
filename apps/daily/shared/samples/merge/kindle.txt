@@ -1,0 +1,11 @@
+{"format":"inktop-daily","version":1,"writer":"kindle"}
+{"kind":"note","id":"n1","time":1500,"content":{"text":"Water the plants twice","done":false,"archived":false,"order":1048576}}
+{"kind":"note","id":"n2","time":2999,"content":{"text":"Buy string","done":false,"archived":false,"order":2097152}}
+{"kind":"note","id":"n3","time":1999,"content":{"text":"Return the ladder","done":false,"archived":false,"order":3145728}}
+{"kind":"note","id":"tie-text","time":5000,"content":{"order":1,"archived":false,"done":false,"text":"apple"}}
+{"kind":"note","id":"tie-bytes","time":5000,"content":{"text":"｡","done":false,"archived":false,"order":1}}
+{"kind":"note","id":"tie-deleted","time":5000,"content":{"text":"Still here","done":false,"archived":false,"order":1}}
+{"kind":"exercise","id":"2026-12-25","time":1000,"content":{"done":true}}
+
+not a line of ours
+{"kind":"note","id":"cut-off","time":90
