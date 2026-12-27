@@ -27,6 +27,7 @@ A project without a licence named here has not been checked yet. Check it before
 ## Fonts
 - [DM Serif Display](https://github.com/google/fonts/tree/main/ofl/dmserifdisplay), by Colophon Foundry, SIL Open Font License 1.1. Copyright 2014-2018 Adobe, with
   Reserved Font Name 'Source'; Copyright 2019 Google LLC. For the clock style Classic. The font and its licence text are in `kindle/inktop/fonts/`.
+- DM Serif Display, listed above, is also used by Daily for its titles.
 - [Inter](https://github.com/rsms/inter) 4.1, Regular and Bold, SIL Open Font License 1.1. For Daily. The font and its licence text are in `apps/daily/phone/fonts/`.
 
 ## Icons

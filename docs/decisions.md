@@ -41,6 +41,8 @@ All by the owner unless marked "proposed".
 | 2026-12-27 | Gallery grouped by date, with delete and the other usual options |
 | 2026-12-27 | Gallery: its icon is a hanging frame, its title never changes, messages stand below it, and Rotate has a preview before it saves a copy |
 | 2026-12-27 | Daily: Python instead of Node for building, looking at and testing the phone app. The app itself stays JavaScript, because it runs in a browser |
+| 2026-12-27 | Daily: the [design](../apps/daily/design/README.md) is approved and counts over any text about the look. Each page of the app is compared with it before it counts as done |
+| 2026-12-27 | Daily, Notes: written straight on the page. One dot for each note, and the pencil only on the note in use, not on every line |
 | 2026-12-27 | Daily: no switch to hide an event type on the lock screen. All types show there, as symbols without names |
 | 2026-12-27 | Program and system folders are protected from changes in Inktop, because the release is for other people too. Details in [files.md](files.md#protected-places) |
 

@@ -1,5 +1,7 @@
 # Daily, build 1: shared parts and the phone app alone
 
+**Finished. Do not build from this page:** its look, its sizes and its pages are replaced by the [design](../apps/daily/design/README.md) and [build 2](daily-build-2.md).
+
 For the builder. Asked for by the owner on 2026-12-27; details by the planning chat. The whole design is [daily.md](daily.md); where this page is narrower, this page counts.
 
 **In this build:** the shared data format and the phone app working by itself.
