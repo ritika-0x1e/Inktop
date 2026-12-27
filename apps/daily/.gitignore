@@ -1,5 +1,6 @@
 # Real settings and build values are personal; only the examples are in git
 config.json
 .env
+!.env.example
 # What the publish step makes
 site/

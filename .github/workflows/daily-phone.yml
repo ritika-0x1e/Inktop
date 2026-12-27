@@ -1,4 +1,4 @@
-# Publishes the phone app of Daily on GitHub Pages: only what tests/site.mjs puts together, and only after the tests pass.
+# Publishes the phone app of Daily on GitHub Pages: only what tests/site.py puts together, and only after the tests pass.
 name: Daily phone app
 
 on:
@@ -23,11 +23,12 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-      - run: node --test --test-concurrency=2 "apps/daily/tests/*.test.mjs"
-      - run: node apps/daily/tests/site.mjs build "$RUNNER_TEMP/site"
+      # Python and Chrome are already on this machine.
+      - run: python3 apps/daily/tests/run.py --jobs 2
+      - run: python3 apps/daily/tests/site.py build "$RUNNER_TEMP/site"
+        env:
+          DAILY_ADDRESS: ${{ vars.DAILY_ADDRESS }}
+          DAILY_CONTACT: ${{ vars.DAILY_CONTACT }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: ${{ runner.temp }}/site

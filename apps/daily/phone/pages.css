@@ -1,0 +1,10 @@
+/* For the public pages: about, privacy and terms. Everything else comes from app.css. */
+
+/* Without JavaScript nothing sets the look, so the phone's own counts. The same greys as in app.css; a test compares them. */
+html:not([class]) { --base: #e6e6e6; --stripes: #bdbdbd; --second: #444444; --lines: #999999; --panel: #ffffff; --ink: #000000; color-scheme: light; }
+@media (prefers-color-scheme: dark) {
+  html:not([class]) { --base: #222222; --stripes: #4c4c4c; --second: #bbbbbb; --lines: #777777; --panel: #000000; --ink: #ffffff; color-scheme: dark; }
+}
+
+.words .text-link { text-decoration: underline; text-underline-offset: .2em; }
+.words .plain-list li + li { margin-top: .4rem; }

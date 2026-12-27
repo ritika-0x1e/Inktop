@@ -97,6 +97,8 @@ export function settings(app) {
       h("h2", {}, "About"),
       h("p", { class: "hint" }, `Daily, part of Inktop. Version ${document.querySelector('meta[name="daily-version"]').content}.`),
       app.updateReady && h("p", { class: "note-box" }, "A new version is loaded. Close Daily completely and open it again to use it."),
+      h("div", { class: "rows" }, Object.entries({ about: "About Daily", privacy: "Privacy", terms: "Terms" }).map(([name, label]) =>
+        h("a", { class: "event", href: name + ".html", "data-focus": name }, h("span", { class: "grow" }, label), icon("right")))),
       h("a", { class: "text-link", href: "fonts/Inter-LICENSE.txt" }, "Licence of the Inter font"),
     ],
   };

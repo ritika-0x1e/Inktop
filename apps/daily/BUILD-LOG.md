@@ -10,13 +10,13 @@ Brief: `docs/daily-build-1.md`. Built and tested on a laptop only. **Not tried o
 - **Font**: Inter 4.1, Regular and Bold, from its official GitHub release (`Inter-4.1.zip`, sha256 `9883fdd4a49d4fb66bd8177ba6625ef9a64aa45899767dde3d36aa425756b11e`), with its licence. Nothing else was downloaded.
 
 ### To look at it and to test it
-Needs Node 24 and an installed Chrome, no packages.
+Needs Python 3.10 or newer and an installed Chrome, no packages. (Rewritten from Node on 2026-12-27, see the end.)
 
-    node apps/daily/tests/site.mjs serve                 then open http://127.0.0.1:8321/Inktop/
-    node --test "apps/daily/tests/*.test.mjs"
-    node apps/daily/tests/pictures.mjs FOLDER
+    python3 apps/daily/tests/site.py serve               then open http://127.0.0.1:8321/Inktop/
+    python3 apps/daily/tests/run.py
+    python3 apps/daily/tests/pictures.py FOLDER
 
-The app has to be opened this way, not from the folder: `site.mjs` puts `phone/` and the needed files of `shared/` together, and fills in the version and the checksums that keep old and new files apart. Nothing else is changed in the files.
+The app has to be opened this way, not from the folder: `site.py` puts `phone/` and the needed files of `shared/` together, and fills in the version and the checksums that keep old and new files apart. Nothing else is changed in the files.
 
 ### Tested, in headless Chrome 158 at 360 and 412 px, light and dark
 - Without a browser: merging, wrong clocks, damaged lines, streaks, repeats, midnight, time zones, summer time, damaged layouts, settings files.
@@ -52,3 +52,78 @@ The app has to be opened this way, not from the folder: `site.mjs` puts `phone/`
 - `daily.md`, In the repository: "deploys only `phone/`" also needs some files of `shared/`, as the brief says.
 - `daily.md`, Widgets: the heights of each widget were not given. They are now in `shared/layout.json`, for the owner to look at.
 - `credits.md`: add Inter 4.1, SIL Open Font License 1.1, <https://github.com/rsms/inter>.
+
+## Public pages, 2026-12-27: about, privacy and terms
+Brief: the owner's message, and "Privacy and terms" in `docs/daily.md`. No sign-in, Worker or anything else was built.
+
+### Built
+- `phone/about.html` (the home page for Google's settings), `phone/privacy.html`, `phone/terms.html`, with `phone/pages.css`. Published with the app. Linked from Settings, from `README.md` and from each other.
+- They are complete without JavaScript and then follow the phone's light or dark. With JavaScript they take the look chosen in Daily.
+- Build settings `DAILY_ADDRESS` and `DAILY_CONTACT`, from the environment or `apps/daily/.env`; the example is `.env.example`. `site.py build` stops when one is missing, wrong or still the example's. `serve` shows invented addresses then.
+- `README.md` for this folder.
+
+### Tested, in headless Chrome on a laptop
+- All 119 tests pass. New ones: the pages exist, every link inside leads to a published file, links outside are only the known ones, no event type is named, nothing is loaded from another site, 360 and 412 px, light and dark, with and without JavaScript, larger text, offline, from Settings and back.
+- Pictures of the three pages were made in both sizes and looks, and one of each page was looked at. They show the tests' invented addresses.
+- The outside links were not tested by the tests. They answered once on 2026-12-27; Google's connections page leads to its sign-in.
+
+### Not tried
+- A real phone, Safari, Firefox, GitHub Pages. Offline needs the app to have been opened once before.
+
+### To do before publishing
+- Set the variables `DAILY_ADDRESS` and `DAILY_CONTACT` in the GitHub repository. The workflow passes them to the build, which stops with a message when one is missing. The workflow still starts by hand only and has never been run.
+
+### To change with the sign-in build
+- "This version cannot connect to them yet" (privacy, terms), "Today" (privacy), "This version sends it nowhere" and "What comes later" (about). Check every sentence about Drive, the Worker and the Kindle against what was really built, and set the new date.
+
+### Settled by the owner on 2026-12-27, now promised on the pages
+The nine open points were answered and the pages changed. None of this is built yet. The sign-in and Kindle builds must do it, or the pages must change:
+1. Worker: Google's token stored encrypted, the Kindle's key only as a hash, no personal data in our logs, Cloudflare's stored logs off, a connection unused for 6 months deleted.
+2. The Google account is read with Drive's "about" request under `drive.file`, without another permission. **Check that this works.** The address is kept on the phone and the Kindle, not in the Worker.
+3. The last 3 monthly copies are kept.
+4. Disconnect gives a lost Kindle no new access, and access it already has ends within about an hour (corrected by the owner). Its data stays on it.
+5. Phone: **Delete everything**, which asks first, removes the Drive folder, the phone's data and the connection in the Worker. **Only this phone** is separate. The page calls these buttons planned; what works today is clearing the browser's data for the site. Kindle: **Delete Daily's data** removes its copy and its key.
+6. LeetCode: the phone asks through the Worker, which does not store the user name; the Kindle asks directly.
+7. The Worker's key is used only for syncing, and nobody looks at the files.
+8. Totals from an expense app are called planned. **To test:** whether `drive.file` lets Daily read the expense app's file. The page says it still has to be tested.
+9. A note in the app when privacy or terms change. Today only the date shows it.
+
+### For the docs
+- `daily.md`, Settings: the build settings table lacks the app's address and the contact link.
+- `daily.md`, Privacy and terms: Open-Meteo, the weather service of the Kindle's home, also gets data: the name typed in the search for a place, the rounded position and the internet address. It is on the page.
+
+## Tools and tests in Python instead of Node, 2026-12-27
+Asked for by the owner. The app stays plain JavaScript and behaves as before; the only change in it is a comment in `phone/sw.js` that names `site.py`.
+Python's standard library only. Nothing was installed.
+
+- `tests/site.py` replaces `site.mjs`, with the same commands. `tests/run.py` runs all tests, `tests/pictures.py` makes the pictures and icons.
+- `tests/chrome.py` drives the Chrome on the computer. The tests of `shared/` load the real modules into a page and call them there. No logic of the app is copied into Python.
+- The workflow uses the Python and Chrome of GitHub's machine. It still starts by hand only and has never been run.
+
+| Tests | Node | Python | Assertions in Node | in Python |
+| --- | --- | --- | --- | --- |
+| data | 8 | 8 | 22 | 23 |
+| rules | 41 | 41 | 17 | 18 |
+| layout | 12 | 12 | 23 | 24 |
+| view | 4 | 4 | 14 | 14 |
+| publish | 9 | 9 | 36 | 37 |
+| browser: pages | 5 | 5 | 8 | 8 |
+| browser: public | 10 | 10 | 11 | 11 |
+| browser: use | 16 | 16 | 47 | 47 |
+| browser: dashboard | 7 | 7 | 17 | 18 |
+| browser: offline | 7 | 7 | 17 | 17 |
+| **All** | **119** | **119** | **212** | **217** |
+
+Assertions are counted as written in the files, not as often as they run.
+
+Compared before the Node files were deleted:
+- The built site is the same, file by file: 32 files, with the owner's settings and with the tests' settings.
+- All 104 pictures are the same, byte by byte.
+- Seven faults were put into a copy of the app, one at a time. In all 13 comparisons the same tests failed in both. One suite, the browser tests of use, did not notice a broken time stamp, in either version; the data tests did.
+
+Different on purpose:
+- A slightly wrong address in a build setting, such as `https:///x/`, one with `\` or one with `/../`, is now refused. Node repaired it in silence.
+- An error is one line, without Node's list of program lines.
+- When a test failed, two of the Node suites hung. The Python ones end.
+
+Still to do: run the workflow once by hand; Python and Chrome on GitHub's machine were not tried.

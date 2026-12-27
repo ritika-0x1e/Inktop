@@ -1,7 +1,7 @@
 // Keeps one complete version of the app for use offline.
 // A new version is loaded as a whole beside the old one and checked file by file. It takes over when no page of the old
 // one is open any more, so at the next opening. Old and new files never mix.
-// tests/site.mjs fills in the two lines below when it puts the site together.
+// tests/site.py fills in the two lines below when it puts the site together.
 const VERSION = "dev";
 const FILES = {};
 
