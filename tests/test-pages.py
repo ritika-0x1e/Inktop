@@ -251,16 +251,18 @@ def part_rest():
     asked = lambda: read(T + "/asked").count("x")
     state = TMP + "/inktop-remote.state"
     news = lambda: "at=" + read("/proc/uptime").split()[0]
-    p, q = start("remote"); a, u = asked(), used(q); time.sleep(7)
+    def network(n):                             # the page asks for the Wi-Fi's name when this changes
+        write(T + "/root/proc/net/route", "wlan0 %d\n" % n)
+    network(1); p, q = start("remote"); a, u = asked(), used(q); time.sleep(7)
     seen = used(q) - u
     print("     Remote, in front: %.2f ms in 7 s" % seen)
-    ok("Remote in front looks for news", asked() > a)
-    w = cover(); time.sleep(1.5); a = asked(); time.sleep(7); ok("covered, it asks nothing", asked() == a)
+    network(2); ok("Remote in front looks for news", wait(lambda: asked() > a, 2.5))
+    w = cover(); time.sleep(1.5); a = asked(); network(3); time.sleep(7); ok("covered, it asks nothing", asked() == a)
     write(state, news() + "\nstate=off\npid=1\nreason=Wi-Fi was lost.\nhint=\nclock=12:00\n"); time.sleep(1.5)
     ok("news is not shown while it is covered", not shows("Wi-Fi was lost"))
     gone(w); ok("it is there as soon as the page is seen", wait(lambda: shows("Wi-Fi was lost"), 1.5))
-    a = asked(); time.sleep(7); ok("and it looks for news again", asked() > a)
-    lock(True); time.sleep(1.5); a = asked(); time.sleep(7); ok("locked, without a window over it: it asks nothing", asked() == a)
+    time.sleep(6); a = asked(); network(4); ok("and it looks for news again", wait(lambda: asked() > a, 2.5))
+    lock(True); time.sleep(1.5); a = asked(); network(5); time.sleep(7); ok("locked, without a window over it: it asks nothing", asked() == a)
     write(state, news() + "\nstate=off\npid=1\nreason=The Wi-Fi address changed.\nhint=\nclock=12:01\n")
     lock(False); ok("unlocked: it catches up", wait(lambda: shows("address changed"), 2))
     lock(True); time.sleep(1.5); write(state, news() + "\nstate=off\npid=1\nreason=Something else.\nhint=\nclock=12:02\n"); time.sleep(1.5)

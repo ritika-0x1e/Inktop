@@ -75,12 +75,12 @@ def go_to(name):                                # the page with this picture
 
 
 def menu_of(name):
-    touch(name); wait(lambda: shows("picture " ) and shows("button\tMenu"), 4); press("Menu", 0.7); wait(lambda: shows("row|Rotate"), 3)
+    touch(name); wait(lambda: shows("picture ", "button\tBack", "button\tMenu"), 8); press("Menu", 0.7); wait(lambda: shows("row|Rotate"), 3)
 
 
 def part_show():
-    content(); settings("wallpaper=old.png\n"); p = tf.start("gallery")
-    ok("every picture that Files shows, newest first: %s" % photos(), wait(lambda: len(photos()) >= 2, 5) and photos()[0] == "today.png")
+    content(); settings("wallpaper=old.png\ngallery_folders=Trip\n"); p = tf.start("gallery")
+    ok("every picture in its folders, newest first: %s" % photos(), wait(lambda: len(photos()) >= 2, 5) and photos()[0] == "today.png")
     ok("grouped by day, the camera's date before the file's: %s" % days(), wait(lambda: days() == ["Today", "Yesterday"], 3)); wait(lambda: all(tile(n)[2] != "nil" for n in photos()), 6); time.sleep(0.4); fk.picture("gallery")
     seen, dates = photos(), days(); squares = [l for l in trace() if l[1].startswith("photo|")]
     ok("previews are square, three fit in a row", abs(float(squares[0][2]) - 208) < 2)
@@ -101,7 +101,7 @@ def part_show():
 
 
 def part_work():
-    content(); settings("mine=kept\nwallpaper=old.png\n"); home_events = T + "/home"; os.makedirs(TMP + "/inktop-home"); os.mkfifo(TMP + "/inktop-home/events"); pipe = os.open(TMP + "/inktop-home/events", os.O_RDWR | os.O_NONBLOCK)
+    content(); settings("mine=kept\nwallpaper=old.png\ngallery_folders=Trip\n"); home_events = T + "/home"; os.makedirs(TMP + "/inktop-home"); os.mkfifo(TMP + "/inktop-home/events"); pipe = os.open(TMP + "/inktop-home/events", os.O_RDWR | os.O_NONBLOCK)
     def told():
         try: return "reload" in os.read(pipe, 1000).decode()
         except BlockingIOError: return False
@@ -117,7 +117,7 @@ def part_work():
 
     menu_of("yesterday.png"); press("row|Rename", 0.7); ok("Rename keeps the ending", wait(lambda: shows("typed yesterday"), 3) and not shows("typed yesterday.png")); fk.picture("photo-rename"); press("key clear", 0.6); press("key done", 0.2); ok("not to nothing", wait(lambda: shows("The name is empty"), 2)); tf.typing("today"); press("key done"); ok("nor over another one", wait(lambda: shows("already something with this name"), 3)); press("key clear", 0.3); tf.typing("it's $(x)"); press("key done")
     ok("a name full of signs", wait(lambda: os.path.exists(PICS + "/it's $(x).png") and "it's $(x).png" in photos(), 4) and not os.path.exists(PICS + "/yesterday.png"))
-    settings("wallpaper=old.png\n"); press("Next", 0.7); time.sleep(0.4)
+    settings("wallpaper=old.png\ngallery_folders=Trip\n"); press("Next", 0.7); time.sleep(0.4)
     go_to("old.png")
     menu_of("old.png"); ok("the wallpaper's own menu starts with No wallpaper", True); press("row|Rename", 0.7); wait(lambda: shows("typed old"), 3); tf.typing("er"); press("key done"); ok("the wallpaper is renamed: the setting follows", wait(lambda: conf("wallpaper") == "older.png" and os.path.exists(WALLS + "/older.png"), 4)); wait(told, 1); time.sleep(0.5)
 
@@ -125,7 +125,9 @@ def part_work():
     menu_of("camera.jpg"); press("row|Details", 0.7); ok("Details", wait(lambda: shows("camera.jpg", "800 x 600 pixels", "17.05.2024 10:00", "Folder: Kindle / Pictures"), 3)); fk.picture("photo-details"); press("Back", 0.6)
     wait(lambda: shows("row|Move"), 3); press("row|Move", 0.7); ok("Move or copy: folders to choose", wait(lambda: shows("To: Kindle", "row|" + US + "/Trip", "Copy here", "Move here"), 3)); fk.picture("photo-move"); press("row|" + US + "/Trip", 0.6); wait(lambda: shows("To: Kindle / Trip"), 3); press("Copy here", 0.7); ok("Copy", wait(lambda: os.path.exists(US + "/Trip/camera.jpg") and os.path.exists(PICS + "/camera.jpg") and shows("Copied 1 picture to Trip"), 4)); time.sleep(0.4)
     go_to("camera.jpg")
-    ok("the copy stands beside it", photos().count("camera.jpg") == 2)
+    ok("the copy is the same picture, so it shows once", photos().count("camera.jpg") == 1)
+    photo(US + "/Trip/camera.jpg", taken="2024:05:17 10:00:00", size=(800, 600), colour=91); computer(True); wait(lambda: shows("in use by a computer"), 3); computer(False); wait(lambda: photos(), 7); go_to("camera.jpg")
+    ok("another picture of that name stands beside it", wait(lambda: photos().count("camera.jpg") == 2, 4))
     settled(); x, y = [int(float(v)) for v in next(l for l in trace() if "Pictures/camera.jpg" in l[1])[2:4]]; ks.finger(x, y + BAR, 1); time.sleep(0.9); ks.finger(x, y + BAR, 0); time.sleep(0.3); ok("a long press starts selecting", shows("1 selected") and tile("lake.gif")[4] == "free"); touch("lake.gif"); ok("a tap adds one", wait(lambda: shows("2 selected"), 3)); time.sleep(0.3); fk.picture("gallery-select")
     press("Move", 0.6); wait(lambda: shows("Move here"), 3); ok("it starts where the last one went", shows("To: Kindle / Trip")); press("Move here", 0.7)
     ok("Move moves both, and never over another", wait(lambda: sorted(os.listdir(US + "/Trip")) == ["camera 2.jpg", "camera.jpg", "deep", "lake.gif"], 4) and not os.path.exists(PICS + "/camera.jpg") and os.listdir(US + "/Trip/deep/er") == []); wait(lambda: shows("Moved 2 pictures to Trip"), 3)
@@ -142,8 +144,45 @@ def part_work():
     wait(lambda: len(photos()) > 2, 5); press("Close", 0.8); p.wait(4); os.close(pipe)
 
 
+def part_folders():                             # which folders it shows, and the same picture twice
+    n = iter(range(1, 250)); one = lambda path, **k: photo(US + "/" + path, colour=next(n), **{**dict(changed=NOW), **k})
+    never = ["verso/data/covers/c1.png", "verso/cache/c2.png", "books/A.sdr/c3.png", "books/c4.png", "documents/c5.png", "kterm/key.png", "extensions/e.png", "inktop-version-1/icons/i.png", "inktop/old/version-2/wallpapers/o.png", "Elsewhere/screenshot_2.png",
+             "other.png", "Album & more/x.png", "Trip/koreader/k.png", "Trip/deep/verso/v.png", "Trip/B.sdr/s.png", "Trip/.hidden/h.png", "Trip/documents/d.png", "system/s.png", "Kept/connect.sh.png", "Kept/ui/u.png"]
+    for f in never: one(f)
+    write(US + "/Kept/connect.sh", "x")         # an old version under another name
+    for f in ("pictures/a.png", "pictures/2025/b.png", "inktop/wallpapers/w.png", "inktop/wallpapers/w2.png", "screenshot_2026-12-27.png", "Trip/t.png", "Trip/deep/u.png"): one(f)
+    copy = lambda a, b, at: (os.makedirs(os.path.dirname(US + "/" + b), exist_ok=True), shutil.copy(US + "/" + a, US + "/" + b), os.utime(US + "/" + b, (at, at)))
+    copy("inktop/wallpapers/w.png", "inktop-version-1/wallpapers/w.png", NOW - 9e5); copy("inktop/wallpapers/w2.png", "pictures/older than w2.png", NOW - 9e5)
+    one("pictures/new.png"); copy("pictures/new.png", "Trip/oldest.png", NOW - 86400); copy("pictures/new.png", "Trip/koreader/older still.png", NOW - 9e5)
+    settings("mine=kept\ngallery_folders=Trip|Gone|verso|../etc|Kept|inktop-version-1|system\n"); p = tf.start("gallery")
+    def everything():
+        while any(l[1] == "Previous" for l in trace()): press("Previous", 0.7); time.sleep(0.3)
+        seen = photos()
+        while any(l[1] == "Next" for l in trace()): press("Next", 0.7); time.sleep(0.3); seen += photos()
+        return sorted(seen)
+    base = sorted(["a.png", "b.png", "w.png", "w2.png", "screenshot_2026-12-27.png", "t.png", "u.png", "oldest.png"])
+    wait(lambda: len(photos()) >= 5, 5); seen = everything(); ok("only from its folders, and nothing twice: %s" % seen, seen == base); fk.picture("gallery-folders")
+    ok("of two the one in Wallpapers is shown, else the oldest", all(os.path.exists(f) for f in (WALLS + "/w2.png", US + "/Trip/oldest.png")) and "older than w2.png" not in seen)
+    go_to("oldest.png"); menu_of("oldest.png"); press("row|Delete", 0.7); ok("Delete says that there is another copy, and where this one is", wait(lambda: shows("There is 1 more copy of this picture", "Kindle / Trip"), 3)); time.sleep(0.3); fk.picture("gallery-delete-copy"); press("Delete", 0.7)
+    ok("it deletes only the one shown", wait(lambda: not os.path.exists(US + "/Trip/oldest.png") and shows("Deleted"), 4) and os.path.exists(US + "/pictures/new.png") and os.path.exists(US + "/Trip/koreader/older still.png")); seen = everything(); ok("and then the other one shows", "new.png" in seen and "oldest.png" not in seen)
+    press("Menu", 0.7); ok("its menu lists the folders that were added", wait(lambda: shows("Folders in the Gallery", "row|" + US + "/Trip|Trip|Remove", "row|" + US + "/Gone|Gone|Not there"), 3)); time.sleep(0.3); fk.picture("gallery-menu")
+    press("row|" + US + "/Trip", 0.7); ok("Remove asks first", wait(lambda: shows("Remove from Gallery?", "stay on the drive"), 3)); press("Remove", 0.8); ok("and does it", wait(lambda: conf("gallery_folders") and "Trip" not in conf("gallery_folders") and shows("Removed from the Gallery: Trip"), 4) and conf("mine") == "kept" and os.path.exists(US + "/Trip/t.png"))
+    seen = everything(); ok("its pictures are gone from here: %s" % seen, not {"t.png", "u.png"} & set(seen) and "a.png" in seen)
+    menu_of("a.png"); press("row|Move", 0.7); wait(lambda: shows("Copy here"), 3); tf.tap("Trip"); wait(lambda: shows("To: Kindle / Trip"), 3); press("Copy here", 0.7); ok("a copy to such a folder says that it is not shown here", wait(lambda: shows("Copied 1 picture to Trip, which is not shown here"), 4)); press("Close", 0.8); p.wait(4)
+
+    p = tf.start("files"); menu = lambda name: (tf.hold_row(name), tf.all_rows())[1]
+    for name in ("verso", "books", "documents", "kterm", "extensions", "inktop-version-1", "Kept", "pictures", "Wallpapers", "Actions"):
+        found = tf.find(name); rows = menu(name) if found else []; ok("Files, %s: nothing about the Gallery" % name, not [r for r in rows if "Gallery" in r]); found and tf.tap("Back")
+    ok("Files, another folder: Show in Gallery", "Show in Gallery" in menu("Album & more")); fk.picture("files-gallery"); tf.tap("Show in Gallery"); ok("  is kept in the settings", wait(lambda: (conf("gallery_folders") or "").endswith("|Album & more") and shows("The Gallery shows Album & more now"), 3) and conf("mine") == "kept")
+    rows = menu("Album & more"); ok("  and then Remove from Gallery", "Remove from Gallery" in rows and "Show in Gallery" not in rows); tf.tap("Back")
+    tf.tap("Trip"); wait(lambda: shows("head Trip"), 3); ok("a reader's folder inside has none", "Show in Gallery" not in menu("koreader")); tf.tap("Back"); press("Menu", 0.7); time.sleep(0.4); tf.tap("Show in Gallery"); ok("the open folder's own menu has it too", wait(lambda: "Trip" in (conf("gallery_folders") or ""), 3))
+    ok("a folder inside one that is shown needs none", not [r for r in menu("deep") if "Gallery" in r]); tf.tap("Back"); tf.tap("Close"); p.wait(4)
+    p = tf.start("gallery"); wait(lambda: "x.png" in photos() or len(photos()) >= 5, 5); time.sleep(0.5); seen = everything(); ok("the Gallery shows both: %s" % seen, {"x.png", "t.png", "u.png"} <= set(seen) and not {"k.png", "v.png", "s.png", "h.png", "d.png"} & set(seen)); press("Close", 0.8); p.wait(4)
+    p = tf.start("files"); menu("Album & more"); tf.tap("Remove from Gallery"); ok("Files: Remove from Gallery", wait(lambda: "Album" not in (conf("gallery_folders") or "Album"), 3) and os.path.exists(US + "/Album & more/x.png")); tf.tap("Close"); p.wait(4)
+
+
 def part_many():                                # a full drive: 400 pictures, and /tmp stays small
-    for n in range(400): photo(PICS + "/%d/p%03d.png" % (n % 7, n), NOW - 3600 * 7 * n, size=(60, 80), colour=n % 250)
+    for n in range(400): photo(PICS + "/%d/p%03d.png" % (n % 7, n), NOW - 3600 * 7 * n, size=(60 + n // 250, 80), colour=n % 250)
     p = tf.start("gallery"); ok("400 pictures", wait(lambda: len(photos()) >= 5, 10)); seen = list(photos()); start = time.time()
     folder = TMP + "/inktop-app-gallery"
     for _ in range(14): press("Next", 0.65); time.sleep(0.25); wait(lambda: all(tile(n)[2] != "nil" for n in photos()), 6); seen += photos()
@@ -166,7 +205,7 @@ def part_find():
     when = []
     def answer(path):
         if path.startswith("/orig/"): return 200, "image/jpeg", picture((300, 450), (int(path[-7:-4]) * 9 % 250,) * 3)
-        if path.startswith("/full/"): return (200, "image/jpeg", picture((1000, 1500), (77, 77, 77))) if "abc102" not in path else (200, "text/html", "<html>no picture</html>")
+        if path.startswith("/full/"): return (200, "image/jpeg", picture((1000, 1500), (int(path[-7:-4]) - 26,) * 3)) if "abc102" not in path else (200, "text/html", "<html>no picture</html>")
         when.append(time.time()); q = urllib.parse.parse_qs(path.split("?")[1]); words, page = q["q"][0], int(q["page"][0])
         if words == "none": return 200, "application/json", json.dumps({"data": [], "meta": {"last_page": 1}})
         if words == "toomany": return 429, "text/html", "slow down"
@@ -215,6 +254,6 @@ def part_answers():                             # what may come through from the
     ok("150 damaged photos: reading their start never fails: %d" % bad, bad == 0)
 
 
-parts = {"show": part_show, "work": part_work, "many": part_many, "find": part_find, "answers": part_answers}
+parts = {"show": part_show, "work": part_work, "folders": part_folders, "many": part_many, "find": part_find, "answers": part_answers}
 if __name__ == "__main__":
     run_parts(parts)

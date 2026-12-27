@@ -42,6 +42,7 @@ return function(ui)
         f:close(); os.rename(path .. ".new", path)
     end
     ui.hooks.drawn = function(w, a)
+        if w.unseen then return end             -- the window manager has not shown the page: this drawing reaches nobody
         local f = io.open(path .. (w.popup and ".popup.drawn" or ".drawn"), "a"); f:write(string.format("%d %d %d %d\n", a.x, a.y, a.width, a.height)); f:close()
     end
 end

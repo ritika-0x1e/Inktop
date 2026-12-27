@@ -5,6 +5,11 @@ Written by Claude Code. Newest first. Say what was tested on the Kindle and what
 ## For the docs
 Corrections for the planning chat to make in the other docs. Remove a line once it is done.
 
+- **Fixes, round 1, 2026-12-27.** Built, on the laptop only. What the other docs say differently, or do not say yet:
+  - files.md: the Gallery no longer shows every picture on the drive, only its list of folders. It has a footer button **Menu**, and in Files the menu of a folder has Show in Gallery.
+  - home.md: tiles can also be moved from System, **Arrange icons**.
+  - fixes.md, 5: the reserved names (`documents`, `books`, `verso` and so on) count at every depth, so `pictures/books` is not shown either. If that is not wanted inside
+    `pictures`, say so.
 - **A page ends with its window, 2026-12-27.** ui.md: "To build: a page ends with its window" is built, on the laptop only, without the rule about 10 seconds hidden.
 - **Remote's time limit, 2026-12-27.** connect.md: "To build: the time limit" is built, on the laptop only. The setting is called `remote_minutes`. The lock is now a
   link, `/tmp/inktop-remote.busy`, not a folder. ui.md: the row on Remote's page now says "Turns off at 14:35".
@@ -53,6 +58,62 @@ Corrections for the planning chat to make in the other docs. Remove a line once 
 - device.md: the network driver is started by `volumd` with `modprobe g_ether`. The firewall already lets everything in over `usb0`.
 
 ## 2026-12-27
+### Fixes, round 1
+Built from fixes.md, all five, on the laptop only. **Nothing here was on the Kindle.**
+
+**1. Press and hold**
+- Only button 1 is a finger now, for the press and the release. Button 9, which the Kindle sends after 0.5 s, and every other number change nothing.
+- A finger that moves too far lets go of what it holds: no long press, and no tap when it lifts.
+- System has **Arrange icons** above Reset icon layout. It closes System and shows the home with the outlines and Done. Without the home it says "Open Inktop first".
+
+**2. GTK warnings at the start**
+- Before the page is made, a wish to come to the front is only remembered, and counts once when the page is there. The same for a second tap on Inktop in that time.
+
+**3. Remote's page**
+- Measured on the laptop: nearly all the work was in the programs that asked for the Wi-Fi's name, every 6 s, also while Remote was on and the answer was not used.
+- Now each second it only reads a few small files. It asks for the name only on the Off screen: at the start, when `/proc/net/route` changes, 5 s after that, and once a minute.
+- With nothing changing, 30 s cost 10 to 40 ms of processor time, before 60 to 120 ms. The old page asked for the name 6 times in that time, the new one not at all.
+
+**4. Flashing when Verso closes**
+- After a request to come to the front, the home waits until the window manager has shown the page. It asks again only when that has happened and the page is covered, or after 6 s
+  without an answer.
+- No second full drawing 3 s after a reader, if the whole page reached the glass after the reader's script had ended. A drawing before that end does not count: then it draws again.
+- What the page missed while a reader ran is no longer drawn a second time either.
+- The home's log now has each request ("to the front"), its answer ("shown, 0.11 s after it was asked for", "no answer for 6.6 s") and each full drawing with its reason.
+- Still two full drawings when Amazon's home opens more than 3 s after the reader ended: the page draws at 3 s, and once more when it comes back over Amazon's home.
+- If the window manager needs longer than 6 s, the second request is still carried out afterwards, so there is one more flash.
+
+**5. The Gallery**
+- It shows `inktop/wallpapers`, `pictures` and `screenshot*.png` in the top folder, and the folders in `gallery_folders`, written as `gallery_folders=Trip|Photos/2025`.
+- Files: Show in Gallery and Remove from Gallery in the menu of a folder. Gallery: **Menu** lists the added folders, also those that are gone, with Remove.
+- An old version of Inktop is known by its name (`inktop-version-1`, `inktop.old`, `inktop2`) or by having `connect.sh` and `ui` inside.
+- The same picture twice is shown once, by size and then MD5. Of several in Wallpapers, the one that is the wallpaper is shown. Checksums are kept in `/tmp`, so each is worked out once.
+- Delete says that there are more copies and which folder this one is in. Afterwards the other copy shows.
+- New: moving or copying to a folder that the Gallery does not show says so.
+- Pictures from the browser and Find wallpapers already went to `pictures` or Wallpapers. Nothing changed there.
+
+**Tested on the laptop**
+- New: `test-home.py` early, reader, reader2, hold, slow01, slow3, slow8; `test-gallery.py` folders; `test-remote-idle.py`. The hold helpers in the other tests now send button 9 too.
+- `tests/fake_manager.py` is a window manager that answers after 0.1, 3 or 8 s.
+- The old code fails them as the Kindle did: the two GTK warnings; button 9 opens the app; 3 requests and 7 full drawings after a reader, now 1 and 1.
+- **No full run passed completely.** The other two sessions kept the laptop busy, and the timing tests lose taps then. The last run: 1219 checks passed, 4 failed (Gallery with 400
+  pictures, the weather tap, and twice the processor time of covered pages). Those four parts then passed twice each on their own. A clean full run on a quiet laptop is still to do.
+- At most 16 parts of the home's tests run at once now.
+
+**Only the Kindle can show**
+- Whether the finger's movement still arrives after button 9. If not: hold, then tap the new place, or use Arrange icons.
+- Whether the flashing is gone, and whether its window manager's answer reaches the page (GTK's `map-event`). Look in `inktop/home.log` for "shown, ... after it was asked for". If only
+  "no answer" stands there, coming back a second time takes 6 s, and the page is drawn once more after a reader.
+- Remote's page: how much of the 7% is left. Also whether `/proc/net/route` changes there when Wi-Fi comes or goes; if not, the name on the Off screen can be a minute old.
+- How long the first look at the drive takes with the checksums.
+
+**Changed files:** `kindle/inktop/ui/ui.lua`, `kindle/inktop/ui/remote.lua`, `kindle/inktop/home/front.lua`, `kindle/inktop/home/home.lua`, `kindle/inktop/home/grid.lua`,
+`kindle/inktop/system/system.lua`, `kindle/inktop/gallery/gallery.lua`, `kindle/inktop/gallery/scan.lua`, `kindle/inktop/files/files.lua`, `kindle/inktop/lib/kindle.lua`,
+`kindle/inktop/lib/gallery-folders.lua` (new), `kindle/inktop/parts/files.txt`, `tests/fake_manager.py` (new), `tests/test-remote-idle.py` (new), `tests/fake_kindle.py`,
+`tests/kindle_screen.py`, `tests/ui-trace.lua`, `tests/test-home.py`, `tests/test-files.py`, `tests/test-gallery.py`, `tests/test-pages.py`, `tests/test-remote-page.py`,
+`docs/build-log.md`.
+Suggested commit message: `Fixes, round 1: press and hold, start warnings, Remote's work, flashing after a reader, Gallery folders`
+
 ### A page ends with its window
 Built from ui.md, "To build: a page ends with its window", on the laptop only. **Nothing here was on the Kindle.** It gets installed together with version 2.
 

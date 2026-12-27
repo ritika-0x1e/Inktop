@@ -89,6 +89,7 @@ void cairo_set_source_rgba(void *, double, double, double, double);
 void pango_cairo_layout_path(void *, void *);
 void *cairo_image_surface_create_for_data(void *, int, int, int, int);
 void cairo_mask_surface(void *, void *, double, double);
+int gdk_region_rect_in(void *, GdkRectangle *);
 typedef struct { long sec, nsec; } inktop_time;
 int clock_gettime(int, void *);
 long read(int, void *, size_t);
@@ -612,16 +613,25 @@ end
 
 -- Drawing on the glass goes through here. quiet(): while it says yes, nothing is drawn, only remembered.
 -- buffered: the page is also kept by the X server, so that showing it again is one copy and not a new drawing.
-function window:redraw(x, y, w, h)
+-- why: for a drawing of the whole page, what on_whole is told. on_whole(why) hears of each one that reached the glass, and whole_at is when the last did.
+function window:redraw(x, y, w, h, why)
     if not self.widget or not self.width then return end
     if self.back then self:draw({ x = x, y = y, width = w, height = h }, gdk.gdk_cairo_create(self.back)) end
     if self.quiet and self.quiet() then self.stale = true; return end
+    self.why = why or self.why
     gtk.gtk_widget_queue_draw_area(self.widget, x, y, w, h)
 end
 function window:wake()                      -- allowed to draw again: catch up, if anything was missed
     if self.stale and not (self.quiet and self.quiet()) then
-        self.stale = false; gtk.gtk_widget_queue_draw_area(self.widget, 0, 0, self.width, self.height)
+        self.stale, self.why = false, self.why or "something was missed"; gtk.gtk_widget_queue_draw_area(self.widget, 0, 0, self.width, self.height)
     end
+end
+function window:drawn_whole(e)               -- after an expose event. Its area can be larger than what is really drawn, its region is exact
+    if self.unseen or self.quiet and self.quiet() then return end       -- not on the glass. GTK also draws a page that the window manager has not shown yet
+    if gdk.gdk_region_rect_in(e.region, ffi.new("GdkRectangle", 0, 0, self.width, self.height)) ~= 0 then return end          -- 0: all of it
+    local why = self.why or "it is shown"
+    self.why, self.stale, self.whole_at = nil, false, ui.now()          -- nothing is missing any more
+    if self.on_whole then self.on_whole(why) end
 end
 function window:show_area(area)
     if self.quiet and self.quiet() then self.stale = true; return end
@@ -748,6 +758,7 @@ function window:show(hidden)                 -- hidden: made ready, and shown la
             hook("exposed", self)
         end
         self:show_area(e.area)
+        self:drawn_whole(e)
         hook("drawn", self, e.area)
         if not self.shown then
             self.shown = true
@@ -756,7 +767,9 @@ function window:show(hidden)                 -- hidden: made ready, and shown la
         end
         return true
     end)
+    -- Only button 1 is a finger. While one is held the Kindle also sends button 9, down and up, as its own sign for "held": taken for a touch, that was a tap.
     connect(w, "button-press-event", "int (*)(void *, GdkEventButton *, void *)", function(_, e)
+        if e.button ~= 1 then return true end
         if locked then set_locked(false) end                            -- somebody is here, whatever was heard
         if e.type ~= 4 or self.closing or not self.shown or (self.unsettled or 0) > 0 or self.deaf and self.deaf() then return true end        -- 4: a first press, not a double tap
         local b = self:at(e.x, e.y)
@@ -784,6 +797,7 @@ function window:show(hidden)                 -- hidden: made ready, and shown la
         return true
     end)
     connect(w, "button-release-event", "int (*)(void *, GdkEventButton *, void *)", function(_, e)
+        if e.button ~= 1 then return true end
         local b, held = self.down, self.held
         self.held = false
         if self.drag then local d = self.drag; self.drag = nil; d.lift(e.x, e.y); return true end
@@ -815,7 +829,10 @@ function window:show(hidden)                 -- hidden: made ready, and shown la
         gtk.gtk_widget_add_events(w, 4)
         connect(w, "motion-notify-event", "int (*)(void *, GdkEventButton *, void *)", function(_, e)       -- the same start as a button event
             if self.drag then self.drag.move(e.x, e.y); return true end
-            if self.down and self.touch_x and math.max(math.abs(e.x - self.touch_x), math.abs(e.y - self.touch_y)) > px(style.moved) then self.touch = self.touch + 1 end
+            local b = self.down
+            if b and b.hold and math.max(math.abs(e.x - self.touch_x), math.abs(e.y - self.touch_y)) > px(style.moved) then
+                self.down, self.touch = nil, self.touch + 1; self:invert(b, false)          -- given up, and no tap either when it lifts
+            end
             return true
         end)
     end
@@ -825,11 +842,13 @@ function window:show(hidden)                 -- hidden: made ready, and shown la
             local before = self.front
             self.mapped, self.seen = mapped, seen
             self.front = mapped and seen < 2
+            if self.front then self.unseen = false end
             if self.front == before then return end
             if self.on_cover then self.on_cover(self.front) end
             if not self.home then front_changed(self.front) end
         end
         connect(w, "visibility-notify-event", "int (*)(void *, GdkEventVisibility *, void *)", function(_, e) look(true, e.state) end)
+        connect(w, "map-event", "int (*)(void *, void *, void *)", function() self.unseen = false; if self.on_map then self.on_map() end end)        -- the window manager has shown it
         connect(w, "unmap-event", "int (*)(void *, void *, void *)", function() look(false, 2) end)
     end
     connect(w, "destroy", "int (*)(void *, void *)", function()
@@ -851,7 +870,7 @@ function window:show(hidden)                 -- hidden: made ready, and shown la
     hook("ready", self)
 end
 -- The Kindle's window manager ignores a request to come to the front; a window that is shown anew goes on top.
-function window:raise() gtk.gtk_widget_hide(self.widget); gtk.gtk_widget_show(self.widget) end
+function window:raise() self.unseen = true; gtk.gtk_widget_hide(self.widget); gtk.gtk_widget_show(self.widget) end
 function window:hide() gtk.gtk_widget_hide(self.widget) end
 function window:close()                     -- this window only; ui.quit ends the program
     if self.gone then return end

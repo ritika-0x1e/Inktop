@@ -144,8 +144,7 @@ def press_popup(label, pause=1.1):              # a popup takes no taps in its f
 
 def hold(label, seconds=0.9):
     x, y = where(label)
-    ks.finger(x, y + BAR, 1)
-    time.sleep(seconds)
+    ks.hold(x, y + BAR, seconds)
     ks.finger(x, y + BAR, 0)
 
 

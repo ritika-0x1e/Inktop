@@ -2,7 +2,7 @@
 local here = arg[0]:match("^(.*)/[^/]*$") or "."
 package.path = here .. "/?.lua"
 local ui = require("ui")
-local kindle, fs, actions = require("kindle"), require("fs"), require("actions")
+local kindle, fs, actions, gallery = require("kindle"), require("fs"), require("actions"), require("gallery-folders")
 local list, screens, running, icons = require("list"), require("screens"), require("running"), require("icons")
 if os.getenv("INKTOP_UI_TRACE") then dofile(os.getenv("INKTOP_UI_TRACE"))(ui) end          -- for tests
 local px = ui.px
@@ -238,6 +238,12 @@ local function begin(a, files)
     else confirmed() end
 end
 
+local function in_gallery(f, yes)
+    if taken() then return end
+    local good = (yes and gallery.add or gallery.remove)(f.path)
+    message = not good and "Not saved. Is the drive full?" or yes and "The Gallery shows " .. f.label .. " now" or "Removed from the Gallery: " .. f.label
+    show(folder_view)
+end
 function win.menu(files, of_folder)          -- of_folder: the menu of the folder that is shown
     if taken() then return end
     local one = #files == 1 and files[1]
@@ -255,6 +261,11 @@ function win.menu(files, of_folder)          -- of_folder: the menu of the folde
             row("Delete", function() delete(files) end)
         end
         if one then row("Details", function() details(one) end) end
+    end
+    if one and one.type == "folder" then
+        local state = gallery.state(one.path)
+        if state == "no" then row("Show in Gallery", function() in_gallery(one, true) end)
+        elseif state == "added" then row("Remove from Gallery", function() in_gallery(one, false) end) end
     end
     local good, bad = actions.fitting(files)
     for _, a in ipairs(good) do row(a.name, function() begin(a, files) end) end

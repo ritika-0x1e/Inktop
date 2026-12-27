@@ -40,6 +40,26 @@ def finger(x, y, down):
     time.sleep(0.06)
 
 
+def button(n, down):                             # another button than the finger's
+    XT.XTestFakeButtonEvent(d, n, down, 0)
+    X.XSync(d, 0)
+
+
+def hold(x, y, seconds=0.9):                     # a finger that stays, as the Kindle tells it: after 0.5 s also button 9, down and up. The finger stays down
+    finger(x, y, 1)
+    time.sleep(max(0, min(seconds, 0.5) - 0.06))
+    if seconds > 0.5:
+        button(9, 1); button(9, 0)
+        time.sleep(seconds - 0.5)
+
+
+def quick(x, y):                                 # as the Kindle tells a quick tap: down and up within a moment
+    XT.XTestFakeMotionEvent(d, -1, x, y, 0)
+    XT.XTestFakeButtonEvent(d, 1, 1, 0)
+    XT.XTestFakeButtonEvent(d, 1, 0, 0)
+    X.XSync(d, 0)
+
+
 def move(x, y):                                  # the finger that is down moves
     XT.XTestFakeMotionEvent(d, -1, x, y, 0)
     X.XSync(d, 0)

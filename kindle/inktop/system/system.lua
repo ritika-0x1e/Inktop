@@ -77,6 +77,10 @@ local function reset()
         open(); note = good and "The tiles are back in their first places" or "Not saved. Does a computer have the Kindle's drive?"; change()
     end }))
 end
+local function arrange()                    -- on the home, which is behind this page
+    if kindle.tell_home("arrange") then return ui.quit() end
+    note = "Open Inktop first"; change()
+end
 local to_dashboard, to_commands = opens("dashboard"), opens("saved")
 local function to_about() note = nil; facts.wifi, facts.programs = wifi(), programs(); show(about) end
 
@@ -101,6 +105,7 @@ system = { compose = function(w, width, height)
     if #readers.installed() > 1 then row("Reader", readers.chosen(settings).name, next_reader) end
     if kindle.exists(kindle.home .. "/dashboard/dashboard.lua") then row("Dashboard", "Preview", to_dashboard) end
     if kindle.exists(kindle.home .. "/saved/saved.lua") then row("Commands", nil, to_commands) end
+    row("Arrange icons", nil, arrange)
     row("Reset icon layout", nil, reset)
     row("About Inktop", nil, to_about)
     list.put(ui, w, { rows = rows, top = y, bottom = list.bottom(ui, height), width = width })

@@ -140,6 +140,11 @@ function grid:begin(file)                   -- a tile was held
     local n = self.cells[file]
     if not n or self.h.blocked() then return end
     local c = (n - 1) % self.places.per_page + 1
+    self:start(c)
+    return self:touch(c, true)
+end
+function grid:arrange() if not self.moving and not self.h.blocked() then self:start() end end          -- without a hold, from System
+function grid:start(c)                      -- c: the cell that is picked already
     local m = { picked = c, at = self.h.now(), done = function() self:finish("Done") end }
     self.moving = m
     self.h.log("moving tiles")
@@ -151,7 +156,6 @@ function grid:begin(file)                   -- a tile was held
         self.h.after(math.max(1, left) * 1000, look)
     end
     self.h.after(ALONE * 1000, look)
-    return self:touch(c, true)
 end
 local function mark(self, c, name, on)
     local i = c and self.items[c]

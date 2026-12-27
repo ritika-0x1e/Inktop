@@ -200,8 +200,9 @@ function kindle.events(ui, on)
         if line:find("nightModeStateChanged", 1, true) and on.dark then on.dark() end
     end)
 end
-function kindle.tell_home(word)             -- a line for the home, if it runs. Opened for reading too, so it never waits
+function kindle.tell_home(word)             -- a line for the home. False if it does not run. Opened for reading too, so it never waits
     local f = io.open(kindle.tmp .. "/inktop-home/events", "r+")
     if f then f:write(word, "\n"); f:close() end
+    return f ~= nil
 end
 return kindle

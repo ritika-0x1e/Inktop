@@ -4,6 +4,7 @@ package.path = here .. "/?.lua"
 local ui = require("ui")
 local kindle, fs, photo, paper = require("kindle"), require("fs"), require("photo"), require("paper")
 local list, screens, icons, thumbs = require("list"), require("screens"), require("icons"), require("thumbs")
+local folders = require("gallery-folders")
 local photo_page, folder_page, find_page = require("photo-page"), require("folder-page"), require("find-page")
 if os.getenv("INKTOP_UI_TRACE") then dofile(os.getenv("INKTOP_UI_TRACE"))(ui) end          -- for tests
 local px = ui.px
@@ -39,8 +40,8 @@ local function taken() if kindle.drive_taken() then small:stop(); show(away); re
 local pages                                             -- worked out again when the list or the size of the page changes
 local function read_list()
     all, by_path, pages = {}, {}, nil
-    for time, size, changed, path in (kindle.read(LIST) or ""):gmatch("(%d+)\t(%d+)\t(%d+)\t([^\n]+)\n") do
-        local p = { path = path, name = path:match("[^/]*$"), time = tonumber(time), size = tonumber(size), changed = tonumber(changed) }
+    for time, copies, size, changed, path in (kindle.read(LIST) or ""):gmatch("(%d+)\t(%d+)\t%S+\t(%d+)\t(%d+)\t([^\n]+)\n") do
+        local p = { path = path, copies = tonumber(copies), name = path:match("[^/]*$"), time = tonumber(time), size = tonumber(size), changed = tonumber(changed) }
         p.day = os.date("%Y-%m-%d", p.time)
         all[#all + 1] = p; by_path[path] = p
     end
@@ -144,7 +145,8 @@ local function move(photos)                  -- or copy. Never over something th
         local function finish(why)
             local more = moving and was_wallpaper(done) or ""
             if why then return scan(function() if view ~= away then problem(moving and "Move" or "Copy", why .. (#done > 0 and "\n" .. verb .. counted(#done) .. " before that." or "")) end end) end
-            after_change(verb .. counted(#done) .. " to " .. fs.title(folder) .. more)
+            local state = folders.state(folder)
+            after_change(verb .. counted(#done) .. " to " .. fs.title(folder) .. (state ~= "shown" and state ~= "added" and ", which is not shown here" or "") .. more)
         end
         local function next_one()
             n = n + 1
@@ -170,11 +172,13 @@ local function move(photos)                  -- or copy. Never over something th
         choices = { { label = "Copy here", fn = put(false) }, { label = "Move here", fn = put(true), main = true } } }))
 end
 local function delete(photos)
-    local back, is = view, false
-    for _, p in ipairs(photos) do is = is or p.path == wallpaper end
+    local back, is, copies = view, false, 0
+    for _, p in ipairs(photos) do is = is or p.path == wallpaper; copies = copies + p.copies end
     local what = #photos == 1 and '"' .. photos[1].name .. '"' or counted(#photos)
     show(screens.confirm(ui, { title = "Delete " .. what .. "?", icon = ICON, text = "There is no recycle bin: this cannot be undone."
-        .. (is and (#photos == 1 and " It is the wallpaper. The home then gets a plain page." or " One of them is the wallpaper. The home then gets a plain page.") or ""), yes = "Delete", cancel = function() show(back) end, done = function()
+        .. (is and (#photos == 1 and " It is the wallpaper. The home then gets a plain page." or " One of them is the wallpaper. The home then gets a plain page.") or "")
+        .. (copies == 0 and "" or #photos > 1 and "\n\nThere are more copies of some of them. Those stay, and show here afterwards."
+            or "\n\nThere " .. (copies == 1 and "is 1 more copy" or "are " .. copies .. " more copies") .. " of this picture. Only the one shown is deleted: " .. fs.place(photos[1].path:match("^(.*)/")) .. "."), yes = "Delete", cancel = function() show(back) end, done = function()
         if taken() then return end
         local argv, paths = { "rm", "-f", "--" }, {}
         for n, p in ipairs(photos) do
@@ -277,6 +281,28 @@ local function unmark() marked = nil; change() end
 local function delete_chosen() local c = chosen(); if #c > 0 then delete(c) end end
 local function move_chosen() local c = chosen(); if #c > 0 then move(c) end end
 local function find() note = nil; small:stop(); find_page(ui, win, { icon = ICON, change = change, show = show, is = function(v) return view == v end, away = taken, back = function() after_change() end, set_wallpaper = set_wallpaper }) end
+-- The folders that were added in Files
+local function folder_menu()
+    if taken() then return end
+    note = nil
+    local at, rows = 1, {}
+    for n, a in ipairs(folders.added(kindle.settings())) do
+        rows[n] = { label = a.name:gsub("/", " / "), key = a.path, note = a.there and "Remove" or "Not there. Remove", fn = function()
+            show(screens.confirm(ui, { title = "Remove from Gallery?", icon = ICON, text = a.name:gsub("/", " / ") .. "\n\nThe folder and its pictures stay on the drive. Only the Gallery does not show them any more.", yes = "Remove", cancel = folder_menu, done = function()
+                if taken() then return end
+                if folders.remove(a.path) then after_change("Removed from the Gallery: " .. a.path:match("[^/]*$")) else problem("Remove from Gallery", "It could not be saved. Is the drive full?") end
+            end }))
+        end }
+    end
+    local on, back = function() at = at + 1; change() end, function() at = at - 1; change() end
+    show({ compose = function(w, width, height)
+        local y = list.head(ui, w, "Folders in the Gallery", width, ICON) + px(28)
+        y = list.text(ui, w, "Always shown: Wallpapers, pictures, and screenshots. To add a folder: in Files, hold it, then tap Show in Gallery.", y, width, { size = 32 }) + px(20)
+        if #rows == 0 then list.text(ui, w, "No folder was added.", y + px(12), width) end
+        at = list.put(ui, w, { rows = rows, top = y, bottom = list.bottom(ui, height), width = width, page = at, on = on, back = back })
+        w:button("Back", function() open_grid() end)
+    end })
+end
 grid = { swipe = function(way) if pages and pages[page + way] then page = page + way; change() end end, compose = function(w, width, height)
     if not pages or pages.width ~= width or pages.height ~= height then pages = lay_out(width, height) end
     local n = marked and #chosen() or 0
@@ -289,8 +315,8 @@ grid = { swipe = function(way) if pages and pages[page + way] then page = page +
         end })
     end
     if #all == 0 then
-        list.text(ui, w, loaded and "There are no pictures yet. Copy some to the Kindle, save one in the Browser, or tap Find wallpapers." or "Looking for pictures...", top + px(32), width)
-        w:button("Close", ui.quit); w:button("Find wallpapers", find); return
+        list.text(ui, w, loaded and "There are no pictures yet. Copy some to the folder pictures, save one in the Browser, or tap Find wallpapers. In Files, the menu of a folder has Show in Gallery." or "Looking for pictures...", top + px(32), width)
+        w:button("Close", ui.quit); w:button("Find wallpapers", find); w:button("Menu", folder_menu); return
     end
     page = math.max(1, math.min(page, #pages))
     local side, wanted = pages.side, {}
@@ -324,7 +350,7 @@ grid = { swipe = function(way) if pages and pages[page + way] then page = page +
     end
     if #pages > 1 then list.pages(ui, w, { page = page, pages = #pages, bottom = list.bottom(ui, height), width = width, back = back, on = on }) end
     if marked then w:button("Cancel", unmark); w:button("Move", move_chosen); w:button("Delete", delete_chosen)
-    else w:button("Close", ui.quit); w:button("Select", select); w:button("Find wallpapers", find) end
+    else w:button("Close", ui.quit); w:button("Select", select); w:button("Find wallpapers", find); w:button("Menu", folder_menu) end
     if not kindle.drive_taken() then small:want(wanted) end
 end }
 

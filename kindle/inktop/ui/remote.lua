@@ -9,6 +9,8 @@ local LIST = (os.getenv("INKTOP_HOME") or "/mnt/us/inktop") .. "/keys/authorized
 local STATE = (os.getenv("INKTOP_TMP") or "/tmp") .. "/inktop-remote.state"
 local BACKEND = "sh '" .. here .. "/connect.sh' "
 local PATIENCE = tonumber(os.getenv("INKTOP_PATIENCE")) or 60      -- seconds before the page stops waiting for connect.sh
+local WIFI_SECONDS = tonumber(os.getenv("INKTOP_WIFI_SECONDS")) or 60       -- its name is asked for this often, and when the network changes
+local ROUTES = (os.getenv("INKTOP_ROOT") or "") .. "/proc/net/route"        -- another text when the Kindle joins or leaves a network
 local OLD = 12 * 3600                                              -- a reason older than this is not shown any more
 
 local function read(path) local f = io.open(path); local s = f and f:read("*a"); if f then f:close() end; return s end
@@ -27,20 +29,34 @@ local function gone(s)                      -- connect.sh died before it could s
     return not command:find("connect.sh", 1, true) and read_state().raw == s.raw       -- it may just have finished normally
 end
 
-local wifi, laptops, age = nil, {}, 99
-local function look_around()                -- the Wi-Fi, and the laptops that are always allowed
+local laptops, list_text = {}, nil
+local function read_list()                  -- the laptops that are always allowed. Was there anything new?
     local list = read(LIST)
-    if list then
+    if list and list ~= list_text then
+        list_text = list
         laptops = {}
         for line in (list .. "\n"):gmatch("([^\n]*)\n") do
             local key, name = line:match("^ssh%-ed25519 ([%w+/=]+) *(.*)$")
             if key then laptops[#laptops + 1] = { key = key, name = name ~= "" and name or "No name" } end
         end
+        return true
     end
+end
+
+-- Asking for the Wi-Fi's name starts several programs: nearly all the work of this page. Only the Off screen needs it; while Remote is on, it is in the state.
+local wifi, wifi_due, routes, changed = "", 0, nil, false
+local function wifi_is_due()
+    local now = read(ROUTES) or ""
+    if routes and now ~= routes then wifi_due, changed = 0, true end
+    routes = now
+    return uptime() >= wifi_due
+end
+local function ask_wifi()
     local p = io.popen(BACKEND .. "wifi 2>/dev/null")
     wifi = p and p:read("*l") or ""
     if p then p:close() end
-    age = 0
+    wifi_due = uptime() + (changed and 5 or WIFI_SECONDS)               -- just changed: the name can come a moment later
+    changed = false
 end
 
 local function tmp_full()
@@ -65,7 +81,7 @@ local function close() ui.quit() end
 local function switch_link() by_cable = not by_cable; refresh() end
 
 local view = { name = "main" }              -- main, list, or remove (one laptop)
-local function go(name, laptop, page) return function() view = { name = name, laptop = laptop, page = page }; age = 99; refresh() end end
+local function go(name, laptop, page) return function() view = { name = name, laptop = laptop, page = page }; refresh() end end
 local show_main, show_list = go("main"), go("list", nil, 1)
 local chosen = {}                           -- one function for each laptop, so that its row stays the same row
 local function choose(l) chosen[l.key] = chosen[l.key] or go("remove", l); return chosen[l.key] end
@@ -166,17 +182,20 @@ local function current()                    -- which screen, and what it needs
     return screens[s.state] and s.state or "off", s
 end
 
-local shown
+local shown, last, clock_was, turn, off_shown
+local function clock_now() return os.time() - uptime() end              -- moves only when somebody changes the clock
 function refresh()
     local name, s = current()
+    last, clock_was = s, clock_now()
     local calm = name == "off" or name == "on"
     if not calm then view = { name = "main" } end                   -- news goes before the list
-    if calm and (not wifi or age >= 5) then look_around() end
-    age = age + 1
+    if calm then read_list() end
+    off_shown = name == "off" and view.name == "main" and not by_cable
+    if off_shown and wifi_is_due() then ask_wifi() end
     local key = { name, s.raw or s.reason }
     if calm then
         for _, l in ipairs(laptops) do key[#key + 1] = l.key .. l.name end
-        key[#key + 1] = wifi .. tostring(by_cable) .. (tonumber(s["until"]) and clock(tonumber(s["until"])) or "")
+        key[#key + 1] = wifi .. tostring(by_cable) .. (tonumber(s["until"]) and clock(tonumber(s["until"])) or "") .. (tonumber(s.ends) and clock(tonumber(s.ends)) or "")
     end
     if view.name ~= "main" then key[1], key[2] = view.name .. (view.page or view.laptop.key), ""; name = view.name end
     key = table.concat(key, "\n")
@@ -185,11 +204,18 @@ function refresh()
     win:change(function(w) screens[name](w, s) end)
 end
 
+-- Once a second. While nothing changes this reads three or four small files and starts nothing.
+local function look()
+    turn = ((turn or 0) + 1) % 2
+    if waiting or (read(STATE) or "") ~= last.raw or gone(last) or math.abs(clock_now() - clock_was) > 5
+        or off_shown and wifi_is_due() or turn == 0 and screens[last.state] and read_list() then refresh() end
+end
+
 -- An old problem that left nothing behind is not news when the page is opened again.
 local first = read_state()
 if first.state == "problem" and not first.stuck then os.remove(STATE) end
 if os.getenv("INKTOP_UI_TRACE") then dofile(os.getenv("INKTOP_UI_TRACE"))(ui) end          -- for tests
 refresh()
-ui.every(1000, refresh)                     -- the news from connect.sh, only while somebody can see it
+ui.every(1000, look)                        -- the news from connect.sh, only while somebody can see it
 win:show()
 ui.run()

@@ -48,7 +48,7 @@ def tap(label):                                 # a button or a free part, or el
 
 def hold_row(label):
     at = find(label)
-    ks.finger(*at, 1); time.sleep(0.9); ks.finger(*at, 0)
+    ks.hold(*at); ks.finger(*at, 0)
     time.sleep(0.2)
 
 
@@ -147,6 +147,9 @@ def part_work():
     tap("New"); typing("My Box"); press("key done"); time.sleep(0.5); ok("a name that is taken is refused", shows("already something with this name")); press("key clear"); typing("a/b"); press("key done"); time.sleep(0.4); ok("and so is a slash", shows("cannot contain")); fk.picture("keyboard-problem"); press("key cancel"); time.sleep(0.4)
     ok("Cancel goes back", shows("Select"))
 
+    at = find("notes.txt"); [(ks.button(n, 1), ks.button(n, 0)) for n in range(2, 10)]; time.sleep(1); ok("buttons 2 to 9 are no finger", shows("Select") and rows() and not shows("Hello"))
+    ks.hold(*at, 0.65); ok("held for 0.65 s: not yet, and it has not opened", shows("Select") and not shows("Hello")); time.sleep(0.3); ok("then the menu, with the finger still down", "Rename" in rows()); ks.finger(*at, 0); time.sleep(0.4); ok("and lifting it does nothing", "Rename" in rows()); tap("Back")
+    at = find("notes.txt"); ks.quick(*at); ok("a quick tap opens it", wait(lambda: shows("Hello from a file"), 3)); tap("Back")
     hold_row("notes.txt"); ok("a long press opens the menu", all(w in rows() for w in ("Open", "Select", "Rename", "Copy", "Move", "Delete", "Details")) and "Set as wallpaper" not in all_rows()); fk.picture("files-menu")
     tap("Rename"); time.sleep(0.3); ok("Rename starts with the old name", typed() == "notes.txt"); press("key clear", 0.4); typing("it's $(x) & more.txt"); time.sleep(0.2); print("     typed: " + typed()); press("key done"); ok("a name full of signs", wait(lambda: os.path.exists(US + "/it's $(x) & more.txt"), 3)); time.sleep(0.4)
     hold_row("it's $(x) & more.txt"); tap("Copy"); time.sleep(0.4); ok("Copy waits for a folder", shows("Paste here", "open the folder")); fk.picture("files-paste"); tap("My Box"); tap("Paste here"); ok("and pastes", wait(lambda: read(US + "/My Box/it's $(x) & more.txt").startswith("Hello"), 3)); time.sleep(0.4)

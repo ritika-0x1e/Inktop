@@ -35,11 +35,13 @@ end
 function home.blocked_now()
     return home.blocked() or kindle.drive_taken() and "a computer has the drive" or kindle.locked() and "locked" or nil
 end
+function win.on_whole(why) log("the whole page was drawn: %s", why) end
 win.quiet = function() return home.locked or kindle.reader_runs() end
 local function awake() return win.front and not home.blocked() end
 function home.switched_off() return kindle.exists(kindle.us .. "/DESKTOP_OFF") end
 function home.quit() ui.quit() end
 local ahead = front.start(home)
+win.on_map = ahead.answered
 
 -- Opening apps -----------------------------------------------------------------------------------------------------------
 local busy                                   -- the tile that was tapped, until its app is in front
@@ -91,7 +93,13 @@ local function open_app(a, item)
         log("%s ended with %d", b.name, code)
         -- A reader drew over our page without the window system knowing. Its script opens Amazon's home as its last step; if that
         -- does not happen, our page is still in front, but the glass shows the book.
-        if b.bare then ui.after(3000, function() if awake() then log("drawn again"); win:redraw(0, 0, win.width, win.height) end end) end
+        -- Drawn in full since the end, for example because it came to the front: then the book is gone from the glass, and once more would only flash.
+        local ended = now()
+        if b.bare then ui.after(3000, function()
+            if not awake() then return end
+            if win.whole_at and win.whole_at > ended then return log("not drawn again: the whole page was drawn %.2f s after %s had ended", win.whole_at - ended, b.name) end
+            win:redraw(0, 0, win.width, win.height, b.name .. " has ended")
+        end) end
         if busy == b and code ~= 0 and not b.seen then rest(); problem(b.name .. " did not open", "Its command ended with the error " .. code .. ".") end
     end)
     if not pid then rest(); return problem(b.name .. " did not open", "It could not be started.") end
@@ -103,7 +111,7 @@ local refresh, whole
 local tiles = grid.new({ ui = ui, win = win, log = log, now = now, after = ui.after, blocked = home.blocked,
     save = function(text) if not kindle.set("cells", text) then return false end; settings.cells = text; return true end,
     not_saved = function() problem("Not saved", "The tile is back in its old place. Does a computer have the Kindle's drive, or is it full?") end,
-    ended = function() if awake() then whole() else win:change() end end })
+    ended = function() if awake() then whole("moving tiles has ended") else win:change() end end })
 tiles.h.tap = function(a) open_app(a, tiles:item_of(a)) end
 local function load_tiles() tiles:set(apps.list(log), settings.cells) end
 load_tiles()
@@ -171,14 +179,16 @@ function refresh()                           -- draws only what differs. Nothing
     if tiles.moving then return end
     win:change(); win:wake()
 end
-function whole()                             -- everything once
-    win:change(); win:redraw(0, 0, win.width, win.height); win:wake()
+function whole(why)                          -- everything once
+    win:change(); win:redraw(0, 0, win.width, win.height, why); win:wake()
 end
+local arrange_until = 0                      -- Arrange icons was tapped in System, which then closes: until then the page has time to come to the front
+local function arrange() if now() < arrange_until and awake() then arrange_until = 0; tiles:arrange() end end
 local dark_late = false                      -- the mode changed while something else was in front
-local function check_sleep() if awake() then if dark_late then dark_late = false; whole() else refresh() end; ask_weather() end end
+local function check_sleep() if awake() then if dark_late then dark_late = false; whole("dark mode had changed") else refresh() end; ask_weather() end end
 function win.on_cover(is_front)
     log("the home is %s", is_front and "in front" or "covered")
-    if is_front then ui.after(50, check_sleep); return end
+    if is_front then ahead.answered(); ui.after(50, function() check_sleep(); arrange() end); return end
     view.shown = false
     tiles:finish("something else is in front")
     if busy then rest() end
@@ -234,7 +244,7 @@ local function dark_changed(again)
     local mode = kindle.dark(ui.inverted)
     if mode ~= ui.inverted then
         ui.set_inverted(mode)
-        if awake() then tiles:finish("dark mode changed"); whole() else dark_late = true end
+        if awake() then tiles:finish("dark mode changed"); whole("dark mode changed") else dark_late = true end
     elseif not again then ui.after(1500, function() dark_changed(true) end) end         -- the event can come before the setting
 end
 local app
@@ -244,8 +254,13 @@ ui.listen(0, function(line)
     if line == "reload" then return reload() end
     if line == "show" then                   -- tapped in the library. The launcher ends now, and Amazon's home opens once more over us
         reload()
-        if not win.mapped then win:raise() end
+        if not win.mapped then ahead.raise("it was hidden") end
         return ahead.asked_for("the tap", false)
+    end
+    if line == "arrange" then
+        arrange_until = now() + 10
+        if not win.mapped then ahead.raise("it was hidden"); ahead.asked_for("Arrange icons", true) end
+        return arrange()
     end
     local there, name = line:match('appActivating (%d) "([^"]+)"')          -- 0: it opens, 1: it is there
     if name and name ~= LAUNCHER then
@@ -279,7 +294,7 @@ local shown = false
 local function show()
     if shown then return end
     shown = true
-    if again and (ahead.paused or app ~= AMAZON and app ~= OPENER) then log("restarted, out of sight"); win:show(true); return end
+    if again and not ahead.wanted and (ahead.paused or app ~= AMAZON and app ~= OPENER) then log("restarted, out of sight"); win:show(true); return end
     log("home opens")
     win:show()
     ahead.asked_for("the start", again, now())

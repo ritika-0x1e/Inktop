@@ -130,7 +130,7 @@ wifi = lambda name: open(T + "/wifi", "w").write(name + "\n")
 
 def with_stand_in():
     wifi("Home network")
-    open_page()
+    open_page(INKTOP_WIFI_SECONDS="3")
     ok("off: it says what Remote does, and the Wi-Fi", shows("Remote is off", "open a terminal", "Wi-Fi\tHome network", "Allowed laptops\tNone"))
     ok("off: Turn on and Close", buttons() == ["Close", "Turn on"] and fits())
     picture("off")

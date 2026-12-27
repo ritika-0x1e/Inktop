@@ -15,6 +15,7 @@ inktop/actions/builtin/zip.sh
 inktop/actions/builtin/save-from-link.sh
 inktop/actions/builtin/save-from-file.sh
 inktop/lib/fs.lua
+inktop/lib/gallery-folders.lua
 inktop/lib/header.lua
 inktop/lib/list.lua
 inktop/lib/keyboard.lua

@@ -3,7 +3,7 @@
 
 INKTOP_TEST_LUAJIT=/path/to/luajit tests/test-home.py [part] [folder for pictures]
 """
-import os, shutil, signal, subprocess, time
+import os, shutil, signal, subprocess, sys, time
 from PIL import Image, ImageDraw
 import fake_kindle as fk, kindle_screen as ks
 from fake_kindle import *
@@ -371,7 +371,7 @@ def part_system():
     ok("battery, free memory and free space on top", shows("Battery|87%|", "Free memory|210 MB|of 490 MB", "Free space|"))
     ok("space as df says", abs(float(read(T + "/trace").split("Free space|")[1].split()[0]) - int(df[3]) / 1048576) < 1)      # other programs write meanwhile
     rows = [l[1].split("|")[1] for l in trace() if l[1].startswith("row|")]
-    ok("the rows, without Reader while there is only one: %s" % rows, rows == ["Clock", "Weather place", "Dashboard", "Commands", "Reset icon layout", "About Inktop"])
+    ok("the rows, without Reader while there is only one: %s" % rows, rows == ["Clock", "Weather place", "Dashboard", "Commands", "Arrange icons", "Reset icon layout", "About Inktop"])
     ok("nothing about dark mode or a takeover", "ark" not in read(T + "/trace") and "ake" not in read(T + "/trace"))
     write(T + "/prop.isCharging", "1\n"); press("Refresh"); ok("Refresh reads again", wait(lambda: shows("87%|charging"), 3))
     computer(True); press("Refresh", 0.8); ok("the drive is left alone while a computer has it", wait(lambda: shows("a computer has it"), 3)); computer(False)
@@ -588,6 +588,104 @@ def part_late():                                # seen on the Kindle on 2026-12-
     ok("and it also comes back then", wait(page_shows, 6)); time.sleep(3); ok("to stay", page_shows()); gone(w); home("off"); wait(lambda: not processes("inktop-home"), 5)
 
 
+def part_early():                               # seen on the Kindle on 2026-12-27: Amazon's home opened 0.4 s before the page was made
+    global opened_at
+    os.environ["INKTOP_TEST_TIME"] = "2026-09-30 11:11"
+    real = shutil.which("setsid"); stub("setsid", 'case "$*" in *picture.lua*) sleep 2 ;; esac; exec %s "$@"' % real)       # the wallpaper takes long, so the page is late
+    for n, when in enumerate(("before", "before, and Inktop is tapped again", "while", "after")):
+        paper("early%d.png" % n, 200); settings(wallpaper="early%d.png" % n); w = None
+        home(); m = opened_at
+        if when.startswith("before"):
+            wait(lambda: processes("home.lua"), 5); time.sleep(0.7)
+            app(AMAZON); heard = wait(lambda: since(m, 'appActivating 1 "%s"' % AMAZON), 1)
+            if "again" in when:
+                home(); opened_at = m
+            ok("(it was before)", heard and not since(m, "home opens"))
+        wait(lambda: since(m, "home opens"), 8)
+        if when == "while": app(AMAZON)
+        wait(lambda: os.path.exists(T + "/trace.drawn"), 5); ks.shrink()
+        if when == "after": time.sleep(0.4); w = cover(); app(AMAZON)
+        there = wait(lambda: since(m, "in front to stay"), 8); time.sleep(3); log = read(LOG)[m:]
+        ok("Amazon's home opens %s the page is made: the page is in front" % when, there and page_shows())
+        ok("  once: %d times brought there" % raises(m), raises(m) == (when == "after") and log.count("in front to stay") == 1 and log.count("home opens") == 1)
+        ok("  no warning in the log", not any(b in log for b in ("GTK_IS", "CRITICAL", "WARNING", "FAILED", "crashed")))
+        if w: gone(w)
+        home("off"); wait(lambda: not processes("inktop-home"), 5)
+
+
+def window_manager(delay):                      # as on the Kindle: a page is shown a moment after it was asked for, never at once
+    write(T + "/delay", str(delay)); wm = subprocess.Popen([sys.executable, HERE + "/fake_manager.py", T + "/delay", str(BAR)], stdout=subprocess.PIPE); wm.stdout.readline()
+    return wm
+
+
+def book():                                     # what a reader does: it draws on the glass, past all windows
+    for f in ("XCreateGC", "XSetSubwindowMode", "XFillRectangle", "XFreeGC"): getattr(ks.X, f).argtypes = None
+    c = ks.c; ks.X.XCreateGC.restype = c.c_void_p
+    d, root = c.c_void_p(ks.d), c.c_ulong(ks.root)
+    gc = c.c_void_p(ks.X.XCreateGC(d, root, c.c_ulong(0), None)); ks.X.XSetSubwindowMode(d, gc, 1); ks.X.XSetForeground(d, gc, c.c_ulong(0x777777))
+    ks.X.XFillRectangle(d, root, gc, 0, BAR, 1072, 1448 - BAR); ks.X.XFreeGC(d, gc); ks.X.XSync(ks.d, 0)
+
+
+def part_reader(cases=("at once", "after 2 s", "not at all")):          # how often the page is drawn after a reader has ended
+    os.environ["INKTOP_TEST_TIME"] = "2026-09-30 11:11"
+    write(US + "/verso/verso.sh", '#!/bin/sh\nwhile [ ! -e "%s/leave" ]; do sleep 0.05; done\n' % T, 0o755)
+    wm = window_manager(0.1); settings(reader="verso"); home(); opened(); time.sleep(5)
+    page = lambda: ks.look().crop((0, BAR, 1072, 1448)).tobytes()
+    right = page()
+    whole = lambda: read(LOG)[m:].count("the whole page was drawn:")
+    for when in cases:
+        os.path.exists(T + "/leave") and os.remove(T + "/leave")
+        m = mark(); press("read.app", 0.6); koreader(True)
+        ok("Verso is open", wait(lambda: since(m, "without a window"), 3))
+        w = cover(); time.sleep(0.3); gone(w); time.sleep(0.3)               # what the page misses meanwhile is no reason for one more drawing
+        book(); shown = page(); ok("  and the book is on the glass, not our page", shown != right and whole() == 0); w, n = None, len(drawn())
+        koreader(False)
+        if when == "before its script ends":    # then a book could still come after our drawing
+            app(AMAZON); w = cover(); wait(lambda: raises(m) == 1, 3); time.sleep(0.5); book()
+        write(T + "/leave"); wait(lambda: since(m, "Verso ended"), 3); ended = time.time()
+        if when.startswith("a"):
+            time.sleep(2 if "2" in when else 4 if "4" in when else 0)
+            app(AMAZON); w = cover()
+        time.sleep(max(0, ended + 7.5 - time.time()))
+        want = 2 if when in ("after 4 s", "before its script ends") else 1
+        ok("Amazon's home opens %s: the page is right" % when, page() == right)
+        full = drawn()[n:].count((0, 0, 1072, 1448 - BAR))
+        ok("  and was drawn in full %d time(s): %d" % (want, full), full == want); ok("  as the log says", whole() == full)
+        print("     " + "\n     ".join(l for l in read(LOG)[m:].splitlines() if "whole" in l or "to the front" in l))
+        if w: gone(w)
+    home("off"); wm.kill(); wm.wait()
+
+
+def part_reader2():
+    part_reader(("after 4 s", "before its script ends"))
+
+
+def part_slow(delay, one=True):                 # a window manager that is busy after a reader, and answers late
+    os.environ["INKTOP_TEST_TIME"] = "2026-09-30 11:11"
+    wm = window_manager(0)
+    write(US + "/verso/verso.sh", '#!/bin/sh\nwhile [ ! -e "%s/leave" ]; do sleep 0.05; done\n' % T, 0o755)
+    settings(reader="verso"); home(); m = opened_at; wait(lambda: since(m, "the home is in front"), 8); app(AMAZON); wait(lambda: since(m, "in front to stay"), 8); time.sleep(5.2)
+    page = lambda: ks.look().crop((0, BAR, 1072, 1448)).tobytes()
+    right = page(); ok("it opens with one request to the window manager, which answers", raises(m) == 0 and "shown, " in read(LOG)[m:])
+    for when, late in (("at once", 0), ("2 s late", 2), ("not at all", None)):
+        os.path.exists(T + "/leave") and os.remove(T + "/leave")
+        m = mark(); press("read.app", 0.6); koreader(True); wait(lambda: since(m, "without a window"), 3); book(); n, w = len(drawn()), None
+        write(T + "/delay", str(delay)); koreader(False); write(T + "/leave"); wait(lambda: since(m, "Verso ended"), 3); ended = time.time()
+        if late is not None: time.sleep(late); app(AMAZON); w = cover()
+        time.sleep(max(0, ended + (4.5 if late is None else late + (delay + 3.5 if one else 16.5)) - time.time()))
+        lines = [l for l in read(LOG)[m:].splitlines() if any(s in l for s in ("to the front", "shown, ", "whole", "no answer", "in front to stay", "FAILED"))]
+        full, asks = drawn()[n:].count((0, 0, 1072, 1448 - BAR)), [float(l.split()[0]) for l in lines if "to the front" in l]
+        print("     Amazon's home opens %s:\n     " % when + "\n     ".join(lines))
+        ok("%s: the page is right" % when, page() == right)
+        if late is None: ok("  nothing was asked for, and one full drawing", not asks and full == 1)
+        elif one: ok("  one request, one full drawing: %d, %d" % (len(asks), full), len(asks) == 1 and full == 1)
+        else: ok("  asked again only after 6 s: %s" % asks, len(asks) == 2 and asks[1] - asks[0] >= 6 and full <= 2)
+        write(T + "/delay", "0"); time.sleep(0.5)
+        if w: gone(w)
+        time.sleep(1)
+    home("off"); wm.kill(); wm.wait()
+
+
 def part_ways_back():
     settings(); home(); opened(); time.sleep(6)
     press("kindle-home.app"); ok("Kindle opens Amazon's, and the page steps aside", wait(lambda: "booklet.home" in calls() and not page_shows(), 3))
@@ -734,7 +832,7 @@ def moving():
 
 
 def grab(row, column, seconds=0.85):            # hold a tile, and keep the finger there
-    settled(); ks.finger(*at(row, column), 1); time.sleep(seconds)
+    settled(); ks.hold(*at(row, column), seconds)
 
 
 def drag(*cells):
@@ -790,6 +888,29 @@ def part_move(modes=("light",)):
     subprocess.run(["sh", "-c", "echo reload 1<> '%s/inktop-home/events'" % TMP]); time.sleep(0.5); ok("settings read again: it stays", cell_of("new") == (2, 6)); home("off")
 
 
+def part_hold():                                # a finger as the Kindle tells it: button 9 comes while it is held
+    settings(); write(T + "/opened"); home(); opened(); time.sleep(1)
+    quiet = lambda: read(T + "/opened") == "" and " opens " not in read(LOG)[opened_at:].replace("home opens", "") and calls() == ""
+    settled(); ks.move(*at(3, 1))
+    for n in range(2, 10): ks.button(n, 1); time.sleep(0.05); ks.button(n, 0)
+    ks.button(9, 1); time.sleep(0.9); ks.button(9, 0); time.sleep(0.4)
+    ok("buttons 2 to 9 alone do nothing", quiet() and not moving() and not inverted("read.app"))
+    x, y = at(3, 1); ks.finger(x - 40, y, 1); time.sleep(0.2); ks.move(x + 30, y); time.sleep(0.1); ok("a finger that moves lets go of the tile", not inverted("read.app"))
+    ks.button(9, 1); ks.button(9, 0); time.sleep(0.6); ks.finger(x + 30, y, 0); time.sleep(0.5); ok("  which is neither a hold nor a tap when it lifts", quiet() and not moving())
+    ks.hold(x, y, 0.55); ok("0.55 s: button 9 has come, nothing opens", quiet() and not moving() and inverted("read.app")); time.sleep(0.35)
+    ok("then moving begins, once", moving() and read(LOG)[opened_at:].count("moving tiles") == 1 and quiet())
+    drag((4, 2)); ks.button(9, 1); ks.button(9, 0); drag((5, 3)); time.sleep(0.1); drop(5, 3); ok("a drag and a lift move it, also with button 9 in between", saved("read") == "5.3" and moving() and quiet())
+    settled(); ks.hold(*at(5, 3), 0.9); ks.finger(*at(5, 3), 0); time.sleep(0.2); ok("without a drag: a tile stays picked", thick(5, 3)); settled(); ks.quick(*at(6, 1)); time.sleep(0.3); ok("and a tap puts it there", saved("read") == "6.1")
+    press("Done", 0.6); time.sleep(0.5); ok("Done", not moving() and quiet())
+    ks.quick(*at(3, 5)); ok("a quick tap opens an app, once", wait(lambda: "kterm" in read(T + "/opened"), 3) and (time.sleep(0.5) or read(T + "/opened").count("\n") == 1)); home("off"); wait(lambda: not processes("inktop-home"), 5)
+
+    home(); opened(); p = screen(tile=(4, 1)); m = mark(); press("row|Arrange icons", 0.8)
+    ok("Arrange icons in System: the home, with the outlines and Done", wait(lambda: moving() and not processes("system.lua"), 4) and sum("free cell" in l[1] for l in trace()) == 29 and since(m, "arrange")); time.sleep(0.4); fk.picture("home-arrange")
+    ok("no tile is picked yet", not any("picked" in l[1] for l in trace())); settled(); ks.finger(*at(4, 1), 1); drag((5, 5)); drop(5, 5); ok("a tile can be dragged at once", saved("system") == "5.5")
+    press("Done", 0.6); time.sleep(0.5); ok("Done ends it", not moving()); time.sleep(2); ok("for good", not moving()); home("off"); wait(lambda: not processes("inktop-home"), 5)
+    screen(); press("row|Arrange icons", 0.8); ok("without the home it says to open Inktop first", wait(lambda: shows("Open Inktop first"), 3)); press("Close", 0.8)
+
+
 def part_stop():                                # what happens during a drag
     os.environ["INKTOP_TEST_SPEED"] = "20"; settings(); home(); opened()
     def dragging():
@@ -811,6 +932,6 @@ def part_stop():                                # what happens during a drag
 
 
 parts = {"page": part_page, "paper": part_paper, "broken": part_broken, "apps": part_apps, "many": part_many, "weather": part_weather, "system": part_system, "clock": part_clock, "clock-page": part_clock_page, "place": part_place,
-         "takeover": part_takeover, "late": part_late, "ways": part_ways_back, "mode": part_mode, "read": part_read, "grid": part_grid, "move": part_move, "move-dark": part_move_dark, "mode2": part_mode2, "minute": part_minute, "stop": part_stop, "taps": part_taps}
+         "takeover": part_takeover, "late": part_late, "hold": part_hold, "slow01": lambda: part_slow(0.1), "slow3": lambda: part_slow(3), "slow8": lambda: part_slow(8, False), "early": part_early, "reader": part_reader, "reader2": part_reader2, "ways": part_ways_back, "mode": part_mode, "read": part_read, "grid": part_grid, "move": part_move, "move-dark": part_move_dark, "mode2": part_mode2, "minute": part_minute, "stop": part_stop, "taps": part_taps}
 if __name__ == "__main__":
-    run_parts(parts)
+    run_parts(parts, 16)                        # all at once would be too much beside the other tests: then taps come late
