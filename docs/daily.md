@@ -175,8 +175,8 @@ Only the phone signs in to Google (owner). The Kindle is paired with it:
 - **Disconnect** is on both sides. On the phone it is for a lost Kindle.
 - A guessed code must never open anyone's data: the code alone gives nothing back, it only lets a signed-in phone share *its own* account. Tries are
   limited.
-- The key and the long secret stay on the Kindle, under `/mnt/us/inktop/`. That drive can be read by any computer the unlocked Kindle is plugged into, so removing a lost
-  Kindle on the phone must work at once.
+- The key and the long secret stay on the Kindle, under `/mnt/us/inktop/`. That drive can be read by any computer the unlocked Kindle is plugged into, so a lost
+  Kindle can be disconnected on the phone. See [below](#set-for-the-sign-in-and-the-privacy-page) for how fast that works.
 - Google's `drive.file` permission only: it covers files made by the owner's own apps in the same Google project, not the rest of the Drive.
 - **The same setup as the expense app** (confirmed by the owner, 2026-12-27): the phone app is only a frontend on GitHub Pages, the data is in the owner's Google Drive, and a
   Cloudflare Worker does the sign-in. There is no other backend and no database of events or notes.
@@ -221,9 +221,28 @@ Asked for by the owner on 2026-12-27. Part of the build that adds the Google sig
   nothing is sold, used for ads or read by anyone; how to disconnect and how to delete everything; and that Google's rules for its user data are followed.
 - It also says that notes and calendar entries can contain health information, that they are treated like everything else, and that types can be hidden on the lock screen. It names no event type.
 - The contact link is a setting, because other people run their own copy with their own Google project and Worker.
+- The pages are built, apart from the sign-in, and must follow the points below.
 - **One policy link for each Google project:** Daily shares the project of the owner's expense app, `expense-track`. Google's screen may therefore show that app's name. Proposed: its policy gets a short
   section that names Daily and links to Daily's policy. That is a change in another repository and **waits for the owner's yes**.
 - Disconnecting in the expense app withdraws Google's permission for the whole project, so Daily may have to connect again. Daily then says so in plain words and loses nothing.
+
+### Set for the sign-in and the privacy page
+Set by the planning chat on 2026-12-27; the owner can change them. The privacy page says the same.
+1. **The Worker's store:** Google's long-lived token is stored encrypted, with a key that is a secret of the Worker. Of the Kindle's key only a hash is stored. A connection that is not used
+   for 6 months is deleted.
+   - Our code logs nothing personal, and Cloudflare's stored logs are switched off in the Worker's settings file. They are
+     [on for new Workers](https://developers.cloudflare.com/workers/observability/logs/workers-logs/), and they would hold the addresses that are called, also the one with Google's one-time code.
+2. **Which account:** asked from Drive itself ([about](https://developers.google.com/workspace/drive/api/reference/rest/v3/about/get)), which Google allows with `drive.file`, so no other permission is
+   needed. The address is kept on the phone and the Kindle, not in the Worker. To be tried in the sign-in build; the expense app does not do this.
+3. **Monthly copies:** the last 3 are kept. So something deleted can stay in them for up to 3 months.
+4. **A lost Kindle:** what is stored on it cannot be removed from a distance. Disconnect ends its key, so it gets no new access. Access it already has ends by itself after an hour at most, because
+   Google's short tokens last that long. Cloudflare's store can also take [a minute or more](https://developers.cloudflare.com/kv/concepts/how-kv-works/) to know it everywhere.
+5. **Delete everything:** one button on the phone, which asks first. It deletes the folder in Drive, the data on the phone and the connection in the Worker. **Only this phone** is a separate choice. The Kindle
+   has its own **Delete Daily's data**, for its copy and its key.
+6. **LeetCode:** the phone asks through the Worker, the Kindle asks directly. The user name is passed on and not stored in the Worker.
+7. **What we promise:** whoever runs a copy holds a key that could technically open Daily's files. It is used only for syncing, and nobody looks at them. **The owner still has to confirm this promise.**
+8. **The expense app's file:** whether Daily can read it with `drive.file` is still to be tested. The page must not say it as a fact before that.
+9. **Terms:** for people old enough to have their own Google account. Changes show by the date and a note in the app. The code's licence is not chosen, and no country's law is named.
 
 ## Settings
 Nothing that differs from person to person is in the code (owner). There are two kinds:
@@ -248,6 +267,7 @@ apps/daily/
   shared/    data format, example settings, sizes, icons, sample data for tests
 ```
 - Self-contained, with its own tests. A GitHub Actions workflow deploys only `phone/` and the files of `shared/` that it needs. It starts by hand until the owner says go.
+- Building, the preview and the tests use Python, not Node (owner, 2026-12-27), also in the workflow. The app stays JavaScript, so the tests run its real code in a headless Chrome.
 - Tests: the same sample data through both sides must give the same result, and pictures of each page from both are compared side by side.
 
 ## Change in the expense app
