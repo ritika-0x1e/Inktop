@@ -40,6 +40,7 @@ All by the owner unless marked "proposed".
 | 2026-12-27 | After testing: in dark mode the theme goes dark, and pictures and the wallpaper stay exactly as they are |
 | 2026-12-27 | Gallery grouped by date, with delete and the other usual options |
 | 2026-12-27 | Gallery: its icon is a hanging frame, its title never changes, messages stand below it, and Rotate has a preview before it saves a copy |
+| 2026-12-27 | Daily: Python instead of Node for building, looking at and testing the phone app. The app itself stays JavaScript, because it runs in a browser |
 | 2026-12-27 | Program and system folders are protected from changes in Inktop, because the release is for other people too. Details in [files.md](files.md#protected-places) |
 
 ## Set by the planning chat, the owner can change them
