@@ -1,5 +1,5 @@
 # Releases, install and updates
-This is **version 4**, after Daily: the first release, with KOReader required. **Version 5** is the second release, where KOReader becomes optional.
+This is **version 4**, after Daily: the first release. Nothing in it requires KOReader: Inktop has its own copies of the tools it borrows today.
 **Decided by the owner on 2026-12-27:** no copying by hand for updates. When a new release exists, an update icon appears on the home. A tap shows what is new, a tap on
 Update installs it, and Inktop loads itself again. Everything else here is the proposed design around that. Nothing is built yet.
 
@@ -13,8 +13,8 @@ there after the jailbreak, out of the KindleModding package list. Commands for i
 
 Every way uses the same install script:
 - It checks the model and firmware, and on an untested one it says so and stops before changing anything.
-- KOReader is required (decision of 2026-12-26). KOReader and kTerm are in the same list. If KOReader is missing, the script installs it or names the command.
-- Verso is not in our package. Whether Inktop offers it at all depends on the owner's trial of it, which is not finished.
+- KOReader is not needed. kTerm, for the tile Terminal, is in the same list: the script installs it or names the command.
+- KOReader and Verso are choices, not in our package. Each comes from its own project.
 - **Uninstall** removes everything of ours, and asks before removing settings, keys and wallpapers.
 
 The phone app is not in the Kindle package. Its code is in this repository, and whoever wants it deploys their own copy, with their own Worker and Google project.
@@ -24,13 +24,27 @@ Wanted by the owner on 2026-12-27: whoever installs picks the reader and the par
 - The command installs what is always there: Home, Files, System, Settings, Remote and Terminal. Remote stays off until it is turned on. Terminal is kTerm for now.
 - When Inktop opens for the first time, a setup page offers the rest, each with a tick and its size: Browser, Gallery, saved commands, Daily, and the
   reader. A page, because a command in the search bar cannot ask questions.
-- Reader, version 4: KOReader is required and always there. Another reader can be chosen beside it: Amazon's own, or Verso if the owner keeps it after the trial.
-- Reader, version 5: KOReader is one choice among the others. The list of readers can grow later, so a reader is one small file, like an app.
+- Reader: Amazon's own is the default. KOReader and Verso can be chosen, also both. The owner's own Kindle stays on Verso. The list can grow later, so a reader is one small
+  file, like an app.
+- Every reader uses the same folder for books, `/mnt/us/books` (decided by the owner). Where a reader lets us, setup points it there. Amazon's reader is the exception: its library shows
+  what is in `documents`.
 - Only the chosen parts are downloaded, and each is checked like an update before it is used.
 - A part that is not chosen is not on the Kindle, has no tile and runs nothing. What a part needs is chosen with it, and the page says why.
 - **System, Parts** adds or removes parts later. Removing deletes the part's files and keeps its notes and settings, unless the owner asks to delete those too.
 - An update touches only the parts that are there.
-- Version 5 needs Inktop's own copies of the tools it now borrows from KOReader. Only then can KOReader be left out.
+
+## What Inktop borrows from KOReader today
+Read in the code and in KOReader 2026.07 on the Kindle, 2026-12-27. Four programs, about 760 KB together, and nothing else: no fonts and no Lua files of KOReader.
+
+| File | For | Version there | Licence |
+| --- | --- | --- | --- |
+| `luajit` | Runs every page of Inktop | LuaJIT 2.1 | MIT |
+| `dropbear` | Remote's SSH server | 2026.92, changed by KOReader | MIT-style |
+| `dbclient` | Once, on Remote's first start: a connection to itself, so that the server makes the Kindle's own key | not read, comes with dropbear | MIT-style |
+| `libs/libz.so.1` | Needed by the two above | not read | zlib |
+
+- They are replaced by our own, built from the original projects: [own-tools.md](own-tools.md).
+- The dashboard also reads KOReader's reading history, when KOReader is there. That is data, not a tool.
 
 ## Looking for a new release
 - About once a day, and only while Wi-Fi is already on. It never turns Wi-Fi on.
@@ -62,8 +76,8 @@ Always:
 
 ## Before the first public release
 - Several days on the owner's Kindle without trouble.
-- KOReader is required. Our own copies of its tools, with their licences in [credits.md](credits.md), come in version 5.
-- The owner thinks about a licence, perhaps MIT, once version 5 is tested. Until then `README.md` says plainly that none is chosen. Without one, others have no clear right
+- Our own copies of the tools now borrowed from KOReader, see below, with their licences in [credits.md](credits.md). Tested on the Kindle with KOReader's folder renamed.
+- The owner thinks about a licence, perhaps MIT, once this is tested. Until then `README.md` says plainly that none is chosen. Without one, others have no clear right
   to change or share the code. If KindleModding's list asks for a licence, the owner decides then.
 - `README.md` names only the tested model and firmware.
 - Verso and kTerm are linked, not bundled.

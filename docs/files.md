@@ -33,8 +33,8 @@ Set by the planning chat; the owner can change it.
 ## Gallery
 Asked for by the owner on 2026-12-27; details by the planning chat. Built and tested on a laptop on 2026-12-27, not yet tried on the Kindle. It replaces the Wallpaper app; setting a wallpaper becomes one
 of its functions.
-- Shows small pictures of the JPEG, PNG and GIF files in `inktop/wallpapers`, `pictures` and other folders the owner can see in Files. Never `system`,
-  `koreader` or hidden folders. Small pictures are made once and kept in `/tmp`, with a limit on the space.
+- Shows small pictures of the JPEG, PNG and GIF files in `inktop/wallpapers`, `pictures`, screenshots, and folders the owner adds. Not everything on the drive: changed after the owner's
+  test, see [fixes](fixes.md). Small pictures are made once and kept in `/tmp`, with a limit on the space.
 - **Grouped by date** (owner), newest first, with date headings, in pages. The date is the picture's own when it has one, else the file's.
 - A tap opens one on the full page. A swipe or Previous and Next show the next one.
 - The menu of a picture: Set as wallpaper, Rotate, Rename, Move or copy, Details (name, size, date, folder), Delete.

@@ -16,9 +16,9 @@ Why: text painted with `eips` is not a window. Touches go through it to the app 
   `# DontUseFBInk` to stop the launcher printing over the screen.
 
 ## KOReader is required
-For now, and also in the first public release. The README lists it, and the installer stops with a clear message without it.
+Until version 4: the first release has its own copies, see [release.md](release.md#what-inktop-borrows-from-koreader-today).
+For now. The README lists it, and the installer stops with a clear message without it.
 - Do not copy KOReader's Lua code (AGPL).
-- Possible later: ship our own LuaJIT and `dropbear`, after checking their licences.
 
 ## Style
 All of this is in one style file. Sizes are for a 1072x1448 screen and are scaled from the real screen size.

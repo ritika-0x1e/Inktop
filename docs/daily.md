@@ -16,7 +16,7 @@ Two things that share their data:
 | What | From |
 | --- | --- |
 | Clock, weekday, date, weather | What the [home](home.md) already has |
-| Currently reading | The reader chosen in System. How Verso stores it is still to be found |
+| Currently reading | The reader chosen in System. Title and percent, only read: KOReader's `.sdr` folder or Verso's `data/books/`, see [home](home.md#reading-progress-between-readers). |
 | LeetCode | LeetCode's website, by user name only |
 | Exercise, notes, calendar events | Daily |
 | Expenses | A small text file that the owner's expense app writes to Drive |
@@ -178,7 +178,10 @@ Only the phone signs in to Google (owner). The Kindle is paired with it:
 - The key and the long secret stay on the Kindle, under `/mnt/us/inktop/`. That drive can be read by any computer the unlocked Kindle is plugged into, so removing a lost
   Kindle on the phone must work at once.
 - Google's `drive.file` permission only: it covers files made by the owner's own apps in the same Google project, not the rest of the Drive.
-- The sign-in service is a small Cloudflare Worker that keeps Google's long-lived token. The expense app already uses one. Data does not pass through it, except the LeetCode answer for the
+- **The same setup as the expense app** (confirmed by the owner, 2026-12-27): the phone app is only a frontend on GitHub Pages, the data is in the owner's Google Drive, and a
+  Cloudflare Worker does the sign-in. There is no other backend and no database of events or notes.
+- The sign-in service is a small Cloudflare Worker that keeps Google's long-lived token. Confirmed by the owner: a second Worker, only for Daily, in the same Cloudflare account and the
+  same Google project, so the live one of the expense app is not changed. Besides the sign-in it handles the Kindle's code and key, and asks LeetCode. Data does not pass through it, except the LeetCode answer for the
   phone, because LeetCode does not let other web pages ask it.
 
 **The phone app also works alone** (owner):
@@ -186,11 +189,27 @@ Only the phone signs in to Google (owner). The Kindle is paired with it:
 - Without a Kindle there is no clock, weather, Currently reading, Send to Kindle, or Kindle rows in Sync.
 
 To take care of:
-- That Worker is live. Changes to it need tests, the old routes must behave as before, and the owner deploys it.
-- Its Disconnect withdraws Google's permission itself. That may end the sign-in of every app in the same Google project. Removing a Kindle must delete only
-  the Kindle's key.
-- It allows one app address today; the phone app is a second one.
+- The expense app's Worker is live and stays as it is. Ours is deployed by the owner.
+- Withdrawing Google's permission may end the sign-in of every app in the same Google project, so also of the expense app. Disconnect in Daily deletes only our own keys
+  and tokens, and never withdraws that permission.
+- When the brief for the Worker is written: check the limits of Cloudflare's free plan in its documentation.
 - To test first: whether the Daily app can see the file the expense app made, as both belong to the same Google project.
+
+## Books in progress
+The owner's idea of 2026-12-27, for version 3; details proposed. One small text file on the Kindle lists the books being read. Three things use it: Currently reading on the
+dashboard, Daily on the phone, and switching readers.
+
+- File: `/mnt/us/inktop/state/reading.txt`. One line for each book, the last read first, with tabs between: path below `/mnt/us/books`, title, author, percent, page, pages,
+  time last read, reader. What is not known stays empty. Tabs and line breaks in a title become spaces.
+- It is written when a reader closes, and on lock if that costs little. Always a new file first, then renamed, so it is never half written.
+- One small adapter for each reader. It only reads that reader's files and never writes them. If a reader changes its format, the old lines stay and nothing breaks.
+  - KOReader: the `.sdr` folder beside the book, with `percent_finished`, `last_page` or `last_xpointer`, `summary` and the title in `doc_props`.
+  - Verso, names read on the Kindle on 2026-12-27: `verso/data/books/<id>.json` has `progress` (100 is 1%), `position`, `page`, `page_total`, `finished`, `did_not_finish` and `last_opened`. Title, authors
+    and path are not in it: they are in `verso/data/library.json`, under `books`, with the same `id`.
+- A finished book leaves the list after 7 days.
+- When switching readers it shows where the other one was: the page of a PDF exactly, an EPUB only roughly by its percentage. Moving the place itself, and highlights, is in
+  [home](home.md#reading-progress-between-readers).
+- It says what somebody reads, so it is personal: never in the repository, a log or a test, and it goes only to the owner's own Drive.
 
 ## Settings
 Nothing that differs from person to person is in the code (owner). There are two kinds:

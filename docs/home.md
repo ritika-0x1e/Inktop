@@ -94,6 +94,30 @@ The owner wants all four as options, with Bold as the default. Sizes are for a 1
 - It can be changed or cleared at any time. An update keeps it.
 - Without a place, the weather's spot on the home says "Set weather place" and opens this.
 
+### Books folder
+Decided by the owner on 2026-12-27: every reader uses `/mnt/us/books`, so switching readers needs no copying. KOReader on this Kindle already opens there. Verso gets it as its
+library folder in its first setup. Amazon's reader shows only what is in `documents`.
+
+### Reading progress between readers
+Wanted by the owner on 2026-12-27. Read in KOReader's code and in Verso 0.6.8's guide and public documents; nothing tried yet.
+
+| | KOReader to Verso | Verso to KOReader |
+| --- | --- | --- |
+| Position | Built in: Verso offers KOReader's newer place when a book is opened | Through progress sync, which both have |
+| Highlights, notes, bookmarks | Built in: KOReader import, safe to repeat | Nothing found. Verso only writes them out as a text file |
+| Finished | Built in, with the import | Not found |
+
+- Both store a PDF's page, and for an EPUB the same kind of place in the text (XPointer) with a percentage. So a PDF page should carry over exactly. An EPUB should land
+  at the same place or close to it, because the two may read a book's text slightly differently.
+- Both recognise a book by its content in the same way, so the shared folder is enough, and a new file name does no harm.
+- KOReader keeps it in a `.sdr` folder beside the book: `percent_finished`, `last_page` or `last_xpointer`, `annotations`, `summary`.
+- Verso keeps it in `verso/data/`: one JSON file for each book in `books/`, highlights in `annotations/`.
+- **Way for Verso to KOReader:** a small sync server of ours on the Kindle itself, reachable only from the Kindle, and running only while a reader is open. Both readers let the owner
+  enter an own server address. To test: whether both sync with it while Wi-Fi is off. The public sync server works too, but sends the reading positions to somebody else.
+- Never write into the other reader's own files. A mistake there costs highlights.
+
+Faults found while testing: see [fixes](fixes.md).
+
 ## First version
 ```
 +--------------------------------+

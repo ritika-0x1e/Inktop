@@ -43,7 +43,7 @@ All by the owner unless marked "proposed".
 | Date | Choice |
 | --- | --- |
 | 2026-12-26 | Lua with GTK for Remote and the approval popup. Home and Files are decided after measuring |
-| 2026-12-26 | KOReader is required for now, also in the first public release |
+| 2026-12-26 | KOReader is required for now. Changed on 2026-12-27: the first public release does not need it |
 | 2026-12-26 | The window base is part of step 1 and holds only what Remote needs |
 | 2026-12-26 | Remote has four screens: off, starting, on, problem. Closing the page leaves Remote on |
 | 2026-12-26 | The look in [ui.md](ui.md): white page, black text, rounded outlines, no solid title bar |
@@ -51,8 +51,12 @@ All by the owner unless marked "proposed".
 | 2026-12-27 | Updates: no copying by hand. An update icon on the home when a new release exists; tap it, see what is new, tap Update, and Inktop loads itself again. Details in [release.md](release.md) |
 | 2026-12-27 | First install by a command, the way KOReader was installed, not by copying files. Details in [release.md](release.md) |
 | 2026-12-27 | Version 3 is the Daily app with the live lock screen; version 4 is the public release. See [plan.md](plan.md#versions) |
-| 2026-12-27 | Whoever installs picks the reader and the parts, so nothing unused takes up room. Verso in the release only if the owner keeps it after the trial |
-| 2026-12-27 | Remote and Terminal are always installed. KOReader is required in version 4, the first release, and optional in version 5, the second. More readers can be added later. Licence, perhaps MIT, after version 5 is tested |
+| 2026-12-27 | Whoever installs picks the reader and the parts, so nothing unused takes up room. |
+| 2026-12-27 | Remote and Terminal are always installed. More readers can be added later. Licence, perhaps MIT, once the release is tested |
+| 2026-12-27 | Daily: the same setup as the expense app, a frontend on GitHub Pages with the data in Google Drive, and a second Cloudflare Worker of its own in the same account and Google project |
+| 2026-12-27 | One folder for books, `/mnt/us/books`, for every reader, so switching readers needs no copying |
+| 2026-12-27 | Verso stays. In the first release, version 4, Amazon's reader is the default, and KOReader and Verso are choices. Inktop gets its own copies of KOReader's tools |
+| 2026-12-27 | Three tracks side by side: version 3 (Daily), fixes from testing, which belong to no version, and version 4 on its own branch in its own folder. See [plan.md](plan.md#three-tracks) |
 
 ## Proposed, waiting for the owner
 - Terminal icon opens kTerm; Read opens KOReader.

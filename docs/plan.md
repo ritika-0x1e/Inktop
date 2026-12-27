@@ -1,17 +1,25 @@
 # Plan
 
-**Two current steps, side by side**, each for its own Claude Code session. The owner asked for this on 2026-12-27.
+Version 2 is on the owner's Kindle since 2026-12-27, and the first tests worked: closing Remote's page, Amazon's home and back, Verso and back.
+The rest of [morning-test.md](morning-test.md) is still to do. Starting at power-on waits for the owner.
 
-| Current step | Brief | Works only in | Log |
-| --- | --- | --- | --- |
-| Version 2: Remote's time limit, then pages that end with their window. Both built, waiting for the Kindle | [connect.md](connect.md#to-build-the-time-limit), [ui.md](ui.md#to-build-a-page-ends-with-its-window) | `kindle/`, `laptop/`, `tests/` | `docs/build-log.md` |
-| Version 3, first part: Daily, the phone app alone | [daily-build-1.md](daily-build-1.md) | `apps/daily/`, `.github/workflows/daily-phone.yml` | `apps/daily/BUILD-LOG.md` |
+## Three tracks
+The owner asked for these side by side on 2026-12-27, each with its own Claude Code session. **For each session, "the current step" is the one row that its prompt names.** It reads that
+brief, touches only what the row allows, and leaves the others alone.
 
-Then **step 2, Home**: version 2, with both additions, goes to the Kindle in one go, for the test in [morning-test.md](morning-test.md). Steps 0 and 1 were finished on 2026-12-26, apart from the time limit.
+| Track | Brief | Folder and branch | May change | Log |
+| --- | --- | --- | --- | --- |
+| Version 3, part 1: Daily, the phone app alone | [daily-build-1.md](daily-build-1.md) | `inktop`, `main` | `apps/daily/`, `.github/workflows/daily-phone.yml` | `apps/daily/BUILD-LOG.md` |
+| Fixes, round 1 | [fixes.md](fixes.md) | `inktop`, `main` | `kindle/`, `tests/` | `docs/build-log.md` |
+| Version 4, part 1: our own tools | [own-tools.md](own-tools.md) | `inktop-v4`, a second folder beside the first, `version-4` | `kindle/`, `laptop/`, `tests/`, `.gitignore` | `docs/build-log-v4.md` |
 
-First versions of steps 2, 3 and 4, the dashboard picture of step 6 and the saved commands of step 8 were built on a laptop in the night
-to 2026-12-27. The owner opened them on the Kindle that morning and asked for changes. **Version 2 with those changes is built and passes its tests on the
-laptop; it has not been on the Kindle yet**, so none of these steps is done.
+- The Kindle gets only what is on `main`, so half-finished version 4 work never reaches it.
+- Fixes come into `version-4` by merging `main` into it. Version 4 comes into `main` when it is finished, checked and wanted.
+- Version 4 keeps away from what the fixes change where it can: `kindle/inktop/home/front.lua`, and the refreshing of Remote's page.
+- Only one full test run at a time on the laptop: the window tests lose taps when it is busy. Before a full run, wait until no other `run-all.sh` is running.
+- The second folder has only what git knows. Not in it: `CLAUDE.local.md` and `wallpapers/`, which the owner copies over, and the two programs the tests need, which are outside
+  both folders and named by `INKTOP_TEST_LUAJIT` and `INKTOP_TEST_DROPBEAR`. Without the wallpapers 7 checks are left out; without the two programs the tests stop at once.
+- All git commands that change something are the owner's.
 
 ## Versions
 Decided by the owner on 2026-12-27.
@@ -19,11 +27,11 @@ Decided by the owner on 2026-12-27.
 | Version | What is in it | Steps below |
 | --- | --- | --- |
 | 2 | Home, Files, Gallery, Browser, System, saved commands, Remote with its time limit, and [pages that end with their window](ui.md#to-build-a-page-ends-with-its-window) | 1 to 4, 8 in part |
-| 3 | [Daily](daily.md) on the phone and the Kindle, the live lock screen and dashboard, Set as dashboard in the Gallery, the calendar widget. [Daily build 1](daily-build-1.md) is its first part | 5 and 6 |
-| 4 | The [public release](release.md): install by a command, choosing the parts, update icon, README. KOReader is required | Sharing |
-| 5 | The second release: KOReader is optional, more readers to choose from | Sharing |
+| 3 | [Daily](daily.md) on the phone and the Kindle, the live lock screen and dashboard, the list of [books in progress](daily.md#books-in-progress), Set as dashboard in the Gallery, the calendar widget. [Daily build 1](daily-build-1.md) is its first part | 5 and 6 |
+| 4 | [Our own tools](own-tools.md) first, then the [public release](release.md): install by a command, choosing the parts, Amazon's reader as default with KOReader and Verso to choose, update icon, README | Sharing |
+| 5 | The second release: open. More readers can be added | Sharing |
 
-Starting at power-on belongs to no version and waits for the owner's go.
+Faults found while testing are in [fixes](fixes.md) and belong to no version. Neither does starting at power-on, which waits for the owner's go.
 
 ## Steps
 | Step | What | Done when |
@@ -76,7 +84,7 @@ page, icons, weather and System, takeover, install scripts, [keyboard](ui.md#key
 [dashboard](dashboard.md) picture, saved commands. Nothing starts at power-on, and nothing is copied to the Kindle.
 
 ## Sharing
-- Licence: the owner thinks about it, perhaps MIT, once version 5 is tested.
+- Licence: the owner thinks about it, perhaps MIT, once version 4 is tested.
 - After step 1: publish the code as "early, for testers".
 - Version 4: [releases and updates](release.md). A command in the Kindle's search bar for the first install, then an update icon on the home, with no copying by hand.
 
