@@ -21,7 +21,7 @@ The icon is called **Remote**; the scripts keep the names `connect.sh`.
 - Keys only, no passwords. It listens only on the address of the connection in use. Over Wi-Fi the firewall opens for that
   interface and Remote's ports only, and the rules are removed when Remote turns off.
 - If the address changes, Remote turns off and says so.
-- The Kindle stays awake while Remote is on. The previous sleep setting is restored when it turns off, also after a failure.
+- The Kindle stays awake while Remote is on. Today this also blocks the power button; the [hotfix](fixes.md#hotfix-the-power-button-does-not-lock-while-remote-is-on) changes that. The previous sleep setting is restored when it turns off, also after a failure.
 - It turns off after 30 minutes in a row with nobody connected. The count starts at the last real login or when the last session ends.
 - **To build:** on for 2 hours at most, see [the time limit](#to-build-the-time-limit).
 - Over Wi-Fi it never switches the cable's USB mode.

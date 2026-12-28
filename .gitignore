@@ -17,3 +17,6 @@ __pycache__/
 
 # Wallpapers stay on this laptop and the Kindle
 /wallpapers/
+
+# Breakpoint notes from paused Claude Code sessions stay on this laptop
+/.claude/breakpoints/

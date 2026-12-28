@@ -20,6 +20,7 @@ FROM="$(cd "$(dirname "$0")" && pwd -P)"
 ROOT="${INKTOP_ROOT:-}"                          # tests put stand-ins for system files here
 IDLE_SECONDS="${INKTOP_IDLE_SECONDS:-1800}"
 POLL_SECONDS="${INKTOP_POLL_SECONDS:-3}"
+AWAKE_SECONDS="${INKTOP_AWAKE_SECONDS:-60}"         # how often the Kindle's idle timer starts anew
 MOST_MINUTES=120                                 # the longest that Remote stays on. remote_minutes in settings.conf can make it shorter
 CHECK_SECONDS="${INKTOP_CHECK_SECONDS:-15}"         # how often each session is checked; a laptop that left is dropped after a few
 
@@ -166,19 +167,35 @@ close_firewall() {
     return $result
 }
 
-sleep_setting() { lipc-get-prop com.lab126.powerd preventScreenSaver 2>> "$LOG"; }
-set_sleep() { lipc-set-prop -i com.lab126.powerd preventScreenSaver "$1" >> "$LOG" 2>&1 && [ "$(sleep_setting)" = "$1" ]; }
+# While Remote is on, the Kindle's idle timer is started anew once a minute, so it does not fall asleep by itself and the power button works as always.
+# preventScreenSaver would block the button too. It is only used when the timer cannot be written, and is 0 whenever Remote has ended.
+# If the monitor dies, the Kindle simply sleeps as normal.
+prevent() { lipc-get-prop com.lab126.powerd preventScreenSaver 2>> "$LOG"; }
+set_prevent() { lipc-set-prop -i com.lab126.powerd preventScreenSaver "$1" >> "$LOG" 2>&1 && [ "$(prevent)" = "$1" ]; }
+restart_timer() { lipc-set-prop -i com.lab126.powerd touchScreenSaverTimeout 1 >> "$LOG" 2>&1; }
+is_locked() { case "$(lipc-get-prop com.lab126.powerd state 2>/dev/null)" in *creenSaver* | *uspend*) return 0 ;; esac; return 1; }
 
-stay_awake() {
-    before="$(sleep_setting)"
-    case "$before" in 0 | 1) ;; *) return 1 ;; esac
-    echo "$before" > "$RUN/sleep-before"
-    set_sleep 1
+hold_awake() {  # the second choice: the power button does nothing meanwhile, and the page says so
+    touch "$RUN/button-off" && set_prevent 1 && return 0
+    rm -f "$RUN/button-off"; return 1
 }
 
-restore_sleep() {
-    [ -e "$RUN/sleep-before" ] || return 0
-    set_sleep "$(cat "$RUN/sleep-before")" && rm -f "$RUN/sleep-before"
+keep_awake() {
+    [ -e "$RUN/button-off" ] && return 0
+    is_locked && return 0                        # never wake it. The monitor turns Remote off
+    restart_timer && return 0
+    log "the idle timer cannot be started anew: preventScreenSaver is used"
+    hold_awake
+}
+
+stay_awake() {
+    touch "$RUN/awake" || return 1
+    if [ "$(prevent)" = 0 ] || set_prevent 0; then keep_awake; else hold_awake; fi
+}
+
+allow_sleep() {
+    [ -e "$RUN/awake" ] || return 0
+    if [ "$(prevent)" = 0 ] || set_prevent 0; then rm -f "$RUN/awake" "$RUN/button-off"; else return 1; fi
 }
 
 # --- The cable. It is either a drive or a network, never both. Amazon's own service, volumd, does the switch -----------------
@@ -209,7 +226,7 @@ undo() {  # puts everything back. What could not be put back is named in $LEFT
     LEFT=""
     stop_ssh || LEFT="$LEFT SSH"
     close_firewall || LEFT="$LEFT firewall"
-    restore_sleep || LEFT="$LEFT sleep-setting"
+    allow_sleep || LEFT="$LEFT sleep-setting"
     log "undone, except:${LEFT:- nothing}"
     if ! drive_mode; then
         cat "$LOG" >> "$SRC/connect.log" && tail -n 500 "$SRC/connect.log" > "$SRC/connect.log.new" &&
@@ -467,7 +484,8 @@ tell_on() {
     logins_before="$logins"
     ends=""; [ "$count" = 0 ] && ends="$((quiet_since + IDLE_SECONDS))"        # in seconds since the Kindle started
     if [ "$link" = "$USB_LINK" ]; then set -- "link=cable"; else set -- "link=wifi" "wifi=$(wifi_name)"; fi
-    tell on "address=$address" "$@" "laptops=$count" "ends=$ends" "minutes=$((IDLE_SECONDS / 60))" "until=$(cat "$RUN/end")"
+    button=""; [ -e "$RUN/button-off" ] && button=off
+    tell on "address=$address" "$@" "laptops=$count" "ends=$ends" "minutes=$((IDLE_SECONDS / 60))" "until=$(cat "$RUN/end")" "button=$button"
 }
 
 monitor() {
@@ -476,9 +494,14 @@ monitor() {
     quiet_since="$(uptime_seconds)"; logins_before=""
     tell_on
     echo $$ > "$RUN/monitor.pid"
-    missing=0
+    missing=0; locked=""; awake_since="$(uptime_seconds)"
     while :; do
         reason=""; hint=""
+        if is_locked; then locked=1
+        elif [ $(($(uptime_seconds) - awake_since)) -ge "$AWAKE_SECONDS" ]; then
+            keep_awake || log "the Kindle could not be kept awake"
+            awake_since="$(uptime_seconds)"
+        fi
         now="$(link_address "$link")"
         if [ "$link" = "$USB_LINK" ] && [ "$now" != "$address" ] && [ -e "$ROOT/sys/class/net/$link" ]; then
             set_cable_address; now="$(link_address "$link")"        # volumd may give it another one when the cable is plugged in
@@ -488,6 +511,7 @@ monitor() {
         [ -n "$(our_asking)" ] || { log "the part for new laptops had stopped"; start_asking "$address"; }
         tell_on
         if [ -e "$RUN/stop" ]; then reason=asked
+        elif [ -n "$locked" ]; then reason="The Kindle was locked."
         elif past_end; then reason="$(limit_reason)"
         elif ! part_runs watcher; then reason="A part of Remote had stopped by itself."
         elif drive_mode; then reason="The cable was connected to a computer."
@@ -506,7 +530,10 @@ monitor() {
             exit
         fi
         n=0
-        while [ $n -lt "$POLL_SECONDS" ] && [ ! -e "$RUN/stop" ] && ! past_end; do sleep 1; n=$((n + 1)); done
+        while [ $n -lt "$POLL_SECONDS" ] && [ ! -e "$RUN/stop" ] && ! past_end; do
+            sleep 1; n=$((n + 1))
+            is_locked && { locked=1; break; }                       # each second: one round can take the Kindle a few
+        done
     done
 }
 
@@ -602,6 +629,8 @@ if [ "$0" != "$RUN/connect.sh" ]; then
     cd / || exit 1
     take_lock 20
     case $? in 1) exit 1 ;; 2) tell problem "reason=/tmp cannot be written. It may be full." "hint=$RESTART_HINT"; exit 1 ;; esac
+    # An older Remote, still on or crashed, puts back the number in this file. It has to be 0, or the power button stays blocked.
+    [ -e "$RUN/sleep-before" ] && echo 0 > "$RUN/sleep-before.new" && mv "$RUN/sleep-before.new" "$RUN/sleep-before"
     if ! is_active; then
         if [ -f "$RUN/connect.sh" ]; then                                       # left behind by a crash
             [ "$1" = off ] && exec sh "$RUN/connect.sh" off

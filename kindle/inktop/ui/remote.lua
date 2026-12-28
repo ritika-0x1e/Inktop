@@ -134,6 +134,7 @@ function screens.on(w, s)
         or n == 0 and idle and "At " .. clock(idle) .. " if no laptop connects" or (s.minutes or "?") .. " min after the last one leaves")
     laptops_row(w)
     if s.link == "cable" then w:small("Plug the cable in now, if it is not in yet.") end
+    if s.button == "off" then w:small("The power button does not lock the Kindle while Remote is on.") end
     w:small("A new laptop asks first: a popup opens here with a 6-digit code to compare.")
     w:button("Close, keep it on", close)
     w:main("Turn off", turn_off)

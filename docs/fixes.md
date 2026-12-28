@@ -306,6 +306,21 @@ Added later on 2026-12-28, after the build had started.
   - While something is copied, moved, deleted, zipped or saved, the icon is not there, and a tap at its place does nothing.
 - **To test on the Kindle:** the same pages, by eye and finger.
 
+## Hotfix: the power button does not lock while Remote is on
+Comes before everything else (owner, 2026-12-28). Only this, nothing beside it.
+- **Seen by the owner:** a short press of the power button does nothing.
+- **Cause, from the Kindle's log on 2026-12-28:** Remote sets `preventScreenSaver` of `com.lab126.powerd` to 1. `powerd` then writes "Prevent screen saver set.  Ignoring power button".
+- **Rule:** with Remote on, the Kindle does not fall asleep by itself, and a short press locks it as always. Locking turns Remote off in the usual way, and its page then gives the reason "The Kindle was locked."
+- **Way, to be proven on the Kindle:** `connect.sh` leaves `preventScreenSaver` alone. The monitor sets `touchScreenSaverTimeout` of `com.lab126.powerd` to 1 about once a minute, which should start the Kindle's own
+  waiting time anew. The property is there on this firmware and can only be written; what it does here has not been tried. If the monitor dies, the Kindle sleeps as normal.
+- If writing it fails, `preventScreenSaver` is used as before, and Remote's page says "The power button does not lock the Kindle while Remote is on". However Remote ends, it is back to its old value.
+- The monitor looks at `state` of `powerd` in its round. Locked means: turn off. It must not write `touchScreenSaverTimeout` then, so that it never wakes the Kindle.
+- If an older Remote left `sleep-before` behind, its value is still put back.
+- **Laptop tests:** `preventScreenSaver` is not set to 1 unless the other property is refused; the waiting time is started anew while Remote is on and not after it; locking ends Remote with that reason, with no firewall rule or process left; the
+  2 hours and the 30 minutes work as before. Run only the tests of Remote.
+- **To test on the Kindle:** Remote on, a press locks, unlocking shows the page or home as before, Remote is off. Remote on and untouched for 15 minutes: still awake and reachable.
+- **Until then:** turn Remote off, and the button works.
+
 ## Later rounds
 New faults are added here by the planning chat.
 - **A Home button on Amazon's own pages:** a small window of ours above the status bar could be tried with a test page on the Kindle. Untested. kTerm and the readers hide the status bar, so it would not help there.

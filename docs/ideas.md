@@ -14,7 +14,7 @@
   such as Git and Python. Not decided. See [research](research.md#small-linux-distributions).
 - Send files or a link from the phone or laptop.
 - Saved links and commands to tap, and copy and paste in our own apps.
-- Sketch: draw with a finger and save it as a wallpaper. Comes last, and only if there is space.
+- Sketch: now asked for by the owner, see [Draw](draw.md).
 
 ## Task app
 Asked for by the owner:

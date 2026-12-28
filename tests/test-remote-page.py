@@ -296,7 +296,11 @@ def cable():
     ok("cable: Turn on uses it", wait(lambda: asked()[n:] == ["on", "cable"]))
     on(link="cable", wifi="", address="192.168.15.244")
     ok("cable: on, with its own command", wait(lambda: shows("./laptop/connect.sh cable", "Connect over\tUSB cable", "Plug the cable in")) and fits())
+    ok("a normal start says nothing about the power button", not shows("power button"))
     picture("on-cable")
+    on(link="cable", wifi="", address="192.168.15.244", button="off")
+    ok("cable: on, and it says when the power button does not lock", wait(lambda: shows("The power button does not lock the Kindle while Remote is on")) and fits())
+    picture("on-button-off")
     page.kill(); closed()
 
 

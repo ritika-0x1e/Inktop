@@ -5,6 +5,10 @@ Written by Claude Code. Newest first. Say what was tested on the Kindle and what
 ## For the docs
 Corrections for the planning chat to make in the other docs. Remove a line once it is done.
 
+- **Hotfix, the power button while Remote is on, 2026-12-28.** Built, on the laptop only.
+  - connect.md: "The Kindle stays awake while Remote is on" now works through the idle timer, and locking turns Remote off. `preventScreenSaver` is not restored to its
+    earlier value any more, it is always 0 afterwards.
+  - fixes.md: "`preventScreenSaver` is never set to 1" has one exception, the fallback. And an older Remote's `sleep-before` is not put back, 0 is.
 - **Fixes, round 4, 2026-12-28.** Built, on the laptop only. What the other docs do not say yet:
   - ui.md: the Home button, `window.no_home`, `window.unsaved`, `window:home_room()` and `ui.work`; that `kindle.change` is for what writes on the drive.
   - home.md: `home.sh back`.
@@ -74,6 +78,26 @@ Corrections for the planning chat to make in the other docs. Remove a line once 
 - device.md: the network driver is started by `volumd` with `modprobe g_ether`. The firewall already lets everything in over `usb0`.
 
 ## 2026-12-28
+### Hotfix: the power button locks while Remote is on
+Seen on the Kindle: with Remote on, a short press did nothing, because Remote set `preventScreenSaver` to 1. Changed on the laptop only. **Nothing here was on the Kindle.**
+
+- **Staying awake:** the monitor writes `touchScreenSaverTimeout=1` to `com.lab126.powerd` about once a minute, never while the Kindle is locked. If the monitor dies, the Kindle sleeps as normal.
+- **Locking** turns Remote off, with "The Kindle was locked." on its page and in `connect.log`. The monitor asks for powerd's `state` every second between its rounds.
+- **If the timer cannot be written,** at the start or later, `preventScreenSaver` is used as before, and Remote's page says "The power button does not lock the Kindle while Remote is on."
+- **`preventScreenSaver` is 0 however Remote ends,** also if it was 1 before. After an update, the new version makes the old one, still on or crashed, leave 0 as well.
+  If both background parts are killed while the fallback is in use, it stays 1 until Remote's page is opened, or a restart.
+
+**Tests:** new parts `awake`, `press`, `refused`, `ends` and `old` in `tests/test-connect.sh`. The 40 minutes are 40 seconds there, with every other time shortened alike. `old` runs the real
+version from before this fix. All of Remote's tests passed; the full suite was not run.
+
+**Only the Kindle can show**
+- That writing the timer really keeps it awake: Remote on, untouched for 15 minutes, still awake and reachable. If the write is accepted but does nothing, the Kindle locks by itself, and
+  Remote then says "The Kindle was locked."
+- That powerd's `state` says `screenSaver` when locked. This word has not been checked on this Kindle.
+- A press with Remote on locks it, and after unlocking Remote is off, with the reason. Also a press right after another: a lock shorter than about a second can be missed, and Remote then stays on.
+
+**Commit message:** `Hotfix: the power button locks the Kindle while Remote is on, and turns Remote off`
+
 ### Fixes, round 4: the Home button
 Built from fixes.md, "Round 4", on the laptop only. **Nothing here was on the Kindle.**
 

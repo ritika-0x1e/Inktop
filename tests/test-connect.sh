@@ -3,13 +3,13 @@
 # It checks the scripts' logic, not a real Kindle.
 # First, once: tests/build-dropbear.sh /some/folder
 # Usage: INKTOP_TEST_DROPBEAR=/some/folder INKTOP_TEST_LUAJIT=/path/to/luajit tests/test-connect.sh [part]
-# Parts: refuse login ask cable fail watch limit values end wake guard stuck lock taps files short page. No name runs all, side by side. page opens Remote's page in a nested screen.
+# Parts: refuse login ask cable fail watch limit values end wake guard stuck lock taps files short awake press refused ends old page. No name runs all, side by side. page opens Remote's page in a nested screen.
 
 cd "$(dirname "$0")/.." || exit 1
 DB="$INKTOP_TEST_DROPBEAR"
 [ -x "$DB/dropbear" ] && [ -x "$DB/dbclient" ] || { echo "Set INKTOP_TEST_DROPBEAR to a folder made by tests/build-dropbear.sh"; exit 1; }
 
-PARTS="refuse login ask cable fail watch limit values end wake guard stuck lock taps files short page"
+PARTS="refuse login ask cable fail watch limit values end wake guard stuck lock taps files short awake press refused ends old page"
 [ -x "$INKTOP_TEST_LUAJIT" ] || { echo "Set INKTOP_TEST_LUAJIT to a luajit program"; exit 1; }
 if [ -z "$1" ]; then
     OUT="$(mktemp -d)"; bad=0; jobs=""
@@ -24,8 +24,8 @@ if [ -z "$1" ]; then
     rm -rf "$OUT"; exit $bad
 fi
 
-case "$1" in refuse) N=1 ;; login) N=2 ;; fail) N=3 ;; watch) N=4 ;; files) N=5 ;; page) N=6 ;; ask) N=7 ;; cable) N=8 ;; short) N=9 ;; limit) N=10 ;; guard) N=11 ;; lock) N=12 ;; end) N=13 ;; wake) N=14 ;; stuck) N=15 ;; taps) N=16 ;; values) N=17 ;; *) echo "No part named $1"; exit 1 ;; esac
-P=$((22020 + N)); AP=$((22040 + N)); IP="127.0.7.$N"; CABLE="127.0.8.$N"; ME="$(id -un)"
+case "$1" in refuse) N=1 ;; login) N=2 ;; fail) N=3 ;; watch) N=4 ;; files) N=5 ;; page) N=6 ;; ask) N=7 ;; cable) N=8 ;; short) N=9 ;; limit) N=10 ;; guard) N=11 ;; lock) N=12 ;; end) N=13 ;; wake) N=14 ;; stuck) N=15 ;; taps) N=16 ;; values) N=17 ;; awake) N=18 ;; press) N=19 ;; refused) N=20 ;; ends) N=21 ;; old) N=22 ;; *) echo "No part named $1"; exit 1 ;; esac
+P=$((22020 + N)); AP=$((22050 + N)); IP="127.0.7.$N"; CABLE="127.0.8.$N"; ME="$(id -un)"
 SH="${TEST_SH:-dash}"                                  # not busybox: its built-in commands would bypass the stand-ins
 T="$(mktemp -d)"; B="$T/bin"; US="$T/us"; IK="$US/inktop"
 export T IP HOME="$T/home"
@@ -37,13 +37,23 @@ trap 'exit 1' TERM
 
 stub() { printf '#!/bin/sh\nulimit -S -f unlimited\n%s\n' "$2" > "$B/$1"; chmod +x "$B/$1"; }
 stub eips 'case "$1" in -i) echo "    xres:   $(cat "$T/xres")   yres:   1448" ;; *) echo "$*" >> "$T/painted" ;; esac'
-stub lipc-get-prop 'case "$2" in driveModeState) cat "$T/drive" ;; useUsbForNetwork) cat "$T/usbnet" ;; *) cat "$T/awake" ;; esac 2>/dev/null'
+stub lipc-get-prop 'case "$2" in driveModeState) cat "$T/drive" ;; useUsbForNetwork) cat "$T/usbnet" ;; state) powerd state ;; *) cat "$T/awake" ;; esac 2>/dev/null'
+# Amazon's power service: locks after a press, or after $T/sleepy seconds without a touch. preventScreenSaver=1 blocks both.
+stub powerd 'now="$(cut -d. -f1 /proc/uptime)"
+free() { [ "$(cat "$T/awake")" != 1 ]; }
+[ -e "$T/sleepy" ] && [ ! -e "$T/locked" ] && free && [ $((now - $(cat "$T/touched"))) -ge "$(cat "$T/sleepy")" ] && touch "$T/locked"
+case "$1" in
+    state) if [ -e "$T/locked" ]; then echo screenSaver; else echo active; fi ;;
+    press) free && touch "$T/locked" ;;
+    touch) [ -e "$T/notimer" ] && exit 1; [ -e "$T/locked" ] && touch "$T/woken"; echo "$now" > "$T/touched"; echo x >> "$T/touches" ;;
+esac'
 stub lipc-send-event 'echo "$6" >> "$T/events"
 [ "$6" = usbPlugOut ] && [ ! -e "$T/stuckcable" ] || exit 0          # only then the driver changes, as on the Kindle
 N="$T/root/sys/class/net"; mkdir -p "$N"
 if [ "$(cat "$T/usbnet")" = 1 ]; then mkdir -p "$N/usb0"; else rm -rf "$N/usb0" "$T/usbaddr"; ls "$T/real/inktop-remote/log" "$T/real/inktop-remote/sshd.pid" > /dev/null 2>&1; fi'
 stub lipc-set-prop '[ "$3" = useUsbForNetwork ] && { cksum < "$T/us/inktop/connect.log" > "$T/log-at-switch" 2>/dev/null; echo "$4" > "$T/usbnet"; exit 0; }
-[ -e "$T/nosleep" ] || echo "$4" > "$T/awake"'
+[ "$3" = touchScreenSaverTimeout ] && { powerd touch; exit; }
+echo "$4" >> "$T/prevented"; [ -e "$T/nosleep" ] || echo "$4" > "$T/awake"'
 stub ifconfig 'if [ "$1" = usb0 ]; then
     [ -d "$T/root/sys/class/net/usb0" ] || exit 1
     case "$2" in "") echo "usb0"; [ -e "$T/usbaddr" ] && echo "  inet addr:$(cat "$T/usbaddr")  Mask:255.255.255.0" ;; down) rm -f "$T/usbaddr" ;; *) echo "$2" > "$T/usbaddr" ;; esac
@@ -119,7 +129,7 @@ part_login() {
     ok "it tells the page the address and the Wi-Fi" 'is on && says "address=$IP" && says "wifi=Test network" && says "laptops=0"'
     ok "it listens on the Wi-Fi address only" '[ "$(netstat -ltn | grep -c ":$P ")" = 1 ] && netstat -ltn | grep -qF "$IP:$P "'
     ok "the firewall opens four rules, for wlan0, this address and the two ports" '[ "$(grep -c . "$T/fw")" = 4 ] && [ "$(grep -c "wlan0 -[ds] $IP -p tcp --[ds]port \($P\|$AP\) " "$T/fw")" = 4 ]'
-    ok "it is kept awake" '[ "$(cat "$T/awake")" = 1 ]'
+    ok "it is kept awake by its idle timer, preventScreenSaver stays as it is" '[ -s "$T/touches" ] && [ ! -e "$T/prevented" ] && says "button=" && ! grep -q "^button=off" "$RUN.state"'
     trust
     ok "a laptop with a key gets in" '[ "$(laptop "$IP" echo hello 2>/dev/null)" = hello ]'
     ok "without an address the last one is used" '[ "$(laptop echo again 2>/dev/null)" = again ]'
@@ -144,15 +154,15 @@ part_login() {
     run off; ( run on & run on & wait )
     ok "two starts at once end on, with one server" '[ "$(run status)" = on ] && [ "$(sshds)" = 1 ] && [ "$(askers)" = 1 ] && [ "$(grep -c . "$T/fw")" = 4 ]'
     ( run off & run off & wait )
-    ok "two stops at once end off, with the earlier sleep setting back" 'all_undone 1'
+    ok "two stops at once end off, and preventScreenSaver is 0, although it was 1 before" all_undone
     echo 0 > "$T/awake"; rm "$IK/keys/dropbear_ed25519_host_key"; run on
     ok "another device at that address is refused" '! laptop "$IP" true 2> "$T/err" && grep -q "IDENTIFICATION HAS CHANGED\|verification failed" "$T/err"'
 }
 
 part_fail() {
     add_laptop
-    touch "$T/nosleep"; run on; ok "it stops when it cannot stay awake" 'says "kept awake" && all_undone'; rm "$T/nosleep"
-    : > "$T/awake"; run on; ok "it stops when the sleep setting cannot be read" 'says "kept awake" && [ "$(run status)" = off ] && [ "$(sshds)" = 0 ]'; echo 0 > "$T/awake"
+    touch "$T/nosleep" "$T/notimer"; run on; ok "it stops when it cannot stay awake" 'says "kept awake" && all_undone'; rm "$T/nosleep" "$T/notimer"
+    rm "$T/awake"; mkdir "$T/awake"; run on; ok "it stops when the sleep setting cannot be read" 'says "kept awake" && [ "$(run status)" = off ] && [ "$(sshds)" = 0 ]'; rmdir "$T/awake"; echo 0 > "$T/awake"; run off
     touch "$T/nofw"; run on; ok "it stops when the firewall does not open" 'says "firewall could not" && all_undone'; rm "$T/nofw"
     echo 192.0.2.77 > "$T/addr"; run on; ok "it stops when SSH cannot use the address" 'says "SSH server did not start" && all_undone'; echo "$IP" > "$T/addr"
     echo broken > "$T/k"; cp "$IK/keys/dropbear_ed25519_host_key" "$T/good"; cp "$T/k" "$IK/keys/dropbear_ed25519_host_key"
@@ -407,6 +417,64 @@ part_files() {
     sh laptop/install-remote.sh "$D" > /dev/null; printf 'y\ny\n' | sh laptop/uninstall-remote.sh "$D" > /dev/null
     ok "or remove everything" '[ ! -e "$IK" ]'
     ok "a folder that is not a Kindle is refused" '! sh laptop/install-remote.sh "$HOME" > /dev/null'
+}
+
+part_awake() {  # a minute of the Kindle is a second here: it would sleep after 10, and Remote turns off after 30 without a laptop
+    add_laptop; run on; trust; run off
+    echo 10 > "$T/sleepy"; powerd touch; sleep 11; ok "left alone, this pretended Kindle falls asleep" '[ "$(powerd state)" = screenSaver ]'
+    now > "$T/touched"; rm -f "$T/locked" "$T/prevented"; INKTOP_AWAKE_SECONDS=1 INKTOP_IDLE_SECONDS=30 run on; laptop "$IP" "sleep 80" 2>/dev/null & soon grep -qx "laptops=1" "$RUN.state"; sleep 40
+    ok "no press for 40 minutes with a laptop: awake, on and connected" '[ "$(powerd state)" = active ] && [ "$(run status)" = on ] && says "laptops=1" && [ ! -e "$T/prevented" ]'
+    run off; n="$(grep -c x "$T/touches")"; sleep 11; ok "after off it falls asleep as before" 'all_undone && [ "$(grep -c x "$T/touches")" = "$n" ] && [ "$(powerd state)" = screenSaver ]'
+}
+
+part_press() {
+    add_laptop; run on; trust; run off; rm -f "$T/prevented"; unset INKTOP_POLL_SECONDS           # the real time between two looks
+    INKTOP_AWAKE_SECONDS=1 run on; laptop "$IP" "sleep 98$N" 2>/dev/null & soon grep -qx "laptops=1" "$RUN.state"
+    powerd press; since="$(now)"; ok "a press locks it, with a laptop connected" '[ "$(powerd state)" = screenSaver ]'
+    n=0; until [ ! -e "$RUN" ] || [ -e "$RUN/closing" ] || [ $n -gt 200 ]; do sleep 0.1; n=$((n + 1)); done; took=$(($(now) - since))
+    ok "noticed after $took s" '[ $took -le 5 ]'
+    ok "it turns Remote off, with the session" 'closed 15 && is off && all_undone && ! pgrep -xf "sleep 98$N" > /dev/null'
+    ok "the page and the log give the reason" 'says "reason=The Kindle was locked." && grep -q "turning off: The Kindle was locked" "$IK/connect.log"'
+    ok "it stayed locked, and preventScreenSaver was never set" '[ ! -e "$T/woken" ] && [ ! -e "$T/prevented" ] && [ "$(powerd state)" = screenSaver ]'
+    rm "$T/locked"; run on; ok "unlocked, it turns on again" 'is on && [ "$(run status)" = on ]'; run off
+}
+
+part_refused() {
+    add_laptop; touch "$T/notimer"; run on
+    ok "the timer cannot be written: preventScreenSaver, and the page is told" 'is on && [ "$(cat "$T/awake")" = 1 ] && says "button=off"'
+    powerd press; sleep 3; ok "then a press does nothing" '[ "$(powerd state)" = active ] && [ "$(run status)" = on ]'
+    run off; ok "off puts it back to 0" 'is off && all_undone'
+    run on; kill -KILL "$(cat "$RUN/monitor.pid")"; ok "the monitor dies: 0" 'closed 15 && all_undone'
+    run on; kill -KILL "$(cat "$RUN/monitor.pid")" "$(cat "$RUN/watcher.pid")"; ok "both parts die, then off: 0" '[ "$(cat "$T/awake")" = 1 ] && run off && all_undone'
+    INKTOP_LIMIT_SECONDS=8 run on; ok "the time limit: 0" 'wait_off 20 && all_undone'
+    touch "$T/nofw"; run on; ok "a start that fails afterwards: 0" 'is problem && grep -qx 1 "$T/prevented" && all_undone'; rm "$T/nofw"
+    run on; touch "$T/nosleep"; run off; ok "it admits when it could not be put back" 'is problem && says "could not be undone: sleep-setting"'
+    rm "$T/nosleep"; run off; ok "a later try does it" 'is off && all_undone'
+    rm "$T/notimer"; INKTOP_AWAKE_SECONDS=1 run on; ok "at first the timer works" 'is on && ! grep -q "^button=off" "$RUN.state"'
+    touch "$T/notimer"; ok "refused later, it changes over" 'sleep 4; says "button=off" && [ "$(cat "$T/awake")" = 1 ]'; run off; ok "and back to 0" all_undone
+}
+
+part_ends() {  # preventScreenSaver was 1 before, from something else
+    add_laptop; one() { echo 1 > "$T/awake"; run on; ok "it was 1, and is 0 while on" 'is on && [ "$(cat "$T/awake")" = 0 ]'; }
+    one; run off; ok "off: 0" all_undone
+    one; powerd press; ok "locked: 0" 'closed 15 && all_undone'; rm "$T/locked"
+    one; : > "$T/addr"; ok "Wi-Fi lost: 0" 'closed 15 && all_undone'; echo "$IP" > "$T/addr"
+    one; kill -KILL "$(cat "$RUN/watcher.pid")"; ok "the watcher dies: 0" 'closed 15 && all_undone'
+    one; kill -KILL "$(cat "$RUN/monitor.pid")" "$(cat "$RUN/watcher.pid")"; run on; ok "both die, then on: 0, and on" 'is on && [ "$(cat "$T/awake")" = 0 ]'; run off
+    INKTOP_IDLE_SECONDS=4 one; ok "nobody connected: 0" 'closed 20 && all_undone'
+}
+
+part_old() {  # an update while the Remote of before this fix is on, or has crashed
+    git show 876baee:kindle/inktop/connect.sh > "$T/old.sh" 2>/dev/null || { echo "     not tested here: the old version is not in this copy of the repository"; return; }
+    add_laptop; cp "$IK/connect.sh" "$T/new.sh"
+    for try in 0:off 1:off 1:on 1:crash-off 1:crash-on; do
+        before="${try%:*}"; how="${try#*:}"
+        cp "$T/old.sh" "$IK/connect.sh"; echo $before > "$T/awake"; run on; ok "the old version keeps it awake its own way" '[ -e "$RUN/sleep-before" ] && [ "$(cat "$T/awake")" = 1 ]'
+        cp "$T/new.sh" "$IK/connect.sh"
+        case $how in crash*) kill -KILL "$(cat "$RUN/monitor.pid")" "$(cat "$RUN/watcher.pid")" ;; esac
+        run "${how#crash-}"; [ "${how#crash-}" = on ] && run off
+        ok "old version on ($before before), then $how: 0" all_undone
+    done
 }
 
 part_page() {
