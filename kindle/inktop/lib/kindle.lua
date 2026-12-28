@@ -5,6 +5,7 @@ ffi.cdef[[
 int g_spawn_async(const char *, char **, char **, int, void *, void *, int *, void **);
 unsigned int g_child_watch_add(int, void (*)(int, int, void *), void *);
 int kill(int, int);
+int waitpid(int, int *, int);
 int getpid(void);
 int g_spawn_async_with_pipes(const char *, char **, char **, int, void *, void *, int *, int *, int *, int *, void **);
 struct inktop_poll { int fd; short wanted, got; };
@@ -42,6 +43,7 @@ function kindle.quote(text) return "'" .. text:gsub("'", "'\\''") .. "'" end
 -- argv is a list, never one string, so no name can turn into a command. done(code, signal) runs when it has ended.
 -- Everything runs in a group of its own: it does not end with the page, and kindle.stop ends all of it.
 local ended, watcher = {}, nil
+local helpers = {}                          -- our own small programs that make a file for this page
 function kindle.start(argv, done, folder)
     local list = { "setsid" }
     for _, a in ipairs(argv) do list[#list + 1] = tostring(a) end
@@ -52,7 +54,7 @@ function kindle.start(argv, done, folder)
     if glib.g_spawn_async(folder or "/", c, nil, 2 + 4 + 8 + (argv[1] == kindle.here .. "/luajit" and 0 or 16), nil, nil, pid, nil) == 0 then return nil end
     -- 2: we hear of its end; 4: search PATH; 8 and 16: no output and no errors. The errors of our own small programs go to our log.
     watcher = watcher or ffi.cast("void (*)(int, int, void *)", function(p, status)
-        local fn = ended[p]; ended[p] = nil
+        local fn = ended[p]; ended[p], helpers[p] = nil, nil
         local signal = status % 128
         if fn then
             local ok, err = xpcall(fn, debug.traceback, signal == 0 and math.floor(status / 256) % 256 or 128 + signal)
@@ -60,8 +62,24 @@ function kindle.start(argv, done, folder)
         end
     end)
     ended[pid[0]] = done or function() end
+    for n = 3, #argv do if argv[1] == kindle.here .. "/luajit" and tostring(argv[n]):sub(1, #kindle.here + 1) == kindle.here .. "/" then helpers[pid[0]] = true end end
     glib.g_child_watch_add(pid[0], watcher, nil)
     return pid[0]
+end
+-- The same for what writes on the drive: copy, move, delete, zip, save. The Home button is away until it is done, see ui.work.
+function kindle.work(done) return done, function() end end               -- a program without a page. kindle.events puts ui.work here
+function kindle.change(argv, done, folder)
+    local over, not_started = kindle.work(done)
+    local pid = kindle.start(argv, over, folder)
+    if not pid then not_started() end
+    return pid
+end
+-- When a page ends, however it ends: what still makes a file for it is stopped, and what it made in its folder in /tmp goes. The copy of the program itself stays, for the next time.
+-- A newer copy of the same page waits until this one has gone, see only_one in ui.lua, so nothing of that one is taken.
+function kindle.tidy()
+    for pid in pairs(helpers) do ffi.C.kill(-pid, 9); ffi.C.kill(pid, 9) end
+    for pid in pairs(helpers) do ffi.C.waitpid(pid, nil, 0) end
+    os.execute("cd " .. kindle.quote(kindle.here) .. ' && for f in *; do case "$f" in run.*) rm -f "$f" ;; *.lua | *.sh | *.conf | luajit | luajit.new) ;; *) [ ! -f "$f" ] || rm -f "$f" ;; esac; done')
 end
 -- A picture file as a grey one for ui.lua. done(code): 0, or why not, see lib/picture.lua.
 function kindle.picture(input, output, width, height, mode, done)
@@ -194,6 +212,7 @@ function kindle.pasted() local t = kindle.read(kindle.tmp .. "/inktop-copied", 2
 
 -- For screens started by app.sh, which passes on what the Kindle tells: drive(taken) and dark(). See ui.listen.
 function kindle.events(ui, on)
+    kindle.work, ui.ending = ui.work, kindle.tidy
     ui.listen(0, function(line)
         local mode = line:match("driveModeStateChanged%D*(%d)")
         if mode and on.drive then on.drive(mode ~= "0") end

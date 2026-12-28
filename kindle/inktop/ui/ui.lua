@@ -112,6 +112,7 @@ int usleep(unsigned int);
 int fcntl(int, int, ...);
 int open(const char *, int, ...);
 int ioctl(int, unsigned long, ...);
+int setenv(const char *, const char *, int);
 typedef struct { uint32_t top, left, width, height, waveform, mode, marker; int temperature; uint32_t flags; int dither, bits; uint32_t other[7], black_white, grey; } inktop_refresh;
 ]]
 local gtk, gdk = ffi.load("libgtk-x11-2.0.so.0"), ffi.load("libgdk-x11-2.0.so.0")
@@ -281,6 +282,55 @@ local function end_when_asked()             -- the signal 15 ends the page as Cl
     local cb = ffi.cast("int (*)(void *)", function() ui.quit(); return 1 end)
     kept[#kept + 1] = cb
     glib.g_unix_signal_add(15, cb, nil)
+end
+
+-- The Home button ------------------------------------------------------------------------------------------------------
+-- A house at the right end of the title line of every page of ours, always at the same place. place() and change() add it, so no page has to. One tap ends the program, and those of
+-- our pages that lie below it, and Inktop's home shows. It is not on the home, not in popups, and not where the home is not installed. What a page can say while it adds its parts:
+--   window.no_home = true      not now: only Stop is there          window.unsaved = fn      does fn() say that something typed would be lost? Then it asks first
+-- It is also away while something is written on the drive, see ui.work, and where a page has neither buttons nor a keyboard, such as a picture alone.
+local folder = (arg and arg[0] or ""):match("^(.*)/[^/]*$") or "."
+local below = os.getenv("INKTOP_PAGE_BELOW") or ""          -- the pages that opened this one: process numbers and start times
+local works, house, asking = 0, nil, nil
+local function home_script()                -- on the drive, or the running copy while a computer has the drive
+    for _, path in ipairs({ (os.getenv("INKTOP_HOME") or "/mnt/us/inktop") .. "/home/home.sh", (os.getenv("INKTOP_TMP") or "/tmp") .. "/inktop-home/home.sh" }) do
+        local f = io.open(path)
+        if f then f:close(); return path end
+    end
+end
+local function house_shapes()               -- the drawing, or false: then there is no button
+    if house == nil then
+        local there, icons = pcall(require, "icons")
+        house = there and home_script() and icons.load(folder .. "/icons/kindle-home.svg") or false
+    end
+    return house
+end
+local function end_pages_below()            -- as if their Close was tapped. They are covered, so nobody sees it
+    for pid, start in below:gmatch("(%d+)%-(%d+)") do
+        if start_of(pid) == tonumber(start) then
+            ffi.C.kill(tonumber(pid), 15)
+            for _ = 1, 50 do
+                if start_of(pid) ~= tonumber(start) or proc(pid, "cmdline") == "" then break end
+                ffi.C.usleep(20000)
+            end
+        end
+    end
+end
+local function show_home()                  -- home.sh does the rest, after this page has gone
+    end_pages_below()
+    local script = home_script()
+    if not script then return io.stderr:write("Inktop's home was not found\n") end
+    os.execute("unset INKTOP_PAGE_BELOW INKTOP_OPENED_BY; setsid sh '" .. script:gsub("'", "'\\''") .. "' " .. (home_pid and "back" or "open") .. " < /dev/null > /dev/null 2>&1 &")
+end
+local function leave() ui.to_home = true; ui.quit() end
+local function home_tapped()
+    if not (main_page.unsaved and main_page.unsaved()) then return leave() end
+    if asking and not asking.gone then return end
+    asking = ui.popup("Leave this page?", 440)
+    asking:text("What you typed is not saved.")
+    asking:button("Stay", function() asking:close() end)
+    asking:main("Leave", leave)
+    asking:show()
 end
 
 function ui.clean(text)                      -- only whole UTF-8 characters: file names and web pages can hold anything
@@ -570,16 +620,56 @@ function window:button(label, fn) add(self.buttons, { label = label, size = styl
 function window:off(label) add(self.buttons, { label = label, size = style.text, off = true, fn = function() end }) end          -- there, but grey: it does nothing now
 function window:main(label, fn) add(self.buttons, { label = label, size = style.text, fn = fn, main = true }) end    -- the same, filled
 
+function window:home_room()                 -- what a page leaves free for the Home button at the right end of its title line, before the margin. Also while the button is away, so nothing jumps
+    if self.popup or self.home or not house_shapes() then return 0 end
+    local h = style.home
+    return px(h.icon + (h.w - h.icon) / 2 + h.gap)
+end
+local function put_home(self, width)        -- adds the button, or takes it away. Returns it
+    local h, at = style.home, nil
+    for n, i in ipairs(self.items) do if i.home_button then at = n end end
+    if works > 0 or self.no_home or not (self.buttons[1] or self.typing) or self:home_room() == 0 then
+        if at then table.remove(self.items, at) end
+        return nil
+    end
+    local side = px((h.w - h.icon) / 2)
+    local item = at and self.items[at] or { home_button = true, key = "Home button", fn = home_tapped, paint = function(p, i)
+        p:box(i.x, i.y, i.w, i.h, { fill = "page", corner = px(style.corner) })          -- it can stand on a picture
+        p:icon(house_shapes(), i.x + side, i.y + px((h.h - h.icon) / 2 + 5), px(h.icon))         -- as high as the picture at the left of a title
+    end }
+    item.x, item.y, item.w, item.h = width - px(style.margin) - px(h.icon) - side, 0, px(h.w), px(h.h)
+    if not at then self:put(item) end
+    return item
+end
+local function look_at_home()               -- only the button's own place is drawn again
+    local w = main_page
+    if not w or not w.width or w.gone or ui.ended then return end
+    local before
+    for _, i in ipairs(w.items) do if i.home_button then before = i end end
+    local now = put_home(w, w.width)
+    if now == before then return end
+    hook("placed", w)
+    local i = now or before
+    w:redraw(i.x, i.y, i.w, i.h)
+end
+-- Something is written on the drive now: the Home button is away until it is done. Returns done, wrapped: call that when the work has ended; and a function for work that did not start.
+function ui.work(done)
+    works = works + 1; look_at_home()
+    local function over() works = works - 1 end
+    return function(...) over(); done(...); look_at_home() end, function() over(); look_at_home() end
+end
+
 local ruler                                 -- a drawing nobody sees, to measure text with
 function window:place(width, height, composed)        -- where everything goes, in this size of window
     self.width, self.height = width, height
-    if self.compose and not composed then self.items, self.buttons = {}, {}; self.compose(self, width, height) end
+    if self.compose and not composed then self.items, self.buttons, self.no_home, self.unsaved = {}, {}, nil, nil; self.compose(self, width, height) end
+    put_home(self, width)
     ruler = ruler or cairo.cairo_create(cairo.cairo_image_surface_create(2, 1, 1))
     local m, gap, y = px(style.margin), px(style.gap), px(style.margin)
     for n, item in ipairs(self.items) do
         if item.free then goto next end
         if not item.value and n > 1 and self.items[n - 1].value then y = y + gap end       -- after the last of the rows
-        item.x, item.y, item.w = m, y, width - 2 * m
+        item.x, item.y, item.w = m, y, width - 2 * m - (n == 1 and self:home_room() or 0)          -- the first part is the title
         if item.picture then item.h = px(item.h0); y = y + item.h + gap
         elseif item.value then item.h = px(style.row); y = y + item.h       -- rows stand close together
         else with_layout(ruler, item, function(_, _, h) item.h = h end); y = y + item.h + gap end
@@ -648,8 +738,9 @@ function window:change(build, whole)
     if not build and not self.width then return end
     local before, old = looks(self), tappable(self)
     for key, i in pairs(before) do before[key] = { x = i.x, y = i.y, w = i.w, h = i.h } end
-    self.items, self.buttons = {}, {}
+    self.items, self.buttons, self.no_home, self.unsaved = {}, {}, nil, nil
     if build then build(self) else self.compose(self, self.width, self.height) end
+    if self.width then put_home(self, self.width) end
     local same = 0
     for _, group in ipairs({ self.items, self.buttons }) do
         for n, b in ipairs(group) do        -- what does the same when tapped stays the same one, also under a finger
@@ -844,7 +935,10 @@ function window:show(hidden)                 -- hidden: made ready, and shown la
     self.callbacks = {}
     if not self.popup then
         main_page = self
-        if not self.home then only_one(); end_when_asked() end
+        if not self.home then
+            only_one(); end_when_asked()
+            ffi.C.setenv("INKTOP_PAGE_BELOW", below .. " " .. ffi.C.getpid() .. "-" .. (start_of(ffi.C.getpid()) or 0), 1)           -- for a page that this one opens
+        end
     end
     local function connect(w, signal, kind, fn) return connect_to(w, signal, kind, fn, self.callbacks) end
     local w = gtk.gtk_window_new(0)
@@ -1110,6 +1204,10 @@ function ui.watch(fd, fn)                   -- fn() whenever there is something 
     return function() gdk.gdk_input_remove(id); ui.after(1000, function() cb:free() end) end
 end
 function ui.screen_size() return gdk.gdk_screen_width(), gdk.gdk_screen_height() end
-function ui.run() gtk.gtk_main() end
+function ui.run()                           -- ui.ending, if there is one, tidies up, however the page ends
+    gtk.gtk_main()
+    if ui.ending then ui.ending() end
+    if ui.to_home then show_home() end
+end
 function ui.quit() ui.ended = true; gtk.gtk_main_quit() end
 return ui

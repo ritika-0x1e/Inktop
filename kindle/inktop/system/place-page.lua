@@ -18,7 +18,7 @@ function place.new(ui, o)
     local function search(name)
         stop()
         local mine = round
-        o.show(screens.busy(ui, { title = "Searching...", icon = o.icon, text = name, stop = function() stop(); ask(name) end }))
+        o.show(screens.busy(ui, { title = "Searching...", icon = o.icon, text = name, home = true, stop = function() stop(); ask(name) end }))
         kindle.search(SEARCH .. url.encode(name), kindle.here .. "/places", "places", function(pid) job = pid end, function(problem, found)
             if mine ~= round then return end
             job = nil

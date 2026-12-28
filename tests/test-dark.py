@@ -187,7 +187,7 @@ def leaving(part, on):                          # an opened picture, in the Gall
     app_words, tap = (("gallery",), "photo|" + PICS + "/") if part == "gallery" else (("files", PICS), "row|" + PICS + "/"); every = part == "gallery"
     dark(on); what = "%s, %s: " % (part, "dark" if on else "light"); p = open_page(*app_words); time.sleep(1.5); before = ks.look(); page = 0 if on else 255; n = once(what + "it opens", 0, 0)
     def clean(name, grey, w=800, h=1000):       # the picture, and around it only the page: no bar, no words
-        im = ks.look().crop((0, BAR, 1072, 1448 - 104)); x, y = (1072 - w) // 2, (1448 - BAR - 102 - h) // 2; im.paste(page, (x, y, x + w, y + h)); inside = ks.look().getpixel((536, 700)); ok(what + name + ": the picture and nothing else", im.getextrema() == (page, page) and inside == grey)
+        im = ks.look().crop((0, BAR, 1072, 1448 - 104)); x, y = (1072 - w) // 2, (1448 - BAR - 102 - h) // 2; im.paste(page, (x, y, x + w, y + h)); im.paste(page, (934, 0, 1034, 90)); inside = ks.look().getpixel((536, 700)); ok(what + name + ": the picture, the Home button and nothing else", im.getextrema() == (page, page) and inside == grey)
     whole = lambda n: "0 0 1072 %d" % (1448 - BAR) in drawn()[n:]
     press(tap + "1.png", 0.6); opened("1.png"); clean("opened", 60); n = once(what + "opening the first one", n, int(every))
     press("Next", 0.6); opened("2.png"); clean("Next", 120); n = once(what + "Next", n); press("Previous", 0.6); opened("1.png"); clean("Previous", 60); n = once(what + "Previous", n)

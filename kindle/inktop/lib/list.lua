@@ -4,18 +4,21 @@
 -- Sizes: "Page layouts for version 2" in docs/ui.md. These pages set window.flat, which draws the footer.
 local list = {}
 local ROW, NAV = 106, 84
--- The title of a page. icon: shapes, or nil. right: what is left free there, for buttons that end above HEAD_LINE. line: what stands on the small line
+-- The title of a page. icon: shapes, or nil. right: what is left free there, for buttons that end above HEAD_LINE and at list.right;
+-- the room for the Home button comes on top of it. line: what stands on the small line
 -- below the title, a text or a lib/message.lua; its room is always kept. Returns where the page itself starts.
+function list.right(ui, w, width) return width - ui.px(56) - w:home_room() end         -- where buttons in the title line end: before the Home button
 list.HEAD_BUTTON = { y = 12, h = 74 }
 local HEAD_LINE, LINE = 90, 36
 function list.head(ui, w, title, width, icon, right, line)
     local px = ui.px
     local h = px(ui.style.head)
     local x = px(56) + (icon and px(84) or 0)
-    local room, size = width - px(56) - (right or 0) - x, 52
+    right = (right or 0) + w:home_room()
+    local room, size = width - px(56) - right - x, 52
     while size > 38 and ui.measure({ label = title, size = size, bold = true }) > room do size = size - 2 end
     local th = px(HEAD_LINE + 6)
-    w:put({ x = px(56), y = 0, w = width - px(112) - (right or 0), h = th, key = "head " .. title, paint = function(p, i)
+    w:put({ x = px(56), y = 0, w = width - px(112) - right, h = th, key = "head " .. title, paint = function(p, i)
         if icon then p:icon(icon, i.x, math.floor((th - px(64)) / 2) + px(2), px(64)) end
         p:text({ label = title, size = size, bold = true, cut = true, x = x, y = 0, w = room, h = th })
     end })

@@ -1,5 +1,6 @@
 -- Inktop's home: wallpaper, clock, weather and tiles. Started by home.sh, which also restarts it.
--- Usage: luajit home.lua first|again       again: after a crash, so it must not jump over what the owner is doing
+-- Usage: luajit home.lua first|back|again          back: from the Home button on a page, so Amazon's home does not open next
+--      again: after a crash, so it must not jump over what the owner is doing
 -- What the Kindle does arrives as lines on the standard input. This writes what it notices to stderr, which is the log.
 -- Its parts: front.lua (coming back), grid.lua (the tiles), weather.lua and weather-view.lua, and lib/clock.lua and lib/paper.lua.
 local here = arg[0]:match("^(.*)/[^/]*$") or "."
@@ -284,6 +285,11 @@ ui.listen(0, function(line)
         if not win.mapped then ahead.raise("it was hidden") end
         return ahead.asked_for("the tap", false)
     end
+    if line == "back" then                   -- the Home button of a page that we had opened. That page is going now, and then ours shows by itself: the same as after its Close
+        return ui.after(700, function()      -- unless something else lies between
+            if ahead.paused or not win.front then ahead.asked_for("the Home button", true) end
+        end)
+    end
     if line == "arrange" then
         arrange_until = now() + 10
         if not win.mapped then ahead.raise("it was hidden"); ahead.asked_for("Screen layout", true) end
@@ -327,7 +333,7 @@ local function show()
     if again and not ahead.wanted and (ahead.paused or app ~= AMAZON and app ~= OPENER) then log("restarted, out of sight"); win:show(true); return end
     log("home opens")
     win:show()
-    ahead.asked_for("the start", again, now())
+    ahead.asked_for("the start", again or arg[1] == "back", now())
 end
 prepare(function() if not shown then show() else refresh() end end)
 ui.after(3000, show)                         -- a slow picture does not hold up the home

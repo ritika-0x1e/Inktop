@@ -13,7 +13,7 @@ local SIGNS = { { "1234567890", "-/:;()&@\"", ".,?!'_+" }, { "[]{}#%^*=~", "\\|<
 local MOST = 500                            -- bytes of text
 
 function keyboard.new(k)
-    k.text, k.side, k.shift, k.keys = k.text or "", 0, false, {}         -- side: 0 letters, 1 and 2 signs
+    k.text, k.side, k.shift, k.keys = k.text or "", 0, false, {}; k.first = k.text         -- side: 0 letters, 1 and 2 signs
     return setmetatable(k, keyboard)
 end
 
@@ -126,6 +126,7 @@ function keyboard:put(w, top, width, height)
         p:box(i.x + px(18) + used, i.y + px(18), px(4), i.h - px(36), { fill = "text" })             -- where the next letter goes
     end }
     w:put(self.line)
+    w.unsaved = function() return self.text ~= self.first end           -- the Home button asks then
     self:touch_screen(w)
     self.was_used, self.was_cut = self:used()
 

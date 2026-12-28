@@ -30,7 +30,7 @@ return function(ui, win, o)
             end })
         end
         if kindle.prop("wifid", "cmState") ~= "CONNECTED" then return sorry("Wi-Fi is off. Turn it on, then try again.") end
-        o.show(screens.busy(ui, { title = "Searching...", icon = o.icon, text = words, stop = function() stop(); again() end }))
+        o.show(screens.busy(ui, { title = "Searching...", icon = o.icon, text = words, home = true, stop = function() stop(); again() end }))
         local wanted = more and site_page + 1 or 1
         ui.after(math.max(1, (last_search + PAUSE - ui.now()) * 1000), function()
             if mine ~= round then return end

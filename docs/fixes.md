@@ -279,6 +279,34 @@ Added later on 2026-12-28, after the build had started.
   cleans the glass, none when a popup closes, and never over an app.
 - **Test:** the start from the library, back from the Kindle's home, from an app and from a reader, with the Kindle's home covering the page once more: one full refresh each, after the last drawing. None after unlocking.
 
+**Installed on the Kindle on 2026-12-28 and tried by the owner: all works.**
+
+## Round 4, from the owner's wish on 2026-12-28
+
+### 1. A Home button on our pages
+- **Owner's wish:** from inside an app, reach the home without tapping Back again and again.
+- **What:** a house icon at the far right of the title line, just below the status bar. The drawing is `docs/design/icons/kindle-home.svg`, unchanged. Same place and same size on every page.
+- **Where:** every page of Files, Gallery, Browser, System with its subpages, saved commands, the dashboard preview and Remote's page. Not on our home, and not in popups.
+- **Tap area:** at least 80 x 80 px at 1072 px wide.
+- **One tap** closes the program and our home shows, from any depth. It cleans up in the same way as Close. Remote stays on.
+- Back, Close and Cancel stay as they are.
+- **Room in the title line:** the Gallery's button "No wallpaper" moves to the left of the icon. A long title is cut before it.
+- **On a full-screen picture** the icon shows only together with the buttons.
+- **Typed text that is not saved:** it asks first.
+- **Hidden** while something is copied, moved, deleted, zipped or saved.
+- One full refresh when the home is back, as in round 3, point 6. Not a second one.
+- **Why not in the status bar:** that is Amazon's, and patching it is ruled out.
+- **Tests,** in light and dark mode:
+  - The icon is on every page named above, at the same place and size, with its tap area. It is not on the home and not in popups.
+  - One tap from the first page and from the deepest page of each program: the program has ended, nothing of it is left running, and the home shows with one full refresh. After Remote's page, Remote is still on.
+  - Back, Close and Cancel do what they did before.
+  - "No wallpaper" and a long title do not touch the icon.
+  - A full-screen picture with and without the buttons.
+  - Typed text that is not saved: it asks. Staying keeps the text, leaving goes to the home.
+  - While something is copied, moved, deleted, zipped or saved, the icon is not there, and a tap at its place does nothing.
+- **To test on the Kindle:** the same pages, by eye and finger.
+
 ## Later rounds
 New faults are added here by the planning chat.
+- **A Home button on Amazon's own pages:** a small window of ours above the status bar could be tried with a test page on the Kindle. Untested. kTerm and the readers hide the status bar, so it would not help there.
 - **Screenshot in 5 seconds does not work,** seen by the owner on 2026-12-28 with round 2 on the Kindle. The owner can wait. Not looked into yet: what exactly happens, and what stands in the file `problem`.

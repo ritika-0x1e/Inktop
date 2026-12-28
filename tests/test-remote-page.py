@@ -387,6 +387,7 @@ try:
     os.environ.update(DISPLAY=kindle_screen.SCREEN, INKTOP_UI_TRACE=HERE + "/ui-trace.lua", INKTOP_UI_TRACE_TO=T + "/trace")
     if not LIVE:
         shutil.copytree(HERE + "/../kindle/inktop", T + "/inktop")
+        shutil.copytree(HERE + "/../docs/design/icons", T + "/inktop/icons")
         os.makedirs(T + "/koreader"); os.mkdir(TMP)
         shutil.copy(LUA, T + "/koreader/luajit")
         with open(T + "/inktop/connect.sh", "w") as f:

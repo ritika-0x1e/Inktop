@@ -73,7 +73,7 @@ local function problem(title, text, back) show(screens.text(ui, { title = title,
 local function counted(n) return n == 1 and "1 picture" or n .. " pictures" end
 local function set_wallpaper(p, back)
     if taken() then return end
-    kindle.start({ "sh", kindle.home .. "/actions/builtin/set-wallpaper.sh", p.path }, function(code)
+    kindle.change({ "sh", kindle.home .. "/actions/builtin/set-wallpaper.sh", p.path }, function(code)
         if code ~= 0 then return problem("Set as wallpaper", "It could not be saved. Is the drive full?") end
         scan(function() if view ~= away then open_grid(paper.file(kindle.settings()) == p.path and "This is the wallpaper now" or "The wallpaper now. A copy is in Wallpapers") end end)
     end)
@@ -97,7 +97,7 @@ local function save_rotated(p, quarters)      -- a copy beside it
     if taken() then return end
     local temp = kindle.here .. "/rotated"
     local from, stopped = temp .. ".new", false
-    local pid = kindle.start({ here .. "/luajit", here .. "/rotate.lua", p.path, temp, quarters }, function(code)
+    local pid = kindle.change({ here .. "/luajit", here .. "/rotate.lua", p.path, temp, quarters }, function(code)
         if stopped or code ~= 0 then
             os.remove(from)
             if view ~= away then if stopped then open_grid("Nothing was saved") else problem("Rotate", code == 3 and "This picture is too large to turn here." or "This picture could not be turned.") end end
@@ -323,7 +323,7 @@ grid = { where = function() return page end, busy = function() return small.job 
     message.rest = marked and (n == 0 and "Tap pictures to select them" or n .. " selected") or nil
     local top = list.head(ui, w, "Gallery", width, ICON, not marked and wallpaper and px(290), message)
     if not marked and wallpaper then
-        w:put({ x = width - px(56) - px(270), y = px(list.HEAD_BUTTON.y), w = px(270), h = px(list.HEAD_BUTTON.h), fn = no_wallpaper, key = "No wallpaper", paint = function(p, i)
+        w:put({ x = list.right(ui, w, width) - px(270), y = px(list.HEAD_BUTTON.y), w = px(270), h = px(list.HEAD_BUTTON.h), fn = no_wallpaper, key = "No wallpaper", paint = function(p, i)
             p:box(i.x, i.y, i.w, i.h, { fill = "page", border = "border", corner = px(18) })
             p:text({ label = "No wallpaper", size = 30, align = "center", x = i.x, y = i.y, w = i.w, h = i.h })
         end })

@@ -10,7 +10,7 @@ brief, touches only what the row allows, and leaves the others alone.
 | Track | Brief | Folder and branch | May change | Log |
 | --- | --- | --- | --- | --- |
 | Version 3, part 2: Daily on the phone in the approved look | [daily-build-2.md](daily-build-2.md) | `inktop`, `main` | `apps/daily/`, `.github/workflows/daily-phone.yml` | `apps/daily/BUILD-LOG.md` |
-| Fixes, the newest round in the brief, now round 3 | [fixes.md](fixes.md) | `inktop`, `main` | `kindle/`, `tests/` | `docs/build-log.md` |
+| Fixes, the newest round in the brief, now round 4 | [fixes.md](fixes.md) | `inktop`, `main` | `kindle/`, `laptop/`, `tests/` | `docs/build-log.md` |
 | Version 4, part 1: our own tools | [own-tools.md](own-tools.md) | `inktop-v4`, a second folder beside the first, `version-4` | `kindle/`, `laptop/`, `tests/`, `.gitignore` | `docs/build-log-v4.md` |
 
 - The Kindle gets only what is on `main`, so half-finished version 4 work never reaches it.

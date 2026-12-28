@@ -36,6 +36,11 @@ All of this is in one style file. Sizes are for a 1072x1448 screen and are scale
 | Popup | Page-coloured box with an 8 px border |
 | Movement | No animation. Redraw only what changed |
 
+**Another screen in the same window** (round 3):
+- `window:change(build, whole)` draws only what differs. With `whole`, a reason in words, it draws all of the page.
+- `lib/glass.lua` is for pages that open a picture over the whole page, the Gallery and Files. They call `glass.change(view)` in place of `window:change()`. Another screen is then drawn whole, and one full refresh
+  takes the shadow away, 1 s after the last drawing and never while something loads. When it is asked for: [fixes, round 3](fixes.md#2-opened-pictures-leave-a-white-bar-and-a-shadow).
+
 ## Light and dark
 Wanted by the owner: Inktop follows the Kindle's own dark mode setting. It has no switch of its own: the one in
   Amazon's quick panel is enough (owner, 2026-12-27).
@@ -48,7 +53,7 @@ Wanted by the owner: Inktop follows the Kindle's own dark mode setting. It has n
   darkening.
 - On this Kindle the display inverts what we draw with colours, our windows included: text, boxes, tiles, icons. So screens always draw with the light set and never invert again. The dark set stays
   unused here.
-- It inverts pictures too, measured on 2026-12-28. So in dark mode a picture is handed over the other way round, which is one setting for each model. Pixmaps are never copied with cairo, only with GDK. See
+- It inverts pictures too, measured on 2026-12-28. So in dark mode a picture is handed over the other way round, which is one setting for each model. A pixmap is only copied with `gdk_draw_drawable`, never with cairo. See
   [fixes, round 3](fixes.md#1-dark-mode-pictures-as-they-are-everything-else-dark).
 - What the eye sees in dark mode: white text on black on every Inktop page, and black tiles with a white border. See [home](home.md#version-2-from-the-owners-test-on-2026-12-27).
 - The setting is `epdcMode` of `com.lab126.winmgr`: `Y8` is off, `Y8INV` is on. The event `nightModeStateChanged` tells when it changes.

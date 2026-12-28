@@ -70,6 +70,15 @@ return function(ui)
         local spare = 999
         for _, b in ipairs(w.buttons) do spare = math.min(spare, b.w - b.text_w) end
         f:write("spare\t", spare, "\n")
+        for _, h in ipairs(w.items) do      -- the Home button: where it is, and what it touches. A picture on the whole page may lie below it
+            if h.home_button then
+                f:write("home\t", h.x, " ", h.y, " ", h.w, " ", h.h, "\n")
+                for _, i in ipairs(w.items) do
+                    local below = i.home_button or (i.key or ""):find("^picture ") or (i.key or ""):find("^found ")
+                    if not below and i.x < h.x + h.w and i.x + i.w > h.x and i.y < h.y + h.h and i.y + i.h > h.y then f:write("overlap\t", i.key or i.label or "picture", "\n") end
+                end
+            end
+        end
         for _, i in ipairs(w.items) do if i.fn and not i.free then f:write("tap\t", i.label, "\t", i.x + i.w / 2, "\t", i.y + i.h / 2, "\n") end end
         f:close(); os.rename(path .. ".new", path)
     end

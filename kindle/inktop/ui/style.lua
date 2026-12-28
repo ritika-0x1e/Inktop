@@ -15,6 +15,7 @@ return {
     swipe = 140,                            -- a finger that went this far to the side turns the page
     foot = 102, foot_text = 34,             -- the bottom bar of every page but Remote's: plain words over a line
     head = 130,                             -- where the line below a page's title stands
+    home = { w = 100, h = 90, icon = 64, gap = 16 },    -- the Home button at the right end of the title line: its tap area, its drawing, and what is free before it
     popup_border = 8,
     popup_width = 960,
     -- Colours by role, 0 black to 1 white. Screens always use "light": in dark mode the Kindle's display turns round everything on the screen,

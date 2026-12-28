@@ -187,7 +187,7 @@ local function open_picture(f)
             local pw, ph = ui.picture_size(v.file)
             pw, ph = pw or 1, ph or 1
             w:put({ x = math.floor((width - pw) / 2), y = math.floor((room - ph) / 2), w = pw, h = ph, key = "picture " .. all[at].path .. turn, paint = function(p, i) p:picture(v.file, i.x, i.y) end })
-        else list.text(ui, w, state or "Loading " .. all[at].label .. "...", px(56), width) end
+        else list.text(ui, w, state or "Loading " .. all[at].label .. "...", px(56), width, { w = width - px(112) - w:home_room() }) end
         w:button("Back", back_to_folder)
         if at > 1 then w:button("Previous", back) end
         if at < #all then w:button("Next", on) end
@@ -346,7 +346,7 @@ folder_view = { list = true, compose = function(w, width, height)
         or clipboard and (clipboard.move and "Move " or "Copy ") .. count(#clipboard.items) .. ": open the folder where it should go" or nil
     local y = list.head(ui, w, folder == fs.root and "Files" or fs.title(folder), width, ICON, free and px(210), message)
     if free then
-        w:put({ x = width - px(56) - px(190), y = px(list.HEAD_BUTTON.y), w = px(190), h = px(list.HEAD_BUTTON.h), fn = folder_menu, key = "Menu", paint = function(p, i)
+        w:put({ x = list.right(ui, w, width) - px(190), y = px(list.HEAD_BUTTON.y), w = px(190), h = px(list.HEAD_BUTTON.h), fn = folder_menu, key = "Menu", paint = function(p, i)
             p:box(i.x, i.y, i.w, i.h, { fill = "page", border = "border", corner = px(18) })
             p:text({ label = "Menu", size = 34, align = "center", x = i.x, y = i.y, w = i.w, h = i.h })
         end })

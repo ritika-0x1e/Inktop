@@ -240,10 +240,10 @@ function places.change(o, done)             -- does it. Returns the program that
         end
         after = function() for _, name in ipairs(names) do if not fs.look(fs.root .. "/" .. name) then replace(name, nil) end end end
     else return nil, "Unknown: " .. tostring(o.what) end
-    return kindle.start(argv, function(code)
+    return kindle.change(argv, function(code)
         if after and not kindle.drive_taken() then code = after(code) or code end
         if code == 0 or o.what ~= "copy" or kindle.drive_taken() or not fs.look(o.to) then return done(code) end
-        kindle.start({ "rm", "-rf", o.to }, function() done(code) end)          -- what is there was made by this copy: before it, the name was free
+        kindle.change({ "rm", "-rf", o.to }, function() done(code) end)          -- what is there was made by this copy: before it, the name was free
     end)
 end
 -- The same for a picture that was just loaded, for programs that do not wait: from, a finished file in /tmp, is copied to `to`

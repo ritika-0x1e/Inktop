@@ -5,6 +5,9 @@ Written by Claude Code. Newest first. Say what was tested on the Kindle and what
 ## For the docs
 Corrections for the planning chat to make in the other docs. Remove a line once it is done.
 
+- **Fixes, round 4, 2026-12-28.** Built, on the laptop only. What the other docs do not say yet:
+  - ui.md: the Home button, `window.no_home`, `window.unsaved`, `window:home_room()` and `ui.work`; that `kindle.change` is for what writes on the drive.
+  - home.md: `home.sh back`.
 - **Fixes, round 3, 2026-12-28.** Built, on the laptop only. What the other docs do not say yet:
   - fixes.md: the owner's additions of 2026-12-28 are not in it: a full refresh after every change of screen in the Gallery (this replaces the three cases of point 2 there; Files keeps them),
     point 5 (Rotate) and point 6 (the home's shadow).
@@ -71,6 +74,34 @@ Corrections for the planning chat to make in the other docs. Remove a line once 
 - device.md: the network driver is started by `volumd` with `modprobe g_ether`. The firewall already lets everything in over `usb0`.
 
 ## 2026-12-28
+### Fixes, round 4: the Home button
+Built from fixes.md, "Round 4", on the laptop only. **Nothing here was on the Kindle.**
+
+- **Once, in `ui.lua`.** It adds the house to every page by itself, at the same place: tap area 100 x 90 px, drawing 64 px, right edge at the margin. The drawing is `kindle-home.svg`, unchanged.
+  Not on the home, not in popups, and not when the home is not installed (Remote alone).
+- **One tap** ends the program, and also the pages of ours below it: the dashboard and Commands lie over System. Then `home.sh back` tells the home. Usually it shows by itself, as after Close.
+  When something else lies between, it comes to the front. From a page opened in the library it is the same as tapping Inktop there. If the home does not run, it opens.
+- **Room:** titles are cut before the button. "No wallpaper", the Menu button in Files and the Browser's menu moved left of it.
+- **On a picture** it stands on a small patch in the page's colour. Today a picture never shows without its buttons; if that comes, the house goes with them.
+- **It asks** "Leave this page?" with Stay and Leave when the text differs from what stood there first. Also for words typed on the Browser's first page.
+- **Away** from the start of a copy, move, rename, delete, zip, new folder, saved copy or Set as wallpaper until its end, also in the first 0.4 s when no Stop shows yet, and while a saved command
+  runs. It stays while something is only searched or loaded. Remote's "Starting..." and "Turning off..." have no buttons, so no house either.
+- **Tidying up:** Close left working files in `/tmp`, such as opened pictures. Now Close and Home both stop what still makes one and remove them. What stays, as before: the copy of the program,
+  its log, the Gallery's list, and what was copied for Paste.
+
+**Tests:** new `tests/test-home-button.py`, every page of every program in both modes: place, look, nothing touching it, one tap from the deepest page, one full refresh, nothing left behind, the question,
+and away while busy, with slowed-down commands.
+In the one full run 5 of 16 test files passed. The laptop was busy with other work, and most failures were pages that opened too late. Two were real, both in the tests: `test-dark.py` did not
+expect the house on a picture's page, and `test-remote-page.py` had no icons. Both are changed. Every part that had failed was then run again by itself, and passed. There was no second full run.
+
+**To look at on the Kindle, only it can show these**
+- Whether the finger hits it easily, so close to the status bar, without opening Amazon's quick panel.
+- That the home really shows after one tap with one flash, from each program, and how long it takes. Also from Remote opened in the library, with Amazon's home in front before.
+- Whether the question comes up in the middle, and holds back taps on the page below.
+- The house on a light and a dark picture, and in dark mode.
+
+**Commit message:** `Fixes, round 4: a Home button on every page`
+
 ### Fixes, round 3
 Built from fixes.md, "Round 3", points 1 to 4, and the owner's points 5 and 6 and new rule for the shadow, on the laptop only. **Nothing here was on the Kindle.**
 

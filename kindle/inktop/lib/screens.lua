@@ -3,9 +3,10 @@
 local list, keyboard = require("list"), require("keyboard")
 local screens = {}
 local function head(ui, w, o, width)        -- a title that may be a whole question: over several lines, if it has to be
-    local room = width - ui.px(112) - (o.icon and ui.px(84) or 0)
+    local free = width - ui.px(112) - w:home_room()
+    local room = free - (o.icon and ui.px(84) or 0)
     if ui.measure({ label = o.title, size = 44, bold = true }) <= room then return list.head(ui, w, o.title, width, o.icon) + ui.px(32) end
-    return list.text(ui, w, o.title, ui.px(44), width, { size = 48, bold = true }) + ui.px(32)
+    return list.text(ui, w, o.title, ui.px(44), width, { size = 48, bold = true, w = free }) + ui.px(32)
 end
 
 -- All of them take icon, the page's picture (shapes), too.
@@ -62,10 +63,11 @@ function screens.text(ui, o)
     return view
 end
 
--- o: title, text, stop
+-- o: title, text, stop; home: nothing is changed on the drive, so the Home button can stay
 function screens.busy(ui, o)
     local view = { loading = function() return true end }
     function view.compose(w, width)
+        w.no_home = not o.home
         local y = head(ui, w, o, width)
         if o.text then list.text(ui, w, o.text, y, width) end
         if o.stop then w:button("Stop", o.stop) end

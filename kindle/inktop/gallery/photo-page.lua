@@ -39,7 +39,7 @@ return function(ui, win, o)
             local pw, ph = ui.picture_size(view.file)
             pw, ph = pw or 1, ph or 1
             w:put({ x = math.floor((width - pw) / 2), y = math.floor((room - ph) / 2), w = pw, h = ph, key = "picture " .. view.photo.path .. turn, paint = function(p, i) p:picture(view.file, i.x, i.y) end })
-        else list.text(ui, w, state or "Loading " .. view.photo.name .. "...", px(56), width) end
+        else list.text(ui, w, state or "Loading " .. view.photo.name .. "...", px(56), width, { w = width - px(112) - w:home_room() }) end
         w:button("Back", leave)
         if at > 1 then w:button("Previous", back) end
         if at < #o.all() then w:button("Next", on) end

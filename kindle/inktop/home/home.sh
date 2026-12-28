@@ -1,6 +1,7 @@
 #!/bin/sh
 # Inktop's home.
 #   home.sh open    open it, or bring it to the front if it runs
+#   home.sh back    the same, after the Home button on a page that the home had opened: Amazon's home does not open next
 #   home.sh off     end it. Also over SSH
 #   home.sh status
 # It runs from a copy in /tmp, never at power-on, and Amazon's home keeps running behind it. A restart gives the normal Kindle.
@@ -13,7 +14,7 @@ LOCK="$TMP/inktop-home.lock"                 # holds the number of the one proce
 LOG="$TMP/inktop-home.log"
 CRASH_SECONDS=600                           # two crashes within this time: give up
 
-is_ours() { [ -n "$1" ] && tr '\0' ' ' 2>/dev/null < "/proc/$1/cmdline" | grep -q 'home\.sh \(open\|run\)'; } 2>/dev/null
+is_ours() { [ -n "$1" ] && tr '\0' ' ' 2>/dev/null < "/proc/$1/cmdline" | grep -q 'home\.sh \(open\|back\|run\)'; } 2>/dev/null
 running() { p="$(cat "$LOCK" 2>/dev/null)"; is_ours "$p"; }
 
 # The lock is a file that appears together with its number, by a link or a rename, so nobody ever sees it without one.
@@ -57,19 +58,20 @@ save_log() {                                # small, and only when no computer h
 }
 
 case "$1" in
-open)
+open | back)
     if [ -e "$US/DESKTOP_OFF" ]; then
         note "Inktop is switched off" "There is a file named DESKTOP_OFF at the top of the Kindle's drive. Delete it from a computer to use Inktop's home again."
         exit
     fi
-    take_lock || { say show; exit; }                             # only one of two quick taps gets past here
+    word=show; [ "$1" = back ] && word=back
+    take_lock || { say $word; exit; }                             # only one of two quick taps gets past here
     rm -rf "$RUN"; mkdir "$RUN" 2>/dev/null || { clean_up; exit 1; }
     tested_device || { clean_up; note "Not tested here" "This Kindle or its firmware has not been tested with Inktop. Nothing was changed."; exit 1; }
     if drive_taken; then clean_up; exit 1; fi
     copy_part "$RUN" home || { clean_up; note "Inktop" "Could not copy the home's files. Is KOReader installed, and is there space in /tmp?"; exit 1; }
     # The library's launcher stays in front until this script ends, so the home goes on by itself.
     cd / || { clean_up; exit 1; }
-    setsid sh "$RUN/home.sh" run < /dev/null > /dev/null 2>&1 &
+    setsid sh "$RUN/home.sh" run "$1" < /dev/null > /dev/null 2>&1 &
     hold $!                                                       # before this script ends, so that the lock is never without a living owner
     ;;
 run)
@@ -86,7 +88,7 @@ run)
     watch powerd 'goingToScreenSaver,outOfScreenSaver' >&3 &
     watch volumd driveModeStateChanged >&3 &
     watch winmgr nightModeStateChanged >&3 &
-    how=first; last=""
+    how=first; last=""; [ "$2" = back ] && how=back
     while :; do
         "$RUN/luajit" "$RUN/home.lua" $how <&3 2>> "$LOG" 3>&-
         code=$?
@@ -111,5 +113,5 @@ off)
 status)
     if running; then echo "The home is running."; else echo "The home is not running."; fi
     ;;
-*) echo "Usage: $0 open|off|status"; exit 1 ;;
+*) echo "Usage: $0 open|back|off|status"; exit 1 ;;
 esac

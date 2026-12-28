@@ -113,7 +113,7 @@ function go(address, at, how)                 -- at: the screen to open, when go
     end)
     ui.after(300, function()                  -- quick pages show nothing in between
         if over or round ~= mine then return end
-        show(screens.busy(ui, { title = "Loading...", icon = ICON, text = u.host, stop = function() if not over then over = true; stop(); if shown then show(page_view) else show(start_view) end end end }))
+        show(screens.busy(ui, { title = "Loading...", icon = ICON, text = u.host, home = true, stop = function() if not over then over = true; stop(); if shown then show(page_view) else show(start_view) end end end }))
     end)
 end
 -- A page that needs JavaScript goes to Amazon's browser. The address is one word of a list, and never part of a command line.
@@ -265,7 +265,7 @@ local MENU = { field = 64 }
 for n = 1, 3 do MENU[n] = { { "move_to", 14, 4 + 14 * n }, { "line_to", 50, 4 + 14 * n }, stroke = "text", width = 5 } end
 local TOP = 104                              -- the bar above a page
 local function bar(w, width)
-    local s, h = shown, px(TOP)
+    local s, h, right = shown, px(TOP), list.right(ui, w, width) + (w:home_room() > 0 and 0 or px(28))
     local function sign(name, x, shapes, fn)
         w:put({ x = x, y = 0, w = px(88), h = h, fn = fn, key = "top " .. name, paint = function(p, i)
             if i.pressed then p:box(i.x, i.y, i.w, i.h, { fill = "page" }) end
@@ -274,14 +274,14 @@ local function bar(w, width)
     end
     sign("back", px(28), BACK, back)
     if ahead[1] then sign("forward", px(116), FORWARD, forward) else sign("no forward", px(116), NOWHERE) end
-    sign("menu", width - px(28) - px(88), MENU, menu)
+    sign("menu", right - px(88), MENU, menu)
     local host = s.address:match("^%a+://([^/]*)") or ""
     local label = (s.address:find("^http:") and "Not secure: " or "") .. host .. (s.page.title ~= "" and "  -  " .. s.page.title or "")
-    w:put({ x = px(212), y = px(6), w = width - px(212) - px(124), h = px(60), fn = ask_address, key = "address " .. label, paint = function(p, i)
+    w:put({ x = px(212), y = px(6), w = right - px(96) - px(212), h = px(60), fn = ask_address, key = "address " .. label, paint = function(p, i)
         p:box(i.x, i.y, i.w, i.h, { fill = "page", border = "border", corner = px(18) })
         p:text({ label = label, size = 28, cut = true, x = i.x + px(20), w = i.w - px(40), y = i.y, h = i.h })
     end })
-    message.put(w, { x = px(212), y = px(68), w = width - px(212) - px(124), h = px(34), size = 26 })
+    message.put(w, { x = px(212), y = px(68), w = right - px(96) - px(212), h = px(34), size = 26 })
     w:put({ x = 0, y = h, w = width, h = px(3), key = "line", paint = function(p, i) p:box(i.x, i.y, i.w, i.h, { fill = "text" }) end })
     return h + px(3)
 end

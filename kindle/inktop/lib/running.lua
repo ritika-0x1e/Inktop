@@ -13,7 +13,7 @@ function running.start(o)
     for _, a in ipairs(o.arguments or {}) do argv[#argv + 1] = a end
     local over, why = false, nil
     local pid
-    pid = kindle.start(argv, function(code)
+    pid = kindle.change(argv, function(code)
         over = true
         local said = kindle.read(output, 200000) or ""
         os.remove(script); os.remove(output)

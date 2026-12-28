@@ -26,6 +26,9 @@ Where this differs from the rest of this page, this counts: the rest describes t
   - Old weather can be seen without a tap: over 3 hours old, a small "from 08:11" stands there in place of the hidden line. After 12 hours it is hidden, as before, and a small
     "No new weather" stands there.
 - Web, Wallpaper and Commands leave the home: see [browser](browser.md), [files](files.md#gallery) and System below.
+- **One full refresh when the home comes back** (owner, 2026-12-28), so that no shadow of what was there before stays: at the start, and after the Kindle's home, an app or a reader. It comes when the home is in
+  front to stay, after its last drawing, once for each return. If the Kindle's home covers it again after that, the next return flashes again.
+  - None after unlocking, because the lock picture has cleaned the glass, none when a popup closes, and never over an app.
 
 ### The grid
 Asked for by the owner on 2026-12-27: small square tiles, six across, as many rows as fit, moved by dragging as on a phone, to suit the wallpaper. This replaces

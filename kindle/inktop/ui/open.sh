@@ -16,6 +16,9 @@ if [ "$0" != "$RUN/open.sh" ]; then
         cmp -s "$f" "$to" || { cp "$f" "$to.new" && mv "$to.new" "$to"; } || { echo "Could not copy $f" >&2; exit 1; }
     done
     chmod 700 "$RUN/luajit"
+    if [ -f "$SRC/home/home.sh" ]; then                   # the Home button. Both files belong to the home, and without it there is no button
+        mkdir -p "$RUN/icons" && cp "$SRC/lib/icons.lua" "$RUN/" && cp "$SRC/icons/kindle-home.svg" "$RUN/icons/" || echo "No Home button: its files could not be copied" >&2
+    fi
     exec sh "$RUN/open.sh" "$1"
 fi
 
