@@ -43,6 +43,15 @@ of its functions.
 - Shows small pictures of the JPEG, PNG and GIF files in `inktop/wallpapers`, `pictures`, screenshots, and folders the owner adds. Not everything on the drive: changed after the owner's
   test, see [fixes](fixes.md). Small pictures are made once and kept in `/tmp`, with a limit on the space.
 - **Grouped by date** (owner), newest first, with date headings, in pages. The date is the picture's own when it has one, else the file's.
+- **To build: Date or Folder** (asked for by the owner, 2026-12-28). A small switch with two parts, **Date | Folder**, in the title line to the left of "No wallpaper", as high as that button and in the same look. The footer stays as it is. The switch is away while
+  pictures are being selected and when there are none.
+  - **Date** is the view above, unchanged. It is what a new Kindle starts with. The choice is remembered as `gallery_view` in `settings.conf`.
+  - **Folder** has one group for each folder that holds pictures, newest first inside. The heading is the folder's name, in the look of the date headings.
+  - Headings: a folder in `pictures` has its own name, such as Drawings; a deeper one is "Folder / Subfolder"; pictures directly in `pictures` are under "Pictures". The other places that the Gallery shows are "Wallpapers", "Screenshots", and the name of each
+    folder that the owner added. A heading that is too long is cut at its start.
+  - The group with the newest picture comes first (proposed). Empty folders and folders that the Gallery does not show have no group.
+  - A picture that is in two folders is shown in both here. In Date it is still shown once. Otherwise a drawing that was set as wallpaper would be missing under Drawings, because the copy in Wallpapers is the one that is shown.
+  - Previous, Next and a swipe follow the order of the view from which the picture was opened, on into the next group.
 - A tap opens one on the full page. A swipe or Previous and Next show the next one.
 - The title is always Gallery. Messages stand on a small line below it and go by themselves.
 - The menu of a picture: Set as wallpaper, Rotate (a page with a preview, Turn left, Turn right and Save copy), Rename, Move or copy, Details (name, size, date, folder), Delete.

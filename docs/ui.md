@@ -155,7 +155,8 @@ left, or Back on a page inside another, and the page's own buttons on the right.
 | Browser, start | Search box, the list Bookmarks, our keyboard at the bottom |
 | Web page | Top: back, forward, address, menu. Footer: page x of y. "Open in Amazon's browser" is always in the menu, and a button on pages that need scripts |
 | Files | A line with the path. Folders first, with how many items they hold, then files with their size. Footer: Select, New |
-| Gallery | Date headings, three square small pictures in a row. Footer: Select, Find wallpapers |
+| Gallery | Date headings, three square small pictures in a row. Footer: Select, Find wallpapers. To build: the switch [Date or Folder](files.md#gallery) in the title line |
+| Draw | A bar of its own, with the house of the Home button at its right end, and no title line and no footer. See [draw.md](draw.md) |
 | Photo | Full screen. Footer: Back, Menu. The menu in this order: Set as wallpaper, Rotate, Rename, Move or copy, Details, Delete |
 | System | Battery, free memory and free space across the top. Rows: Clock, Weather place, Reader, Dashboard, Commands, Screen layout, Reset screen layout, About Inktop |
 | About Inktop | Everything else System shows today: Wi-Fi, version, largest programs, the credit for the weather data |

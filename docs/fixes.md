@@ -321,6 +321,15 @@ Comes before everything else (owner, 2026-12-28). Only this, nothing beside it.
 - **To test on the Kindle:** Remote on, a press locks, unlocking shows the page or home as before, Remote is off. Remote on and untouched for 15 minutes: still awake and reachable.
 - **Until then:** turn Remote off, and the button works.
 
+**Result on the Kindle, 2026-12-28:** with Remote on, the power button locks, and Remote turns off with "The Kindle was locked." Writing the timer is accepted. **Not tried yet:** 15 minutes untouched, still awake and reachable.
+
+## Open points for the Draw build
+Small things from 2026-12-28, to be done together with [Draw](draw.md).
+- **A warning in the Kindle's log at every check:** `is_locked` in `connect.sh` asks for `state` with `lipc-get-prop` and no type, and `powerd` then writes "Property found but with a differnt type", about 64 times a minute while Remote is on. With `-s` it does not, tried once on the
+  Kindle. So: `lipc-get-prop -s com.lab126.powerd state`. The stand-in for `lipc-get-prop` in the tests must accept `-s`.
+- **Uninstall misses the test page:** add "Draw Test" to the list in `old_items` in `laptop/parts.sh`.
+- **The touch screen's name is known now:** it is `goodix-ts`, event2, read on the Kindle. The value in `device.conf` is right; its comment still says "Not seen on the Kindle yet".
+
 ## Later rounds
 New faults are added here by the planning chat.
 - **A Home button on Amazon's own pages:** a small window of ours above the status bar could be tried with a test page on the Kindle. Untested. kTerm and the readers hide the status bar, so it would not help there.
