@@ -68,6 +68,7 @@ All by the owner unless marked "proposed".
 | 2026-12-28 | New icons, all 24: simple signs without shading or small details, chosen from drawn sheets. They replace the line drawings of 2026-12-27 |
 | 2026-12-28 | Gallery: beside wallpapers and screenshots it shows the folder `pictures`, not books. One full refresh, which flashes once, on every change of screen |
 | 2026-12-28 | Daily on the phone is tried on Android first, the owner's phone |
+| 2026-12-28 | Folders: `kindle/` holds the system parts of Inktop, `apps/` the owner's own apps and games, each in its own folder: `apps/draw/`, `apps/daily/phone/`, `apps/daily/kindle/`. So an app stays together, and a new one needs no new installer code. See [draw.md](draw.md#building-it-all-in-one-go) |
 
 ## Proposed, waiting for the owner
 - Terminal icon opens kTerm; Read opens KOReader.

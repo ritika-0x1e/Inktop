@@ -11,7 +11,7 @@ brief, touches only what the row allows, and leaves the others alone.
 | --- | --- | --- | --- | --- |
 | Version 3, part 2: Daily on the phone in the approved look | [daily-build-2.md](daily-build-2.md) | `inktop`, `main` | `apps/daily/`, `.github/workflows/daily-phone.yml` | `apps/daily/BUILD-LOG.md` |
 | Fixes, the newest round in the brief, now the hotfix for the power button | [fixes.md](fixes.md) | `inktop`, `main` | `kindle/`, `laptop/`, `tests/` | `docs/build-log.md` |
-| Draw, the whole app in one go, now (the owner's decision, 2026-12-28). The Draw Test was tried on 2026-12-28, its result is in draw.md. Also the Gallery's Folder view | [draw.md](draw.md), and for the Gallery "Date or Folder" in [files.md](files.md#gallery) | `inktop`, `main` | `kindle/`, `laptop/`, `tests/`, `docs/design/icons/draw-*.svg` | `docs/build-log.md` |
+| Draw, the whole app in one go, now (the owner's decision, 2026-12-28). The Draw Test was tried on 2026-12-28, its result is in draw.md. Also the Gallery's Folder view | [draw.md](draw.md), and for the Gallery "Date or Folder" in [files.md](files.md#gallery) | `inktop`, `main` | `apps/draw/`, `kindle/`, `laptop/`, `tests/`, `docs/design/icons/draw-*.svg` | `docs/build-log.md` |
 | Version 4, part 1: our own tools | [own-tools.md](own-tools.md) | `inktop-v4`, a second folder beside the first, `version-4` | `kindle/`, `laptop/`, `tests/`, `.gitignore` | `docs/build-log-v4.md` |
 
 - The Kindle gets only what is on `main`, so half-finished version 4 work never reaches it.

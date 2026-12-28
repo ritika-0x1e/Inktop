@@ -130,7 +130,7 @@ Light, Medium and Dense: bigger dots in the same grid, lines closer together, mo
   has the drive, nothing is copied and the strip for messages says so. A test changes the copy and compares the first: it is still the same.
 
 ## Keeping and saving
-- The drawing **saves itself** (proposed): the strokes, a moment after lifting, in Inktop's own folder, which an update keeps. After a crash, an empty battery or Home, Draw opens where it was. So leaving never asks.
+- The drawing **saves itself** (proposed): the strokes, a moment after lifting, in `/mnt/us/inktop/drawings/`, which an update and uninstalling keep. After a crash, an empty battery or Home, Draw opens where it was. So leaving never asks.
 - **Every drawing stays in Draw,** with its strokes, and can be opened and changed there again.
 - **Save** also writes its picture, a PNG, into `pictures/Drawings`. Saving the same drawing again replaces its own picture and makes no second one. If that picture is no longer there, because it was deleted, renamed or moved in the Gallery, it is made anew.
 - The Gallery shows the picture, in its [Folder view](files.md#gallery) under "Drawings", and there it can be set as wallpaper. The lock screen comes later.
@@ -158,7 +158,16 @@ In this order, each step working before the next. The small open points in [fixe
 
 **The HTML counts for the look.** For each screen, the builder makes a picture of the real page and compares it with the same screen of the [HTML design](design/draw/draw-design.html), in light and in dark, and corrects until sizes, gaps, corners and tones match. Without the HTML the build does not start.
 
-The code is in `kindle/inktop/draw/`, the tile in `kindle/inktop/apps/draw.app`, and the install and uninstall list in `kindle/inktop/parts/draw.txt`, as for the other parts.
+**Folders** (owner, 2026-12-28): `kindle/` holds the system parts of Inktop, `apps/` the owner's own apps and games, each in its own folder.
+- **In the repository,** all of Draw is in `apps/draw/`: its Lua files, without subfolders, its tile `draw.app`, and `parts.txt`, the list of what goes to the Kindle. The icons stay in `docs/design/icons/`. The tests stay in `tests/`, for the app as `tests/test-draw-app.py`, because `test-draw.py` belongs
+  to the test page.
+- **On the Kindle** nothing differs from the other parts: the code in `inktop/draw/`, the tile in `inktop/apps/draw.app`, the list in `inktop/parts/draw.txt`. `parts.txt` names the files as they are there.
+- **Drawings are outside the app's folder,** in `/mnt/us/inktop/drawings/`, with the settings of Draw and Recent. No list names them, so an update or uninstalling never touches them. The pictures are in `/mnt/us/pictures/Drawings`. Uninstalling says that both are kept.
+- **The installer finds apps by itself,** so a later game needs no new installer code. An app is a folder `apps/<name>/` with a `parts.txt`, or `apps/<name>/kindle/` with one, for an app that also has a phone part, such as Daily. A folder without a list is passed over, so Daily is left alone for now.
+  - `laptop/parts.sh`: `source_of` takes `inktop/<name>/...` and `inktop/apps/<name>.app` from the app's folder when there is such an app, else from `kindle/` as today. `install_part` takes its list from there in the same way. An app may not have the name of a system part; the installer then stops.
+  - One pair of scripts for all apps: `laptop/install-app.sh <name> <drive>` and `laptop/uninstall-app.sh <name> <drive>`. Installing the home also updates the apps that are on the Kindle, as it does for the other parts.
+  - `tests/fake_kindle.py` puts the apps on the pretended Kindle too. `tests/test-install.sh` checks their lists, files and icons as for the other parts, and installs, updates and uninstalls Draw with a drawing on the drive that must still be there. `tests/run-all.sh` also checks shell scripts in
+    `apps/`, without Daily's.
 
 ## Open, for the owner
 - Doodles only for now, no pages for handwritten notes (proposed).
