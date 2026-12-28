@@ -130,7 +130,8 @@ Light, Medium and Dense: bigger dots in the same grid, lines closer together, mo
   has the drive, nothing is copied and the strip for messages says so. A test changes the copy and compares the first: it is still the same.
 
 ## Keeping and saving
-- The drawing **saves itself** (proposed): the strokes, a moment after lifting, in `/mnt/us/inktop/drawings/`, which an update and uninstalling keep. After a crash, an empty battery or Home, Draw opens where it was. So leaving never asks.
+- The drawing **saves itself** (proposed): the strokes, a moment after lifting, in `/mnt/us/inktop/drawings/`, which an update and uninstalling keep. After a crash, an empty battery or Home, Draw opens where it was. So leaving does not ask, with one exception:
+- **Leaving when the strokes cannot be saved,** because a computer has the drive or it is full: the house and Close then ask, in a box of Draw's own, "Not saved" with **Try again**, **Stay** and **Leave anyway**. Try again leaves as soon as it is saved. A touch beside the box is Stay.
 - **Every drawing stays in Draw,** with its strokes, and can be opened and changed there again.
 - **Save** also writes its picture, a PNG, into `pictures/Drawings`. Saving the same drawing again replaces its own picture and makes no second one. If that picture is no longer there, because it was deleted, renamed or moved in the Gallery, it is made anew.
 - The Gallery shows the picture, in its [Folder view](files.md#gallery) under "Drawings", and there it can be set as wallpaper. The lock screen comes later.

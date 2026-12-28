@@ -626,7 +626,7 @@ def part_late():                                # seen on the Kindle on 2026-12-
     ok("it opens 12 s late and covers the page 1.2 s after that: the page comes back", wait(page_shows, 5)); time.sleep(3); ok("and stays", page_shows()); gone(w); home("off"); wait(lambda: not processes("inktop-home"), 5)
 
     # The same, with a question to the Kindle that is not answered for 12 s
-    stub("lipc-get-prop", 'case "$2" in state) sleep 12 ;; esac; cat "%s/prop.$2" 2>/dev/null' % T)
+    stub("lipc-get-prop", '[ "$1" = -s ] && shift; case "$2" in state) sleep 12 ;; esac; cat "%s/prop.$2" 2>/dev/null' % T)
     m = mark(); at = tapped(); w = cover(); ok("a question that is not answered does not hold up the page", wait(lambda: since(m, "to the front") and page_shows(), 6))
     left = at + 12 - time.time(); time.sleep(max(0, left)); app(AMAZON); time.sleep(1.2); gone(w); w = cover()
     ok("and it also comes back then", wait(page_shows, 6)); time.sleep(3); ok("to stay", page_shows()); gone(w); home("off"); wait(lambda: not processes("inktop-home"), 5)
@@ -852,6 +852,11 @@ def part_grid():                                # where the cells are, and which
     # and on the page
     settings(cells="read:1.1 browser:1.1 terminal:6.6 remote:99.9 gone:2.2 system:x"); home(); opened()
     ok("a damaged setting on the page: every app has a tile, none twice", len({cell_of(f) for f in APPS}) == 7 and cell_of("read") == (1, 1) and cell_of("terminal") == (6, 6)); home("off")
+    # Draw, installed by itself: its tile on a home without a layout of its own, on one that was changed before, and on one that has another app in its cell
+    os.makedirs(IK + "/draw", exist_ok=True); shutil.copy(ROOT + "/apps/draw/draw.lua", IK + "/draw/"); own_app("draw.app", read(ROOT + "/apps/draw/draw.app").replace("/mnt/us", US)); settings(); home(); opened(); start = {f: cell_of(f) for f in APPS if cell_of(f)}; ok("Draw has a tile, on the cell that its file names", cell_of("draw") == (4, 4)); fk.picture("home-draw"); home("off")
+    for what, over in (("a saved layout", {}), ("a saved layout with another app where Draw starts", {"read": (4, 4)})):
+        cells = {f: at for f, at in start.items() if f != "draw"}; cells.update(over); settings(cells=" ".join("%s:%d.%d" % (f, *at) for f, at in cells.items())); home(); opened()
+        ok("%s: every tile stays where it was, and Draw is there" % what, all(cell_of(f) == at for f, at in cells.items()) and cell_of("draw") and cell_of("draw") not in cells.values()); home("off")
 
 
 APPS = ("read", "browser", "terminal", "remote", "system", "settings", "kindle-home")
@@ -960,11 +965,20 @@ def part_refresh():                             # the trace that moving tiles le
     stub("eips", 'echo "$# $* $(wc -l < "%s/trace.drawn")" >> "%s/flashes"' % (T, T))
     flashes = lambda: read(T + "/flashes").splitlines()
     last = lambda: flashes() and flashes()[-1] == "2 -f  %d" % len(drawn())
+    os.environ["INKTOP_TEST_CLOCK"] = T + "/now"; write(T + "/now", "2026-09-30 11:11")         # the time stands still: a new minute draws the clock, also after the refresh
     for mode in ("light", "dark"):
         dark(mode == "dark"); write(IK + "/device.conf", conf.replace("FULL_REFRESH=driver ", "FULL_REFRESH=eips ")); write(T + "/flashes", ""); settings(); home(); opened()
         wait(flashes, 3); time.sleep(1.5); ok(mode + ": one for the start, and none without moving", len(flashes()) == 1); write(T + "/flashes", ""); grab(3, 1); drag((4, 4), (5, 5)); time.sleep(1.5); ok("none while dragging", moving() and not flashes()); drop(5, 5); time.sleep(1); ok("nor after a drop, while it goes on", moving() and not flashes())
         press("Done", 0.1); ok("Done: one, after the last drawing", wait(flashes, 3) and last()); time.sleep(1.5); ok("only one", len(flashes()) == 1)
-        settled(); grab(5, 5); drag((3, 1)); drop(3, 1); press("Done", 0.1); time.sleep(0.4); grab(3, 1); n = len(flashes()); again = moving(); drag((4, 4)); time.sleep(1); ok("moving again at once: the one before it has come already", again and n == len(flashes()) == 2); drop(4, 4); press("Done", 0.1); ok("and one when that has ended", wait(lambda: len(flashes()) > n, 3) and last()); time.sleep(1.5); ok("once for it", len(flashes()) == n + 1)
+        settled(); grab(5, 5); drag((3, 1)); drop(3, 1); press("Done", 0.1); wait(lambda: len(flashes()) == 2, 3); grab(3, 1); n = len(flashes()); again = moving(); drag((4, 4)); time.sleep(1); ok("moving again at once: the one before it has come already", again and n == len(flashes()) == 2); drop(4, 4); press("Done", 0.1); ok("and one when that has ended", wait(lambda: len(flashes()) > n, 3) and last()); time.sleep(1.5); ok("once for it", len(flashes()) == n + 1)
+        # A finger that comes before the refresh. The page takes touches 0.5 s after it has changed, and the refresh comes after 0.6 s: when the finger was too late, once more
+        first = False
+        for _ in range(8):
+            settled(); grab(4, 4); drop(4, 4); n = len(flashes()); press("Done", 0.1); wait(lambda: not moving(), 2)
+            wait(lambda: time.time() - os.stat(T + "/trace").st_mtime >= 0.52, 2); ks.hold(*at(4, 4), 0.85); first = moving() and len(flashes()) == n
+            if first: break
+            ks.finger(*at(4, 4), 0); time.sleep(0.5); moving() and press("Done", 0.1); wait(lambda: not moving(), 2); time.sleep(1.5)
+        time.sleep(1); ok("a finger that is there before it: it waits", first and moving() and len(flashes()) == n); ks.finger(*at(4, 4), 0); time.sleep(0.3); press("Done", 0.1); ok("  and comes after that move", wait(lambda: len(flashes()) > n, 3) and last()); time.sleep(1.5); ok("  one for both", len(flashes()) == n + 1)
         n = len(flashes()); settled(); grab(4, 4); w = cover(); time.sleep(0.5); ks.finger(*at(5, 5), 0); time.sleep(1.5); ok("an app comes up: not over it", not moving() and len(flashes()) == n); app(AMAZON); gone(w); ok("once, when the home is back", wait(lambda: len(flashes()) > n, 6)); time.sleep(3.5); ok("and only once", len(flashes()) == n + 1 and last())
         n = len(flashes()); grab(4, 4); lock(True); time.sleep(0.7); ks.finger(*at(5, 5), 0); time.sleep(0.5); lock(False); time.sleep(3); ok("locked: the lock picture cleans the glass, so none", not moving() and len(flashes()) == n)
         before = read(IK + "/settings.conf"); os.remove(IK + "/settings.conf"); os.makedirs(IK + "/settings.conf/x"); grab(4, 4); drag((6, 6)); drop(6, 6); ok("it cannot be saved: one", wait(lambda: len(flashes()) > n, 4)); time.sleep(1.5); press_popup("Close"); time.sleep(1.5); ok("only one", len(flashes()) == n + 1); shutil.rmtree(IK + "/settings.conf"); write(IK + "/settings.conf", before); home("off")

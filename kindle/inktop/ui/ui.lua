@@ -16,6 +16,10 @@ void gtk_window_set_decorated(void *, int);
 void gtk_window_set_default_size(void *, int, int);
 void gtk_window_set_resizable(void *, int);
 void gtk_window_maximize(void *);
+void gtk_window_fullscreen(void *);
+void gtk_window_unfullscreen(void *);
+unsigned int gtk_get_current_event_time(void);
+int gtk_get_current_event_state(int *);
 void gtk_window_set_type_hint(void *, int);
 void gtk_widget_set_size_request(void *, int, int);
 void gtk_widget_set_app_paintable(void *, int);
@@ -199,6 +203,7 @@ local lock_turn = 0
 local function set_locked(yes)
     lock_turn = lock_turn + 1; locked = yes; wake_up()
     if yes and main_page and main_page.raw then main_page.raw.close() end
+    if main_page and main_page.on_lock then main_page.on_lock(yes) end
 end
 local function watch_lock()                 -- only waits. The shell around it ends the waiting program when the page is gone, however it went
     lock_watched = true
@@ -332,6 +337,10 @@ local function home_tapped()
     asking:main("Leave", leave)
     asking:show()
 end
+
+-- For a page that draws the house in a bar of its own, as Draw does: the drawing, or false, and what a tap on it does
+function ui.house() return house_shapes() end
+function ui.go_home() home_tapped() end
 
 function ui.clean(text)                      -- only whole UTF-8 characters: file names and web pages can hold anything
     local out, i = {}, 1
@@ -536,6 +545,32 @@ function painter:picture(path, x, y)        -- returns false when it cannot be s
         cairo.cairo_surface_mark_dirty(surface)
     end
     return true
+end
+-- Greys from memory: one byte a pixel, what the eye should see, `stride` bytes a line. The part w x h that begins at from_x, from_y goes to x, y. For a picture that changes while it shows,
+-- such as Draw's sheet: only what lies in the part of the page that is drawn now is turned round, when it has to be, and handed over.
+local turned_part, turned_size = nil, 0
+function painter:grey(data, stride, from_x, from_y, x, y, w, h)
+    if self.rehearsal or not self.widget then return end
+    local area, item = self.area, self.item
+    local left, top = math.max(x, math.ceil(area.x), math.ceil(item.x)), math.max(y, math.ceil(area.y), math.ceil(item.y))
+    local right = math.min(x + w, math.floor(area.x + area.width), math.floor(item.x + item.w))
+    local bottom = math.min(y + h, math.floor(area.y + area.height), math.floor(item.y + item.h))
+    if left >= right or top >= bottom then return end
+    local wide, high = right - left, bottom - top
+    local from = ffi.cast("const uint8_t *", data) + (from_y + top - y) * stride + from_x + left - x
+    if negative() then
+        local line = math.ceil(wide / 4) * 4
+        if turned_size < line * high then turned_part, turned_size = ffi.new("int32_t[?]", line * high / 4), line * high end
+        for row = 0, high - 1 do ffi.copy(ffi.cast("uint8_t *", turned_part) + row * line, from + row * stride, wide) end
+        for n = 0, line * high / 4 - 1 do turned_part[n] = bit.bnot(turned_part[n]) end
+        from, stride = ffi.cast("const uint8_t *", turned_part), line
+    end
+    local surface = cairo.cairo_get_target(self.cr)
+    cairo.cairo_surface_flush(surface)
+    local gc = gdk.gdk_gc_new(self.target)
+    gdk.gdk_draw_gray_image(self.target, gc, left, top, wide, high, 0, ffi.cast("const char *", from), stride)
+    gobject.g_object_unref(gc)
+    cairo.cairo_surface_mark_dirty(surface)
 end
 function painter:icon(shapes, x, y, size, edge)         -- shapes from lib/icons.lua. edge: a role, for a thin line around it, as for text
     local cr, field = self.cr, shapes.field or 120
@@ -890,6 +925,18 @@ function window:drop(item)                  -- takes a part off the page, and dr
     for n, i in ipairs(self.items) do if i == item then table.remove(self.items, n); hook("placed", self); return self:redraw(i.x, i.y, i.w, i.h) end end
 end
 function window:out() out_now() end
+-- Another title while the page is open. full: the whole screen, without Amazon's status bar. If the window manager does not follow, the page keeps its size
+function window:rename(name, full)
+    self.name = name
+    if not self.widget then return end
+    gtk.gtk_window_set_title(self.widget, name)
+    if full then gtk.gtk_window_fullscreen(self.widget) else gtk.gtk_window_unfullscreen(self.widget) end
+end
+function ui.finger()                        -- about the event that is handled now: its time in milliseconds, and whether a second finger is down
+    local state = ffi.new("int[1]")
+    gtk.gtk_get_current_event_state(state)
+    return gtk.gtk_get_current_event_time(), bit.band(state[0], 512) ~= 0
+end
 function window:has(item) for _, i in ipairs(self.items) do if i == item then return true end end; return false end
 
 function window:origin()                    -- where the window is on the screen

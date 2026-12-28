@@ -8,6 +8,7 @@ needs_koreader
 for part in home files browser dashboard commands; do        # they share files, so all of them get the same version
     if [ "$part" = home ] || installed "$part"; then install_part "$part"; fi
 done
+for app in $(all_apps); do if installed "$app"; then install_part "$app"; fi; done
 old_items update
 
 conf="$DRIVE/inktop/settings.conf"

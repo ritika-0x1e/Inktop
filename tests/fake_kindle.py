@@ -191,6 +191,16 @@ def serve(answer, name):                        # a small web server that our pr
 
 def install():                                  # all of Inktop, or only the files in the list of the part ONLY
     shutil.copytree(ROOT + "/kindle/inktop", IK)
+    for name in sorted(os.listdir(ROOT + "/apps")):         # the owner's own apps, as laptop/install-app.sh does
+        own = next((d for d in (ROOT + "/apps/" + name, ROOT + "/apps/" + name + "/kindle") if os.path.isfile(d + "/parts.txt")), None)
+        if own:
+            os.makedirs(IK + "/" + name)
+            for f in read(own + "/parts.txt").split():
+                if f.startswith("inktop/" + name + "/"):
+                    os.makedirs(os.path.dirname(US + "/" + f), exist_ok=True)
+                    shutil.copy(own + f[len("inktop/" + name):], US + "/" + f)
+            shutil.copy(own + "/" + name + ".app", IK + "/apps/")
+            shutil.copy(own + "/parts.txt", IK + "/parts/" + name + ".txt")
     if ONLY:
         keep = read(IK + "/parts/" + ONLY + ".txt").split("\n") + ["inktop/connect.sh"] + ["inktop/ui/" + f for f in os.listdir(IK + "/ui")]     # and Remote
         for folder, _, names in os.walk(IK):
@@ -217,7 +227,7 @@ def setup(parts=True):
     os.makedirs(US + "/koreader", exist_ok=True)
     shutil.copy(LUA, US + "/koreader/luajit")
     stub("lipc-wait-event", 'exec tail ---disable-inotify -n 0 -s 0.05 -f "%s/ev.${4#com.lab126.}"' % T)
-    stub("lipc-get-prop", 'cat "%s/prop.$2" 2>/dev/null' % T)
+    stub("lipc-get-prop", '[ "$1" = -s ] && shift; cat "%s/prop.$2" 2>/dev/null' % T)
     stub("lipc-set-prop", 'echo "$*" >> "%s/set"' % T)
     stub("iwgetid", "echo Test network")
     for s in ("appmgrd", "powerd", "volumd", "winmgr"):

@@ -5,6 +5,13 @@ Written by Claude Code. Newest first. Say what was tested on the Kindle and what
 ## For the docs
 Corrections for the planning chat to make in the other docs. Remove a line once it is done.
 
+- **Draw, and Date | Folder in the Gallery, 2026-12-28.** Built, on the laptop only. What the other docs do not say yet:
+  - plan.md, README.md: Draw is built on the laptop. files.md: "To build: Date or Folder" is built. fixes.md: the open points for the Draw build are done.
+  - draw.md: the page Open has Previous and Next when there are more drawings than fit. Questions (Delete, paper in the picture, leaving when nothing can be saved) stand in a box in the look of the others; the design has none.
+    Drawing without a pause is saved after 5 seconds at the latest, not only a moment after lifting.
+  - files.md: `lib/places.lua` also writes in `inktop/drawings/`, by `places.drawing`. The small pictures come from `lib/thumbs.lua`, which was `gallery/thumbs.lua`.
+  - ui.md: `painter:grey`, `ui.house`, `ui.go_home`, `ui.finger`, `window:rename` and `on_lock`.
+  - credits.md: Draw brings 13 more icons, all in `docs/design/icons`.
 - **Hotfix, the power button while Remote is on, 2026-12-28.** Built, on the laptop only.
   - connect.md: "The Kindle stays awake while Remote is on" now works through the idle timer, and locking turns Remote off. `preventScreenSaver` is not restored to its
     earlier value any more, it is always 0 afterwards.
@@ -78,6 +85,65 @@ Corrections for the planning chat to make in the other docs. Remove a line once 
 - device.md: the network driver is started by `volumd` with `modprobe g_ether`. The firewall already lets everything in over `usb0`.
 
 ## 2026-12-28
+### Draw: fixes before it goes on the Kindle
+On the laptop only. **Nothing here was on the Kindle.**
+
+- **Leaving when the strokes cannot be saved:** the house and Close ask "Not saved", with Try again, Stay and Leave anyway. Before, those strokes were lost without a word. When the Kindle itself ends Draw, nobody can be asked: then it only tries to save.
+- **Move at 100 %, then Full canvas:** the sheet goes back inside its limits. `sheet.lua` reads nothing outside the picture, wherever the sheet stands.
+- **Version 0.3.** `install-app.sh` refuses a home with another number and names `install-home.sh`. Before, the number was still 0.2, so an old home was taken for the right one.
+- **A Save that failed** says "Not saved" until a Save works, or another drawing is opened. That holds also when only the strokes are saved later by themselves.
+- **Touch:** the parts of a choice row take a touch over 68 px instead of 58. They look the same. A tap on the bar takes a passing message away.
+- **The home test that failed now and then: the test was at fault,** in two places. The home refreshes once and at the right time.
+  - "moving again at once": the refresh comes 0.6 s after the last drawing, and the test's finger came after 0.6 s as well. When the finger was first, the home rightly waited until that move had ended.
+    Now the test waits for the refresh itself. The other order, the finger first, has a check of its own: no refresh during the move, one after it.
+  - "and only once": when a new minute began just after the refresh, the clock was drawn, and the test wanted no drawing at all after it. In the runs looked at, that was at 17:44:00. Now the test's clock stands still.
+
+**Tests:** new parts `leaving` and `canvas` in `tests/test-draw-app.py`, and a check of the version in `tests/test-install.sh`. Each was seen to fail without its fix. Part `refresh` of `tests/test-home.py` passed 12 times of 12.
+The full run, once, four at a time: 2733 checks passed and 12 failed. No code of the Kindle was changed after it, only `tests/test-draw-app.py`.
+- **1 came from this work:** "it starts with an empty Undo" compared pictures with the message in them, and a tap on the bar now takes that message away. The check leaves it out now.
+- **11 passed when repeated:** 6 of Draw (Undo, Shapes with Shade, zoom), 2 in `test-draw.py`, "Next leads to Loading" twice in `test-home-button.py`, and "with a name that the Gallery shows" in `test-home.py`.
+  Another program kept the laptop busy, which is the likely reason. It is not proven: Draw's tests also passed twice side by side. Draw's test now waits as long as Draw still has something to do.
+- After that, all of `tests/test-draw-app.py` passed three times, 268 checks each.
+
+**Commit message:** `Draw: ask before strokes are lost, and fixes before the first try on the Kindle; version 0.3`
+
+### Draw, the Gallery by folder, and three small points
+Built from draw.md, files.md and "Open points for the Draw build" in fixes.md, on the laptop only. **Nothing here was on the Kindle.**
+
+- **Draw** is in `apps/draw/`. On the Kindle: `inktop/draw/`, the tile `inktop/apps/draw.app`, the list `inktop/parts/draw.txt`. Drawings, their settings and Recent are in `inktop/drawings/`, saved pictures in `pictures/Drawings`.
+- **Tools:** Pen, Marker, Shade, Shapes, Fill, two erasers, 16 greys, Recent, Undo and Redo, zoom with Move, paper, mirror, Trace, Full canvas, Save, Clear, New, Open, Copy.
+- **A drawing is a list of strokes** that only grows. A line that was cut off by a crash is skipped, and the rest opens.
+- **The sheet** is plain grey bytes. Only the changed rectangle is copied to the window, turned round first in dark mode.
+- **Zoom** shows an enlarged picture at once and draws the strokes sharp afterwards, in short pieces. One can draw meanwhile.
+- **The tile** starts at row 4, place 4. When another app is there, it takes the first free cell. No other tile moves.
+- **Installing:** `laptop/install-app.sh draw <drive>` and `uninstall-app.sh`, for every folder in `apps/` with a `parts.txt`. The home must be there first. Installing the home also updates installed apps.
+  An app with the name of a system part is refused. Uninstalling keeps drawings and pictures.
+- **Gallery:** Date | Folder. In Folder, the group with the newest picture comes first, and a picture in two folders is in both groups. In Date it is there once, as before. The choice is `gallery_view` in `settings.conf`.
+- **Small points:** `lipc-get-prop -s` in `connect.sh`, "Draw Test" in the list of old items, the comment on `TOUCH_DEVICE`.
+
+**Found on the way:** each new stroke put off saving, so someone who drew without a pause was never saved. Now 5 seconds is the longest, plus the stroke under the finger.
+
+**Tests:** new `tests/test-draw-app.py`; new parts for the Gallery's switch, Draw's tile and the installer. The sheet, greys and samples are compared pixel by pixel in light and dark.
+A sheet that is moved while zoomed is drawn again and may differ by 1 of 255 greys from before.
+`tests/run-all.sh` now runs five tests at a time, and `test-pages.py` by itself at the end. With all at once, the laptop was too busy and good tests failed.
+The last full run, four at a time: 2702 checks passed and 2 failed.
+- `test-home.py`, part `refresh`, "moving again at once": it failed now and then, also before this work: 4 of 12 runs on the last commit, 5 of 12 then. Solved since, see above.
+- `test-pages.py`, "a covered page uses no processor time", for Remote: 0.34 ms where 0.3 is allowed. Repeated three times by itself, every page used none, as on the last commit.
+
+**500 strokes, on the laptop:** file 358 KB; memory 21 to 22 MB with an empty sheet, 33 MB with the strokes, 47 MB zoomed in; opening about 1.8 s; Whole line 0.07 s, its Undo 0.02 s; sharp at 200 % after about 2.6 s.
+The Kindle is much slower, so these times say little about it.
+
+**Only the Kindle can show**
+- How a line feels under the finger, how much the screen flashes, and whether fast lines have gaps.
+- Time and memory with a full drawing, for opening, zoom and Fill above all.
+- Full canvas: whether Amazon's status bar really goes and comes back, and whether the edges take touches.
+- What stays behind as a shadow after Clear, zoom and closing a box, and whether the full refresh there is right.
+- Dark mode as the eye sees it: the sheet white, the greys true.
+- Locking while drawing, and a computer taking the drive while drawing.
+- The words in the Kindle's own font: the laptop has another one, so widths differ a little.
+
+**Commit message:** `Draw: the whole app, with its installer; Gallery by date or folder; three small points`
+
 ### Hotfix: the power button locks while Remote is on
 Seen on the Kindle: with Remote on, a short press did nothing, because Remote set `preventScreenSaver` to 1. Changed on the laptop only. **Nothing here was on the Kindle.**
 

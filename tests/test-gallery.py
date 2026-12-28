@@ -282,9 +282,41 @@ def part_message():                             # what was done stands below the
     def delete(name): menu_of(name); press("row|Delete", 0.7); wait(lambda: shows("no recycle"), 3); press("Delete", 0.7); wait(lambda: shows("message Deleted"), 5); wait(lambda: name not in photos(), 3)
     delete("a.png"); time.sleep(0.4); ok("the title stays, the message is below it", shows("head Gallery", 'message Deleted "a.png"') and ks.look().crop((0, BAR, 700, BAR + 86)).tobytes() == Image.frombytes("L", (1072, 96), empty).crop((0, 0, 700, 86)).tobytes()); fk.picture("message"); places = top(); drawn = len(read(T + "/trace.drawn").splitlines())
     ok("it goes by itself", wait(lambda: not shows("message "), 5)); time.sleep(0.4); areas = read(T + "/trace.drawn").splitlines()[drawn:]; ok("nothing jumps, and only its line is drawn: %s" % areas, top() == places and len(areas) == 1 and int(areas[0].split()[3]) <= 40)
-    delete("b.png"); x, y = where("head Gallery"); time.sleep(0.7); ks.tap(x, y + BAR); ok("or at the next tap, wherever it is", wait(lambda: not shows("message "), 1)); places = top(); press("Select", 0.7); wait(lambda: shows("message Tap pictures"), 3); touch("c.png"); ok("what is selected stands there as well, and nothing moves", wait(lambda: shows("message 1 selected", "head Gallery"), 3) and [l[1:4] for l in top() if "photo" not in l[1]] == [l[1:4] for l in places if "photo" not in l[1]]); time.sleep(4.5); ok("and stays", shows("message 1 selected")); press("Cancel", 0.6); ok("until it is over", wait(lambda: not shows("message "), 3)); press("Close", 0.8); p.wait(4)
+    delete("b.png"); x, y = where("head Gallery"); time.sleep(0.7); ks.tap(x, y + BAR); ok("or at the next tap, wherever it is", wait(lambda: not shows("message "), 1)); places, title = top(), ks.look().crop((0, BAR, 340, BAR + 96)).tobytes(); press("Select", 0.7); wait(lambda: shows("message Tap pictures"), 3); touch("c.png"); ok("what is selected stands there as well, and nothing moves", wait(lambda: shows("message 1 selected", "head Gallery"), 3) and [l[1:4] for l in top() if "photo" not in l[1] and "head G" not in l[1]] == [l[1:4] for l in places if not any(k in l[1] for k in ("photo", "show ", "head G"))] and ks.look().crop((0, BAR, 340, BAR + 96)).tobytes() == title); time.sleep(4.5); ok("and stays", shows("message 1 selected")); press("Cancel", 0.6); ok("until it is over", wait(lambda: not shows("message "), 3)); press("Close", 0.8); p.wait(4)
 
 
-parts = {"rotate": part_rotate, "message": part_message, "show": part_show, "work": part_work, "folders": part_folders, "many": part_many, "find": part_find, "answers": part_answers}
+def part_switch():                              # Date | Folder
+    tf.made("Trip"); tf.made("Photos"); n = iter(range(5, 250, 7)); one = lambda path, at: photo(US + "/" + path, at, colour=next(n))
+    long = "A folder with quite a long name for one line/and another long one inside it/and the last"
+    one("Pictures/top.png", NOW - 50 * 86400); one("Pictures/Drawings/pear.png", NOW - 100); one("Pictures/Drawings/old.png", NOW - 90 * 86400); one("Pictures/2025/Summer/sea.png", NOW - 3 * 86400)
+    one("Pictures/" + long + "/z.png", NOW - 200 * 86400); one("inktop/wallpapers/ridges.png", NOW - 100 * 86400); one("screenshot_1.png", NOW - 4 * 86400); one("Trip/t.png", NOW - 5 * 86400); one("Trip/deep/u.png", NOW - 6 * 86400); one("Photos/2024/p.png", NOW - 7 * 86400)
+    one("books/no.png", NOW); os.makedirs(US + "/Pictures/Empty")
+    shutil.copy(PICS + "/Drawings/pear.png", WALLS + "/pear.png"); os.utime(WALLS + "/pear.png", (NOW - 80, NOW - 80))        # a drawing that was set as wallpaper
+    settings("mine=kept\ngallery_folders=Trip|Photos/2024\nwallpaper=pear.png\n"); p = tf.start("gallery")
+    def pages_of(what):
+        while any(l[1] == "Previous" for l in trace()): press("Previous", 0.7); time.sleep(0.3)
+        seen = what()
+        while any(l[1] == "Next" for l in trace()): press("Next", 0.7); time.sleep(0.3); seen += what()
+        return seen
+    box = lambda key: next(l for l in trace() if l[1].startswith(key))
+    wait(lambda: photos(), 5); time.sleep(0.6); ok("a new Kindle starts with Date", shows("show Date on", "day Today") and conf("gallery_view") is None); by_date = pages_of(photos)
+    ok("in Date the same picture is there once", sorted(by_date) == sorted(["top.png", "pear.png", "old.png", "sea.png", "z.png", "ridges.png", "screenshot_1.png", "t.png", "u.png", "p.png"])); fk.picture("switch-date")
+    ok("the switch is as high as No wallpaper, to the left of it, and does not touch it", box("show Folder")[3] == box("No wallpaper")[3] and float(box("show Folder")[2]) + 64 <= float(box("No wallpaper")[2]) - 135 - 16 and float(box("show Date")[2]) - 64 > 340)
+    press("show Folder", 0.7); wait(lambda: shows("show Folder on"), 3); time.sleep(0.4); fk.picture("switch-folder"); ok("the choice is remembered, and the rest of the settings stays", conf("gallery_view") == "folder" and conf("mine") == "kept")
+    names = pages_of(days); want = ["Wallpapers", "Drawings", "2025 / Summer", "Screenshots", "Trip", "Trip / deep", "2024", "Pictures", long.replace("/", " / ")]
+    ok("one heading for each folder with pictures, the newest group first: %s" % names, names == want); fk.picture("switch-long")
+    seen = pages_of(photos); ok("a picture in two folders is shown in both, newest first in each: %s" % seen, seen == ["pear.png", "ridges.png", "pear.png", "old.png", "sea.png", "screenshot_1.png", "t.png", "u.png", "p.png", "top.png", "z.png"])
+    while any(l[1] == "Previous" for l in trace()): press("Previous", 0.7); time.sleep(0.3)
+    second = [l for l in trace() if l[1].startswith("photo|") and "/Drawings/pear.png" in l[1]][0]; settled(); ks.tap(int(float(second[2])), int(float(second[3])) + BAR)
+    at = lambda f: wait(lambda: shows("picture " + US + "/" + f), 4); ok("the one in Drawings opens", at("Pictures/Drawings/pear.png")); press("Next", 0.7); ok("Next stays in the group", at("Pictures/Drawings/old.png")); press("Next", 0.7); ok("then goes on into the next one", at("Pictures/2025/Summer/sea.png")); stroke(1); ok("and so does a swipe back", at("Pictures/Drawings/old.png")); press("Previous", 0.7); press("Previous", 0.9); ok("and Previous", at("inktop/wallpapers/ridges.png")); press("Back", 0.7)
+    wait(lambda: photos(), 3); time.sleep(0.4); press("Select", 0.7); ok("while selecting there is no switch", wait(lambda: shows("Tap pictures"), 3) and not shows("show Date")); press("Cancel", 0.7); wait(lambda: shows("show Date"), 3)
+    second = [l for l in trace() if l[1].startswith("photo|") and "/Drawings/pear.png" in l[1]][0]; settled(); ks.tap(int(float(second[2])), int(float(second[3])) + BAR); at("Pictures/Drawings/pear.png"); press("Menu", 0.7); press("row|Delete", 0.7)
+    ok("Delete says that there is another copy", wait(lambda: shows("There is 1 more copy of this picture", "Kindle / Pictures / Drawings"), 3)); press("Delete", 0.7); ok("and takes only this one", wait(lambda: not os.path.exists(PICS + "/Drawings/pear.png") and shows("message Deleted"), 5) and os.path.exists(WALLS + "/pear.png")); press("Close", 0.8); p.wait(4)
+    p = tf.start("gallery"); ok("after a restart it is Folder again", wait(lambda: shows("show Folder on", "day Wallpapers", "day 2025 / Summer"), 5)); time.sleep(0.6); press("show Date", 0.7); ok("and Date is as before", wait(lambda: shows("show Date on", "day Today"), 3) and conf("gallery_view") == "date"); press("Close", 0.8); p.wait(4)
+    for d in (PICS, WALLS, US + "/Trip", US + "/Photos"): shutil.rmtree(d)
+    os.remove(US + "/screenshot_1.png"); p = tf.start("gallery"); ok("without pictures there is no switch", wait(lambda: shows("There are no pictures yet"), 5) and not shows("show Date")); press("Close", 0.8); p.wait(4)
+
+
+parts = {"switch": part_switch, "rotate": part_rotate, "message": part_message, "show": part_show, "work": part_work, "folders": part_folders, "many": part_many, "find": part_find, "answers": part_answers}
 if __name__ == "__main__":
     run_parts(parts)

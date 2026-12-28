@@ -1,5 +1,6 @@
 # Shared by the install and uninstall scripts of the home, Files and the rest. Not a program of its own.
-# Each part has a list of its files in kindle/inktop/parts/. The list goes to the Kindle too, so that uninstalling removes exactly
+# Each part has a list of its files in kindle/inktop/parts/. An app or game of the owner's has it in its own folder: apps/<name>/parts.txt, or apps/<name>/kindle/parts.txt
+# when it also has a part for a phone. Such an app needs nothing here: it is found by its folder. The list goes to the Kindle too, so that uninstalling removes exactly
 # what was installed, and a file that two parts share stays until the last of them is gone.
 # ${DRIVE:?} stops the script if the drive is not known, so nothing can ever be removed from the laptop itself.
 REPO="$(cd "$(dirname "$0")/.." && pwd)" || exit 1
@@ -13,14 +14,14 @@ check_drive() {
     [ -n "$DRIVE" ] && [ -d "$DRIVE/documents" ] && [ -d "$DRIVE/system" ] || stop "$USAGE"
 }
 needs_koreader() { [ -f "${DRIVE:?}/koreader/luajit" ] || stop "KOReader is not on this Kindle. Inktop uses its Lua to draw. Nothing was copied."; }
-needs_home() {  # of the same version: the parts share files with it
+needs_home() {  # of the same version: the parts share files with it. So a change in a shared file needs a new number in kindle/inktop/version
     [ -f "${DRIVE:?}/inktop/parts/home.txt" ] || stop "Install the home first: laptop/install-home.sh. Nothing was copied."
     cmp -s "$REPO/kindle/inktop/version" "$DRIVE/inktop/version" || stop "The home on this Kindle is another version. Update it first: laptop/install-home.sh. Nothing was copied."
 }
 installed() { [ -f "${DRIVE:?}/inktop/parts/$1.txt" ]; }
 
 old_items() {  # library items of earlier versions and of our checks. Only files that say they are ours
-    for item in "Inktop Takeover" "Kindle Check" "Remote Check" "Window Test" "Dark Mode Test" "Typing Test" "Full Refresh Test"; do
+    for item in "Inktop Takeover" "Kindle Check" "Remote Check" "Window Test" "Dark Mode Test" "Typing Test" "Full Refresh Test" "Draw Test"; do
         case "$1" in update) [ "$item" = "Inktop Takeover" ] || continue ;; esac        # an update leaves a check that is in use
         f="${DRIVE:?}/documents/$item.sh"
         if [ -f "$f" ] && grep -qx "# Author: inktop" "$f"; then rm -f "$f" || stop "Could not remove $item."; fi
@@ -30,8 +31,27 @@ old_items() {  # library items of earlier versions and of our checks. Only files
     return 0
 }
 
-source_of() {  # the icons are kept once, in docs/design/icons
-    case "$1" in inktop/icons/*) echo "$REPO/docs/design/icons/${1##*/}" ;; *) echo "$REPO/kindle/$1" ;; esac
+app_folder() {  # app_folder <name>: where the app of this name is kept in the repository. Fails when there is none, or no list of its files yet
+    case "$1" in ""|*[!a-z0-9-]*) return 1 ;; esac
+    for folder in "$REPO/apps/$1" "$REPO/apps/$1/kindle"; do [ -f "$folder/parts.txt" ] && { echo "$folder"; return 0; }; done
+    return 1
+}
+all_apps() {  # their names, one on each line
+    for folder in "$REPO"/apps/*/; do name="${folder%/}"; name="${name##*/}"; app_folder "$name" > /dev/null && echo "$name"; done
+    return 0
+}
+check_app() {  # an app with the name of a system part would take that part's files
+    { [ -e "$REPO/kindle/inktop/$1" ] || [ -f "$REPO/kindle/inktop/parts/$1.txt" ] || [ -f "$REPO/kindle/inktop/apps/$1.app" ]; } && stop "The app $1 has the name of a part of Inktop. Give its folder in apps/ another name. Nothing was copied."
+    return 0
+}
+source_of() {  # the icons are kept once, in docs/design/icons; the files of an app in its own folder
+    case "$1" in
+        inktop/icons/*) echo "$REPO/docs/design/icons/${1##*/}"; return ;;
+        inktop/apps/*.app) name="${1##*/}"; name="${name%.app}"; rest="$name.app" ;;
+        inktop/*/*) rest="${1#inktop/}"; name="${rest%%/*}"; rest="${rest#*/}" ;;
+        *) name="" ;;
+    esac
+    if own="$(app_folder "$name")"; then echo "$own/$rest"; else echo "$REPO/kindle/$1"; fi
 }
 
 ours() {  # is this a plain name of a file below inktop/ or documents/? A list on the drive could have been changed
@@ -58,7 +78,7 @@ remove_file() {  # one file, and the folders that are empty then
 }
 
 install_part() {
-    new="$REPO/kindle/inktop/parts/$1.txt"
+    if own="$(app_folder "$1")"; then check_app "$1"; new="$own/parts.txt"; else new="$REPO/kindle/inktop/parts/$1.txt"; fi
     while IFS= read -r f; do [ -f "$(source_of "$f")" ] || stop "This copy of Inktop is not complete: $f is missing. Nothing was copied."; done < "$new" || exit 1
     old="${DRIVE:?}/inktop/parts/$1.txt"
     if [ -f "$old" ]; then                  # an update: what this version no longer has goes

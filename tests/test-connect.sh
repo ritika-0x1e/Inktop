@@ -37,7 +37,7 @@ trap 'exit 1' TERM
 
 stub() { printf '#!/bin/sh\nulimit -S -f unlimited\n%s\n' "$2" > "$B/$1"; chmod +x "$B/$1"; }
 stub eips 'case "$1" in -i) echo "    xres:   $(cat "$T/xres")   yres:   1448" ;; *) echo "$*" >> "$T/painted" ;; esac'
-stub lipc-get-prop 'case "$2" in driveModeState) cat "$T/drive" ;; useUsbForNetwork) cat "$T/usbnet" ;; state) powerd state ;; *) cat "$T/awake" ;; esac 2>/dev/null'
+stub lipc-get-prop '[ "$1" = -s ] && shift; case "$2" in driveModeState) cat "$T/drive" ;; useUsbForNetwork) cat "$T/usbnet" ;; state) powerd state ;; *) cat "$T/awake" ;; esac 2>/dev/null'
 # Amazon's power service: locks after a press, or after $T/sleepy seconds without a touch. preventScreenSaver=1 blocks both.
 stub powerd 'now="$(cut -d. -f1 /proc/uptime)"
 free() { [ "$(cat "$T/awake")" != 1 ]; }

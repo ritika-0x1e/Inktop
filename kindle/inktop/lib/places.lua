@@ -4,12 +4,18 @@
 --   books, documents, pictures and Wallpapers, with what is in them, but not these folders themselves
 --   screenshot*.png at the top of the drive: moved or deleted
 --   folders made at the top with New folder in Files. Their names are kept in inktop/state/made-folders, which updates leave alone
+--   inktop/drawings: the drawings of Draw, its settings and small pictures, through places.drawing alone
 -- In documents some things are protected: scripts, which are the programs in the library, dictionaries, reading data (.sdr) and Amazon's folder.
 local ffi = require("ffi")
 local kindle, fs = require("kindle"), require("fs")
 ffi.cdef[[
 char *g_compute_checksum_for_string(int, const char *, ssize_t);
 void g_free(void *);
+int open(const char *, int, ...);
+int close(int);
+ssize_t write(int, const void *, size_t);
+long lseek(int, long, int);
+int ftruncate(int, long);
 ]]
 local glib = ffi.load("libglib-2.0.so.0")
 local places = { WALLPAPERS = kindle.home .. "/wallpapers", LIST = kindle.home .. "/state/made-folders" }
@@ -152,7 +158,7 @@ local INSIDE = "There is something in this folder that belongs to a program or a
 
 -- The one function -------------------------------------------------------------------------------------------------------------------------
 -- o.what: "make" (o.to), "move" (o.from, o.to; also for a new name), "copy" (o.from, o.to; o.times keeps the time), "delete" (o.paths),
--- "put" (o.from, a finished file in /tmp; o.to; o.like, whose time it gets)
+-- "put" (o.from, a finished file in /tmp; o.to; o.like, whose time it gets; o.over = { size, time }: replaces the file at o.to, but only if it still is exactly this one)
 local function target(o)                    -- why nothing can be put at o.to, or nil
     local folder, name = split(o.to)
     local before = o.from and select(2, split(o.from))
@@ -169,7 +175,9 @@ local function target(o)                    -- why nothing can be put at o.to, o
         local why = places.closed(folder) or places.why(o.to)
         if why then return why end
     end
-    if fs.look(o.to) and not (o.what == "move" and o.to:lower() == o.from:lower()) then return "There is already something with this name." end
+    local there = fs.look(o.to)
+    if there and o.what == "put" and o.over and there.type == "file" and there.size == o.over.size and there.time == o.over.time then return nil end
+    if there and not (o.what == "move" and o.to:lower() == o.from:lower()) then return "There is already something with this name." end
 end
 function places.refuses(o)                  -- why this cannot be done now, or nil
     if kindle.drive_taken() then return "A computer has the Kindle's drive. Eject it there, then try again." end
@@ -255,5 +263,34 @@ function places.save(from, to)              -- true, or false and why not
     if kindle.write(to, kindle.read(from) or "") then return true end
     os.remove(to .. ".new")
     return false, "It could not be saved. Is the drive full?"
+end
+
+-- Draw's own folder. Its files are written while the finger rests, so this does not start a program. A list in the installer never names them ---------------------------
+places.DRAWINGS = kindle.home .. "/drawings"
+local FULL = "The drive is full."
+-- how: "add" (text at the end: all of it or nothing), "write" (the whole file), "delete". Returns true, or false and why not
+function places.drawing(how, name, text)
+    if kindle.drive_taken() then return false, "A computer has the drive." end
+    if not name:find("^%w[%w ._-]*$") or name:find("..", 1, true) then return false, places.PROTECTED end
+    local path = places.DRAWINGS .. "/" .. name
+    if how == "delete" then os.remove(path); return not fs.look(path), "It could not be deleted." end
+    if not fs.look(places.DRAWINGS) then os.execute("mkdir -p " .. kindle.quote(places.DRAWINGS)) end
+    if not fs.allowed(path) then return false, places.PROTECTED end
+    if how == "write" then
+        if kindle.write(path, text) then return true end
+        os.remove(path .. ".new")
+        return false, FULL
+    end
+    local fd = ffi.C.open(path, 0x80441, ffi.cast("int", 420))          -- to write at the end, made when it is not there; programs started later do not get it
+    if fd < 0 then return false, FULL end
+    local before, done = ffi.C.lseek(fd, 0, 2), 0
+    while done < #text do
+        local n = tonumber(ffi.C.write(fd, ffi.cast("const char *", text) + done, #text - done))
+        if n <= 0 then break end
+        done = done + n
+    end
+    if done < #text then ffi.C.ftruncate(fd, before) end
+    local closed = ffi.C.close(fd) == 0
+    return done == #text and closed, FULL
 end
 return places

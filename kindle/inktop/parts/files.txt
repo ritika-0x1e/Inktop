@@ -6,7 +6,7 @@ inktop/gallery/gallery.lua
 inktop/gallery/photo-page.lua
 inktop/gallery/folder-page.lua
 inktop/gallery/find-page.lua
-inktop/gallery/thumbs.lua
+inktop/lib/thumbs.lua
 inktop/gallery/scan.lua
 inktop/gallery/rotate.lua
 inktop/actions/builtin/set-wallpaper.sh

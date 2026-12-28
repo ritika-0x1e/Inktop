@@ -39,8 +39,9 @@ The last four are planned, not built. The order is in [docs/plan.md](docs/plan.m
 ## Custom apps
 Apps are optional. Inktop works without them, and you add only the ones you want.
 
-Each app is a folder of its own in [apps](apps), with its code, its tile and `parts.txt`, the list of what goes to the Kindle. One pair of scripts installs, updates and removes any of them, so a new app needs no new installer. What you made with an app stays when you remove it. With `K` set as in [Install](#install):
+Each app is a folder of its own in [apps](apps), with its code, its tile and `parts.txt`, the list of what goes to the Kindle. One pair of scripts installs, updates and removes any of them, so a new app needs no new installer. What you made with an app stays when you remove it. Install or update the home first, also after a `git pull`, because the apps use its files: `install-app.sh` refuses when the home on the Kindle is another version. With `K` set as in [Install](#install):
 ```bash
+./laptop/install-home.sh "$K"
 ./laptop/install-app.sh <name> "$K"
 ./laptop/uninstall-app.sh <name> "$K"
 ```

@@ -173,7 +173,7 @@ close_firewall() {
 prevent() { lipc-get-prop com.lab126.powerd preventScreenSaver 2>> "$LOG"; }
 set_prevent() { lipc-set-prop -i com.lab126.powerd preventScreenSaver "$1" >> "$LOG" 2>&1 && [ "$(prevent)" = "$1" ]; }
 restart_timer() { lipc-set-prop -i com.lab126.powerd touchScreenSaverTimeout 1 >> "$LOG" 2>&1; }
-is_locked() { case "$(lipc-get-prop com.lab126.powerd state 2>/dev/null)" in *creenSaver* | *uspend*) return 0 ;; esac; return 1; }
+is_locked() { case "$(lipc-get-prop -s com.lab126.powerd state 2>/dev/null)" in *creenSaver* | *uspend*) return 0 ;; esac; return 1; }
 
 hold_awake() {  # the second choice: the power button does nothing meanwhile, and the page says so
     touch "$RUN/button-off" && set_prevent 1 && return 0

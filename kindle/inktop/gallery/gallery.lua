@@ -17,7 +17,9 @@ win.name = "L:A_N:application_PC:T_ID:org.inktop.gallery"
 win.holds, win.buffered, win.flat = true, true, true
 local view, grid
 local message = require("message")(ui, win)
-local all, by_path, loaded = {}, {}, false              -- newest first
+local all, by_path, loaded = {}, {}, false              -- newest first. all: as the view Date shows them, the same picture once
+local every, order = {}, nil                            -- every: with all copies, for the view Folder. order: the pictures in the order of the present view
+local by_folder = kindle.settings().gallery_view == "folder"
 local marked, page = nil, 1                  -- marked: path -> true while selecting
 local wallpaper                                         -- the path of the present one
 local glass = require("glass")(ui, win, true)
@@ -41,13 +43,15 @@ local function taken() if kindle.drive_taken() then small:stop(); show(away); re
 -- Finding them -------------------------------------------------------------------------------------------------------------------
 local pages                                             -- worked out again when the list or the size of the page changes
 local function read_list()
-    all, by_path, pages = {}, {}, nil
-    for time, copies, size, changed, path in (kindle.read(LIST) or ""):gmatch("(%d+)\t(%d+)\t%S+\t(%d+)\t(%d+)\t([^\n]+)\n") do
-        local p = { path = path, copies = tonumber(copies), name = path:match("[^/]*$"), time = tonumber(time), size = tonumber(size), changed = tonumber(changed) }
+    all, every, by_path, pages, order = {}, {}, {}, nil, nil
+    for time, copies, sum, size, changed, path in (kindle.read(LIST) or ""):gmatch("(%d+)\t(%-?%d+)\t(%S+)\t(%d+)\t(%d+)\t([^\n]+)\n") do
+        local p = { path = path, same = copies ~= "0" and sum ~= "-" and size .. " " .. sum or nil, name = path:match("[^/]*$"), time = tonumber(time), size = tonumber(size), changed = tonumber(changed) }
         p.day = os.date("%Y-%m-%d", p.time)
-        all[#all + 1] = p; by_path[path] = p
+        every[#every + 1] = p; by_path[path] = p
+        if copies ~= "-1" then all[#all + 1] = p end
     end
-    table.sort(all, function(a, b) if a.time ~= b.time then return a.time > b.time end; return a.path < b.path end)
+    local function newer(a, b) if a.time ~= b.time then return a.time > b.time end; return a.path < b.path end
+    table.sort(all, newer); table.sort(every, newer)
     wallpaper = paper.file(kindle.settings())
 end
 local scanning
@@ -187,7 +191,10 @@ local function delete(photos)
         if why then return problem("Delete", (#photos > 1 and p.name .. ": " or "") .. why, function() show(before) end) end
     end
     local back, is, copies = view, false, 0
-    for _, p in ipairs(photos) do is = is or p.path == wallpaper; copies = copies + p.copies end
+    for _, p in ipairs(photos) do is = is or p.path == wallpaper; end
+    local going, counted_too = {}, {}
+    for _, p in ipairs(photos) do going[p.path] = true; if p.same then counted_too[p.same] = true end end
+    for _, p in ipairs(every) do if p.same and counted_too[p.same] and not going[p.path] then copies = copies + 1 end end
     local what = #photos == 1 and '"' .. photos[1].name .. '"' or counted(#photos)
     show(screens.confirm(ui, { title = "Delete " .. what .. "?", icon = ICON, text = "There is no recycle bin: this cannot be undone."
         .. (is and (#photos == 1 and " It is the wallpaper. The home then gets a plain page." or " One of them is the wallpaper. The home then gets a plain page.") or "")
@@ -237,22 +244,49 @@ local function day_words(p)
     local d = os.date("*t", p.time)
     return d.day .. " " .. MONTHS[d.month] .. " " .. d.year
 end
+-- The view Folder: one group for each folder, the one with the newest picture first
+local function folder_words(folder)
+    if folder == fs.root then return "Screenshots" end
+    local function below(top) return folder:sub(1, #top + 1) == top .. "/" and folder:sub(#top + 2):gsub("/", " / ") or nil end
+    if folder == folders.WALLPAPERS then return "Wallpapers" end
+    if below(folders.WALLPAPERS) then return "Wallpapers / " .. below(folders.WALLPAPERS) end
+    local first = folder:match("^" .. fs.root:gsub("%p", "%%%0") .. "/([^/]+)")
+    if first and first:lower() == "pictures" then return below(fs.root .. "/" .. first) or "Pictures" end
+    local top                               -- the added folder that it is in, the nearest one
+    for _, a in ipairs(folders.added(kindle.settings())) do if (folder == a.path or below(a.path)) and #a.path > #(top or "") then top = a.path end end
+    if not top then return fs.title(folder) end
+    return top:match("[^/]*$") .. (below(top) and " / " .. below(top) or "")
+end
+local function set_order()                  -- each picture gets the heading it stands under
+    order = all
+    if not by_folder then for _, p in ipairs(all) do p.group, p.heading = p.day, day_words(p) end; return end
+    local groups, words = {}, {}
+    for _, p in ipairs(every) do            -- they are sorted, so the first one in a folder is its newest
+        local folder = p.path:match("^(.*)/")
+        if not words[folder] then words[folder] = { folder_words(folder) }; groups[#groups + 1] = words[folder] end
+        p.group, p.heading = folder, words[folder][1]
+        table.insert(words[folder], p)
+    end
+    order = {}
+    for _, g in ipairs(groups) do for n = 2, #g do order[#order + 1] = g[n] end end
+end
 local function lay_out(width, height)        -- pages of things with a place: a heading or a picture
     TODAY, YESTERDAY = os.date("%Y-%m-%d"), os.date("%Y-%m-%d", os.time() - 86400)
+    set_order()
     local side = math.floor((width - px(112) - (ACROSS - 1) * px(GAP)) / ACROSS)
     local top, line = px(ui.style.head) + px(3) + px(4), px(16)
     local function fill(bottom)
         local out, y, n = {}, nil, 1
-        while n <= #all do
-            local day, first = all[n].day, true
-            while n <= #all and all[n].day == day do
+        while n <= #order do
+            local group, first = order[n].group, true
+            while n <= #order and order[n].group == group do
                 local needed = (first and px(HEADING) or 0) + side
                 if not y or y + needed > bottom then out[#out + 1] = { first = n }; y, first = top, true end
                 local on = out[#out]
-                if first then on[#on + 1] = { heading = day_words(all[n]), y = y }; y = y + px(HEADING); first = false end
+                if first then on[#on + 1] = { heading = order[n].heading, y = y }; y = y + px(HEADING); first = false end
                 for column = 0, ACROSS - 1 do
-                    if n <= #all and all[n].day == day then
-                        on[#on + 1] = { photo = all[n], x = px(56) + column * (side + px(GAP)), y = y }
+                    if n <= #order and order[n].group == group then
+                        on[#on + 1] = { photo = order[n], x = px(56) + column * (side + px(GAP)), y = y }
                         n = n + 1
                     end
                 end
@@ -270,7 +304,7 @@ end
 local taps, holds = {}, {}
 local function open_one(path)
     message.say(nil)
-    one = photo_page(ui, win, { all = function() return all end, path = path, change = change, menu = menu, back = function(at)
+    one = photo_page(ui, win, { all = function() return order or all end, path = path, change = change, menu = menu, back = function(at)
         for n, p in ipairs(pages or {}) do if at and p.first <= at then page = n end end
         open_grid()
     end })
@@ -287,7 +321,7 @@ local function hold_of(path)
     holds[path] = holds[path] or function() if not marked then message.say(nil); marked = { [path] = true }; change() end end
     return holds[path]
 end
-local function chosen() local out = {}; for _, p in ipairs(all) do if marked[p.path] then out[#out + 1] = p end end; return out end
+local function chosen() local out = {}; for _, p in ipairs(order or all) do if marked[p.path] then out[#out + 1] = p end end; return out end
 local function on() page = page + 1; change() end
 local function back() page = page - 1; change() end
 local function select() message.say(nil); marked = {}; change() end
@@ -317,11 +351,32 @@ local function folder_menu()
         w:button("Back", function() open_grid() end)
     end })
 end
+local function show_by(folder) return function()
+    if by_folder == folder then return end
+    message.say(nil)
+    by_folder, pages, page = folder, nil, 1
+    if not kindle.drive_taken() then kindle.set("gallery_view", folder and "folder" or "date") end
+    change()
+end end
+local by_date, by_name = show_by(false), show_by(true)
+local SWITCH = 256
+local function switch(w, right)             -- Date | Folder, as high as the button beside it and in the same look
+    local y, h, half = px(list.HEAD_BUTTON.y), px(list.HEAD_BUTTON.h), px(SWITCH / 2)
+    local x = right - 2 * half
+    for n, part in ipairs({ { "Date", by_date, not by_folder }, { "Folder", by_name, by_folder } }) do
+        w:put({ x = x + (n - 1) * half, y = y, w = half, h = h, fn = part[2], key = "show " .. part[1] .. (part[3] and " on" or ""), paint = function(p, i)
+            p:box(x, y, 2 * half, h, { fill = "page", border = "border", corner = px(18) })          -- each part draws its half of the same box
+            if part[3] then p:box(i.x + px(7), y + px(7), half - px(14), h - px(14), { fill = "text", corner = px(12) }) end
+            p:text({ label = part[1], size = 30, bold = part[3], role = part[3] and "page" or "text", align = "center", x = i.x, y = i.y, w = i.w, h = i.h })
+        end })
+    end
+end
 grid = { where = function() return page end, busy = function() return small.job ~= nil end, swipe = function(way) if pages and pages[page + way] then page = page + way; change() end end, compose = function(w, width, height)
     if not pages or pages.width ~= width or pages.height ~= height then pages = lay_out(width, height) end
     local n = marked and #chosen() or 0
     message.rest = marked and (n == 0 and "Tap pictures to select them" or n .. " selected") or nil
-    local top = list.head(ui, w, "Gallery", width, ICON, not marked and wallpaper and px(290), message)
+    local top = list.head(ui, w, "Gallery", width, ICON, not marked and (wallpaper and px(290) or 0) + (#all > 0 and px(SWITCH + 20) or 0), message)
+    if not marked and #all > 0 then switch(w, list.right(ui, w, width) - (wallpaper and px(290) or 0)) end
     if not marked and wallpaper then
         w:put({ x = list.right(ui, w, width) - px(270), y = px(list.HEAD_BUTTON.y), w = px(270), h = px(list.HEAD_BUTTON.h), fn = no_wallpaper, key = "No wallpaper", paint = function(p, i)
             p:box(i.x, i.y, i.w, i.h, { fill = "page", border = "border", corner = px(18) })
@@ -337,7 +392,7 @@ grid = { where = function() return page end, busy = function() return small.job 
     for _, i in ipairs(pages[page]) do
         if i.heading then
             w:put({ x = px(56), y = i.y, w = width - px(112), h = px(HEADING), key = "day " .. i.heading, paint = function(p, o)
-                p:text({ label = i.heading, size = 30, bold = true, x = o.x, y = o.y, w = o.w, h = o.h }) end })
+                p:text({ label = i.heading, size = 30, bold = true, cut = "start", x = o.x, y = o.y, w = o.w, h = o.h }) end })
         else
             local p0 = i.photo
             local key = p0.path .. "|" .. p0.changed .. "|" .. p0.size
