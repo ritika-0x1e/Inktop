@@ -92,9 +92,9 @@ Rules:
 - **Exercise:** a missed day sets the streak to 0, but today counts as missed only when it is over. Reset starts counting again from today and keeps the history.
   Exercise has its own grid and puts no marks in the calendar.
 - **Notes:** Done strikes the text through and keeps its place (owner). The dashboard shows only what is not done. The order is the priority.
-- **Writing a note** (owner): tap a line and write. One dot in front of each note, none on its further lines, so a new note can be told from a long one. Enter starts a new note.
-- **Pencil** (owner): only on the note in use, not on every line. It opens a small bar just under that note: Done (Not done on a finished note), Archive, Delete. For the last visible line the bar opens above it.
-  The two lines at the right are only for dragging, and also show only there.
+- **Writing a note** (owner): tap a line and write. One dot for each note, in the margin left of the double line, none on its further lines, so a new note can be told from a long one. All dots look the same. Enter starts a new note.
+- **Pencil** (owner): only on the note in use, not on every line, and there in place of the dot. It opens a small bar just under that note: Done (Not done on a finished note), Archive, Delete. For the last visible line the bar opens above it.
+  The three lines at the right are only for dragging, and also show only there.
 - **Event types** (owner): each has a name and one symbol, made and changed by the user. Symbols: solid and empty dot, triangle, square and diamond, plus, star. The example settings
   have neutral types only: Birthday (solid triangle), Bill due (solid square), Holiday (solid diamond), Appointment (plus), Trip (empty square). A user's own types are personal data, see
   [Settings](#settings).

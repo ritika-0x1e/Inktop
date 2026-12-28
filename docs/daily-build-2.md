@@ -67,12 +67,14 @@ On `main` since commit `ff97813`: `apps/daily/` works offline as an installed we
 ## Way of working
 **Step 1: the measuring tool.** `apps/daily/tests/compare.py FOLDER` opens a screen of `look.html` and the same page of the real app, both at 372 x 780 and 2x, light and dark, with
 [the design's content](#content-for-comparing) and the clock at 27 December 2026. For each screen it writes:
-- one picture: the design, the app, and the difference of the two, side by side;
+- one picture with only the design and the app side by side, for the owner. The difference of the two is a separate file, with `difference` in its name: laid over each other, two lines of text look like a fault;
 - a list of every text and every box (card, button, line, icon, symbol, switch): position and size in both, font, size, weight, colour, background, border, corners. It marks each one that
   differs: more than **2 px** in position or size, or **any** difference in font, size, weight, colour, border or corners;
 - everything that is only in one of the two.
 
 First show that the tool works: comparing the design with itself gives nothing, and moving one card by 3 px in a copy is found.
+
+**Notes changed on 2026-12-28**, after the first try: dots, pencil and drag lines. See "Dots and drag lines" in [Notes](#notes) and the changed 02, 03, 13 and 16.
 
 **Step 2: Notes, then stop.** Build Notes complete: 02, 03, 13, 16 and 17, in the new CSS, with typing. Then stop and give the owner: the pictures from the tool, the list of what differs, and what you
 tried by touch. The planning chat compares them with the design. **Go on only when the owner says so.**
@@ -108,7 +110,14 @@ each page before the next one is begun.
 - Saved about half a second after the last key, and at once when the note, the page or the app is left. If saving fails, the text stays on the screen and a message says so.
 - Something arriving from another open page must not replace the text or the cursor of the note being written.
 - Pencil and drag lines only on the note in use. Pencil: **Done** (or **Not done**), **Archive**, **Delete**, which asks (16). For the last visible line the bar opens above.
-- Drag by the two lines; up and down arrow keys on them for a keyboard, as in build 1.
+- Drag by the three lines at the right of the note's first line; up and down arrow keys on them for a keyboard, as in build 1.
+- **Dots and drag lines** (owner, 2026-12-28):
+  - Every dot is the same: 6 px, filled, `--ink`, also for a done note, an empty line and "New note". No hollow and no grey one.
+  - It stands in the margin, in the 44 px left of the double line. On the note in use the pencil stands there instead. An empty line and an empty "New note" keep their dot when tapped: there is
+    nothing to change yet.
+  - The text starts 9 px after the margin.
+  - Room for the drag lines is kept on every line, also when they are not shown, so that nothing moves on a tap: 28 px at most, the 8 px at the edge included. The first note of 02 then takes two lines at 372 px.
+  - The bar under the pencil starts 47 px from the left, so that it covers no dot.
 - The paper fills the screen and grows with the notes. The keyboard must not cover the line being written.
 - The date on the page is today's.
 - Archived notes: **Put back**, and the three dots open **Delete**, which asks.
@@ -163,6 +172,10 @@ Anything not here and not in the design: ask.
 - Home without open notes: "No open notes" in the style of "Not connected".
 - A tap on a card of Home opens the page; days and notes inside the card are not separate buttons.
 - The app's icon stays.
+- Notes: Enter at the start of a note opens an empty line above it. A note whose text was deleted completely is removed when it is left. When two notes are joined, the upper one decides whether the
+  result is done.
+- Archived notes: the three dots open the dark bar with only **Delete**.
+- Messages stand in the middle, 14 px above the bottom edge.
 
 ## Content for comparing
 Taken from `look.html`, as sample data in `tests/`, dated 27 December 2026, a Sunday:
