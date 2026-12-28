@@ -227,11 +227,12 @@ This replaces the cause and the setting in round 2, point 1. Its rules stay.
 - **Seen by the owner:** a white bar while a picture is open and on the list after Back, and a faint shadow of the picture after leaving it.
 - **The bar** is at the place of the line "Loading ...", and probably has the same cause as point 1. Even so: the line and its background are gone when the picture appears. Nothing of it stays on the picture's page,
   after Previous and Next, or on the list after Back. Leaving a picture draws the whole page again, not only the parts that differ. The same in Files.
-- **The shadow** is normal for e-ink and goes with a full refresh, `ui.full_refresh`, which flashes once:
-  - once after Back, when the list has been drawn whole. This also clears the shadow of the words in the bottom bar;
-  - once after Previous or Next, when the new picture has been drawn. Never while it loads. With quick taps only for the last picture;
-  - not when the first picture is opened from the list, and not over another app.
-- **Test:** in both modes, open, Next, Previous, Back: no point of the bar is left on any page. The full refreshes are counted: one for each case above, after the last drawing, none while loading.
+- **The shadow** is normal for e-ink and goes with a full refresh, `ui.full_refresh`, which flashes once. **Owner, later on 2026-12-28:** the Gallery needs it on every change of screen. This replaces the shorter
+  list that stood here.
+  - Once after every change to another page of the Gallery: a picture opened from the list, Next, Previous, Back, another page of the list, the menu, Rotate, Find wallpapers, a question, a result.
+  - After the last drawing of the new page. Never while it loads: when something still loads, it waits for the picture. With quick taps only for the last page.
+  - Not for small changes on the same page: a small picture that arrives, a tick while selecting, a message that comes or goes, a letter typed. Not over another app.
+- **Test:** in both modes, open, Next, Previous, Back, menu, Rotate: no point of the bar is left on any page. The full refreshes are counted: one for each change of screen, after the last drawing, none while loading.
   Only the Kindle can show that the shadow is gone.
 
 ### 3. The script that makes our pictures of the pages is out of date
@@ -260,5 +261,24 @@ This replaces the cause and the setting in round 2, point 1. Its rules stay.
 - **Pictures at the end**, light and dark: the home, with a tapped tile too, Files with every kind of file, saved commands, all seven kinds of weather.
 - **To test on the Kindle:** the same pages, by eye.
 
+### 5. Rotate: what was there before stays
+Added later on 2026-12-28, after the build had started.
+- **Seen by the owner** in Rotate, with round 2 on the Kindle: a white background under the picture gets stuck and is still there after closing. The bar of "Loading..." stays, and so does the shadow of the picture as it stood before the turn.
+- **Cause, not proven:** probably that of points 1 and 2. A turned picture also has another shape, so parts of the page that the old one covered are free afterwards.
+- **Rule:** after each turn the whole area between the title and the bottom bar is drawn again: page colour first, then the picture. Nothing of the old position, the white background or "Loading..." is left. After Cancel and
+  Save copy the next page is drawn whole.
+- One full refresh after each turn, when the turned picture has been drawn. With quick taps only for the last position. One after leaving Rotate, as in point 2.
+- **Test:** a wide and a tall picture, all four positions, quick taps, Cancel and Save copy, in both modes: outside the picture there is only the page colour, and the next page has nothing of Rotate.
+
+### 6. A shadow of the Kindle's home stays on ours
+Added later on 2026-12-28, after the build had started.
+- **Seen by the owner:** when our home is started from the Kindle's home, a shadow of that one stays.
+- **Rule:** one full refresh when our home has come to the front to stay, after its last drawing: at the start, and each time it comes back after the Kindle's home or an app. `home.lua` has this already for moving tiles
+  (`traces`, `clean_glass`).
+- Only when `front.lua` says that the page is in front to stay, because the Kindle's home can cover it once more. One flash for one return, not several (round 1, point 4). None after unlocking, because the lock picture
+  cleans the glass, none when a popup closes, and never over an app.
+- **Test:** the start from the library, back from the Kindle's home, from an app and from a reader, with the Kindle's home covering the page once more: one full refresh each, after the last drawing. None after unlocking.
+
 ## Later rounds
 New faults are added here by the planning chat.
+- **Screenshot in 5 seconds does not work,** seen by the owner on 2026-12-28 with round 2 on the Kindle. The owner can wait. Not looked into yet: what exactly happens, and what stands in the file `problem`.
