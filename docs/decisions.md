@@ -65,6 +65,7 @@ All by the owner unless marked "proposed".
 | 2026-12-27 | One folder for books, `/mnt/us/books`, for every reader, so switching readers needs no copying |
 | 2026-12-27 | Verso stays. In the first release, version 4, Amazon's reader is the default, and KOReader and Verso are choices. Inktop gets its own copies of KOReader's tools |
 | 2026-12-27 | Three tracks side by side: version 3 (Daily), fixes from testing, which belong to no version, and version 4 on its own branch in its own folder. See [plan.md](plan.md#three-tracks) |
+| 2026-12-28 | New icons, all 24: simple signs without shading or small details, chosen from drawn sheets. They replace the line drawings of 2026-12-27 |
 
 ## Proposed, waiting for the owner
 - Terminal icon opens kTerm; Read opens KOReader.

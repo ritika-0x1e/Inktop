@@ -146,7 +146,7 @@ each page before the next one is begun.
   comparing, leave out what is inside the boxes. Start layout asks first.
 - **Backup:** the four rows do what the old Settings did. Old backups must open.
   - One line that is not in the drawing, below the last card, in the grey style of the hint on 23 (`.hp`): "Clearing this browser's data deletes everything in Daily that is not in a backup." When
-    comparing 22, this line is the one allowed extra.
+    comparing 22, this line is an allowed extra.
 - **About, privacy, terms:** the row opens About, which links to the other two and to the fonts' licences.
 - **Messages** ("Moved to the archive") are drawn like the pencil's bar: `--deep` with `--on`, corners 5 px, 12.5 px text, above the bottom edge. Questions are drawn like 16.
 - **Connect** says "Google Drive comes with the next build." **Send** says "Sending comes when a Kindle can be paired."
@@ -172,6 +172,14 @@ Anything not here and not in the design: ask.
 - Home without open notes: "No open notes" in the style of "Not connected".
 - A tap on a card of Home opens the page; days and notes inside the card are not separate buttons.
 - The app's icon stays.
+- Kindle dashboard: a true preview. Frame, colours, fonts and corners as drawn, but the boxes stand where the Kindle's grid puts them, up to 10 px from the drawing. Grid and saved layouts do not change. When
+  comparing 11, only this difference in place and size is allowed, and it is listed.
+- Kindle dashboard: one box is always chosen; the page opens with the first that is switched on. A box that was just turned off stays chosen, so that it can be turned on again.
+- "A new version is loaded" is a message at the bottom edge, once for each version.
+- "2 lines could not be read" is a small grey line on Backup, there as long as there are such lines. Those lines are never dropped or overwritten.
+- The version number is a small grey line below the last card of Sync and settings.
+- Both grey lines are in the style of the hint on 23 (`.hp`). They are allowed extras when comparing 14 and 22.
+- Calendar: today stays dark when it is the marked day, with the ring that today has on Exercise (06).
 - Notes: Enter at the start of a note opens an empty line above it. A note whose text was deleted completely is removed when it is left. When two notes are joined, the upper one decides whether the
   result is done.
 - Archived notes: the three dots open the dark bar with only **Delete**.

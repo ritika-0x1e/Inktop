@@ -203,22 +203,62 @@ This replaces the cause and the setting in round 2, point 1. Its rules stay.
   - Not known: why the Gallery's list looked right although it is also a kept page, and whether light mode ever does this. The fix does not depend on either, because it leaves out the copy that turns.
 - **Tried on the Kindle on 2026-12-28, dark mode, in a visible window** with a temporary test page: with the fix, every measured point of a home-like page, an opened picture and a list was right in the screen memory. The
   same home drawn the present way had them all turned round. The owner saw the opened picture and the list look right. Light mode is still to be looked at.
-- **Fix, all in `ui.lua`:**
+- **Fix for the copying, in `ui.lua` and `device.conf`** (the clock's rule below is in `paper.lua`):
   1. Both cairo copies become `gdk_draw_drawable`. No cairo copy of a pixmap stays anywhere. GDK does not know cairo's clip, so the area to draw and the item's own area must be given to it, or a small redraw
      paints over its neighbours.
   2. `DISPLAY_INVERTS_PICTURES=yes` for this model, with a corrected comment. Pictures are then handed over the other way round in dark mode, which `pixmap_of` already does. Its `gsub` with a function for each of 1.5 million
      pixels is slow: turn the bytes in a plain loop over memory. Measure a switch of the mode.
   3. The small and the opened pictures of the Gallery, Files, Browser, the clock previews and the dashboard preview use the same two functions and need nothing of their own.
-- **Clock, date and weather:** the role is chosen from what the eye should see, and the display turns roles round. `paper.lua` must give white in dark mode on all but a very light picture.
-- **Tests:** the pretended display must do what was measured: turn round the whole screen, and also every cairo copy from a pixmap of 62 px or more. With the old code such a test must fail the way the owner saw it.
-- **To test on the Kindle:** home with a dark, a light and no wallpaper; after unlocking; after closing an app; switching the mode both ways, in light mode too; Gallery list, an opened picture and back; Files, Browser, previews.
+- **Pictures, the same in both modes:** wallpaper, Gallery list, opened picture, Rotate's preview, Find wallpapers, pictures in Files and Browser, clock previews, dashboard preview, and whatever else uses
+  `painter:picture`.
+- **Dark in dark mode:** pages, bars, tiles, icons, names, popups and the keyboard. The thin border stays.
+- **Clock, date and weather in dark mode:** white, and black only on a very light wallpaper: fewer than 4 % of the points behind them are darker than 140 of 255, as `paper.look` measures now. On a mixed picture
+  they are white with the black edge, also when it is mostly light. In light mode the present rule stays. Without a wallpaper they are white on black. The role is chosen from what the eye should see, because the
+  display turns roles round.
+- **When it must hold:** at the start, after unlocking, after closing an app, after a popup, after a small part was redrawn, and when the mode is switched with the home or any other page open.
+- **Tests:**
+  - The pretended display does what was measured: it turns round the whole screen, and every cairo copy from a pixmap of 62 px or more. With the old code this test must first fail the way the owner saw it.
+  - Every kind of picture above, in both modes: the same greys reach the eye. Every kind of dark part above: dark.
+  - The clock's colour on a very light, a mostly light, a dark and no wallpaper, in both modes.
+  - Each moment in "When it must hold", and a small redraw next to a picture that changes nothing outside its area.
+- **To test on the Kindle:** the same list, by eye.
 
-### 2. Opened pictures leave traces
+### 2. Opened pictures leave a white bar and a shadow
 - **Seen by the owner:** a white bar while a picture is open and on the list after Back, and a faint shadow of the picture after leaving it.
-- **The bar** is at the place of the line "Loading ...". It probably has the same cause as point 1. Even so: when the picture arrives, the line and its background are gone, and leaving a picture draws the whole page again,
-  not only the parts that differ.
-- **The shadow** is normal for e-ink. After leaving an opened picture there is one full refresh, after the page has been drawn. Not between pictures with Previous and Next. Use `ui.full_refresh`.
-- **Test:** one full refresh for each picture that is left, after the last drawing, in both modes. Only the Kindle can show that the shadow is gone.
+- **The bar** is at the place of the line "Loading ...", and probably has the same cause as point 1. Even so: the line and its background are gone when the picture appears. Nothing of it stays on the picture's page,
+  after Previous and Next, or on the list after Back. Leaving a picture draws the whole page again, not only the parts that differ. The same in Files.
+- **The shadow** is normal for e-ink and goes with a full refresh, `ui.full_refresh`, which flashes once:
+  - once after Back, when the list has been drawn whole. This also clears the shadow of the words in the bottom bar;
+  - once after Previous or Next, when the new picture has been drawn. Never while it loads. With quick taps only for the last picture;
+  - not when the first picture is opened from the list, and not over another app.
+- **Test:** in both modes, open, Next, Previous, Back: no point of the bar is left on any page. The full refreshes are counted: one for each case above, after the last drawing, none while loading.
+  Only the Kindle can show that the shadow is gone.
+
+### 3. The script that makes our pictures of the pages is out of date
+- `tests/pictures.py` stops in three places since round 2: in `shot_system`, because System has two pages of rows now; in `shot_files`, because `notes.txt` in the top folder is hidden now; and in `shot_gallery`.
+- **Rule:** it follows the pages as they are, and in dark mode it saves what the eye sees. No page is changed for it.
+- **Test:** it runs through for every page, in both modes.
+
+### 4. New icons
+- **Owner:** the icons looked too plain. New ones were chosen from drawn sheets on 2026-12-28, for all 24 that Inktop uses.
+- **The files:** [design/icons](design/icons), 24 SVG files with the names the code uses. They are the owner's choice: change no line in them. If `folder.svg` is not there, the set has not arrived: build points 1 to 3,
+  leave this point out and say so.
+
+  | Where | Files |
+  | --- | --- |
+  | Home tiles and page titles | `read`, `browser`, `files`, `gallery`, `kindle-home`, `terminal`, `remote`, `system`, `settings` |
+  | Saved commands | `commands` |
+  | Files | `folder`, `file`, `file-text`, `file-image`, `file-archive`, `file-book`, `lock` |
+  | Weather | `weather-clear`, `weather-partly-cloudy`, `weather-cloudy`, `weather-fog`, `weather-rain`, `weather-snow`, `weather-thunder` |
+
+- **`docs/design/icons` is the only place.** `kindle/inktop/icons` has nine older drawings: `files`, `folder`, `file`, `file-text`, `file-image`, `file-archive`, `file-book`, `lock` and `commands`. The installer
+  takes those first, so also an old Files icon that differs from the design. They go, and the installer takes all 24 from `docs/design/icons`. What is on the Kindle afterwards is the same file, byte for byte.
+- All 24 load with `lib/icons.lua` as it is. Same places and sizes as now.
+- Icons are not pictures: in dark mode they turn white with the text, as in point 1.
+- Small signs drawn in the code itself, such as the ticks, stay. If another icon is found that is not among the 24, leave it and list it.
+- **Test:** the installed icons are compared with `docs/design/icons`, for a first install and for an update over the old ones; every icon the code or an app file names is there; `icons.lua` reads all 24.
+- **Pictures at the end**, light and dark: the home, with a tapped tile too, Files with every kind of file, saved commands, all seven kinds of weather.
+- **To test on the Kindle:** the same pages, by eye.
 
 ## Later rounds
 New faults are added here by the planning chat.

@@ -100,19 +100,15 @@ The layout is a first proposal.
 The launcher uses about 0.6 s of the opening time before our script starts. New screens should open in 2.5 s or less.
 
 ## Home icons
-Chosen by the owner on 2026-12-27: thin black lines with one or two solid details, no fill, no circle behind them. They sit on the tiles, above the name.
+Chosen by the owner on 2026-12-28 from drawn sheets, in place of the first line drawings: simple signs, no shading, no small details. They sit on the tiles, above the name. The files are what counts; here is only
+where they are used.
 
-| Icon | Drawing |
+| Where | Icons |
 | --- | --- |
-| Read | Open book with a solid bookmark on the right page |
-| Browser | Globe of lines with a solid dot at the top right |
-| Files | Folder with a tab and one thick line across |
-| Gallery | Picture frame hanging on a nail, with solid mountains (owner's choice, 2026-12-27) |
-| Terminal | Screen on a foot, with `>` and a solid cursor |
-| Remote | Small box with an aerial that ends in a solid ball, a line and a solid dot on its front |
-| System | Half-round gauge with a needle |
-| Settings | Gear outline with eight teeth and a solid centre, close to the one in Amazon's quick panel but our own drawing (owner) |
-| Kindle, which is Kindle home | House with a solid door |
+| Home tiles, and the titles of our pages | `read`, `browser`, `files`, `gallery`, `kindle-home` (Kindle), `terminal`, `remote`, `system`, `settings` |
+| Saved commands | `commands` |
+| Files | `folder`, `file`, `file-text`, `file-image`, `file-archive`, `file-book`, `lock` for protected folders |
+| Weather | `weather-clear`, `weather-partly-cloudy`, `weather-cloudy`, `weather-fog`, `weather-rain`, `weather-snow`, `weather-thunder` |
 
 - The drawings are in [design/icons](design/icons), one SVG each, 64x64. In a tile they are 74 px at 1072x1448. Round ends and joins.
 - Drawn for Inktop, in the text colour, so they work in dark mode and when a tapped tile inverts.

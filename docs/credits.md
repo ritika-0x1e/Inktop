@@ -31,5 +31,4 @@ A project without a licence named here has not been checked yet. Check it before
 - [Inter](https://github.com/rsms/inter) 4.1, Regular and Bold, SIL Open Font License 1.1. For Daily. The font and its licence text are in `apps/daily/phone/fonts/`.
 
 ## Icons
-- The app and weather icons in `docs/design/icons/`, and the other icons in
-  `kindle/inktop/icons/`, made for Inktop.
+- All icons, in `docs/design/icons/`, are drawn for Inktop.
