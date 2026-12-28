@@ -141,6 +141,37 @@ export async function mergeIn(entries, damaged) {
   askToKeep();
 }
 
+// What is still unsaved when the app is left goes here at once, because the browser may not wait for the database.
+// The next opening puts it in like a backup: the newest change of each entry wins, so doing it twice changes nothing.
+const LEFT = "inktop-daily-left";
+
+export function putAside(entries) {
+  try {
+    if (entries.length) localStorage.setItem(LEFT, JSON.stringify([...readAside(), ...entries]));
+  } catch {
+    // Storage is blocked or full. The ordinary saving is still on its way.
+  }
+}
+
+function readAside() {
+  try {
+    const found = JSON.parse(localStorage.getItem(LEFT) ?? "[]");
+    return Array.isArray(found) ? found.filter(isEntry) : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function takeBack() {
+  const entries = readAside();
+  if (entries.length) await mergeIn(entries, []);
+  try {
+    localStorage.removeItem(LEFT);
+  } catch {
+    // Nothing was put aside then.
+  }
+}
+
 export const whenOthersChange = (act) => (onOther = act);
 
 // How a file differs from what is here.

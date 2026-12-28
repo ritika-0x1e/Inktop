@@ -6,7 +6,7 @@ from common import BrowserCase, add_cases
 from look import LOOK
 from sample import sample_backup
 
-PAGES = ["", "notes", "notes/archive", "notes/new", "notes/edit/n1", "exercise", "calendar", "calendar/2027-05", "calendar/2026-12-04",
+PAGES = ["", "notes", "notes/archive", "exercise", "calendar", "calendar/2027-05", "calendar/2026-12-04",
          "event/new/2026-12-31", "event/edit/e2", "types", "types/new", "types/edit/market", "settings", "dashboard", "leetcode", "expenses"]
 LARGE_TEXT = """() => document.addEventListener("DOMContentLoaded", () => {
   const sheet = new CSSStyleSheet();
@@ -30,7 +30,8 @@ class Pages(BrowserCase):
             page.go(route)
             self.equal(page.run(LOOK), [], route)
         page.go("notes")
-        page.tap("Change: Return the ladder")
+        page.tap(".paper textarea")
+        page.tap("Change: Water")
         self.equal(page.run(LOOK), [], "note bar")
         context.close()
 
@@ -47,7 +48,8 @@ def every_page(self, case):
         self.equal(page.run("() => document.documentElement.className"), "dark" if dark else "light")
         self.equal(page.run(LOOK), [], route)
     page.go("notes")
-    page.tap("Change: Call the electrician")
+    page.tap(".paper textarea")
+    page.tap("Change: Water")
     self.equal(page.run(LOOK), [], "note bar")
     self.equal(page.errors, [])
     self.equal([r for r in page.requests if not r.startswith(self.url) and not re.match("(blob|data):", r)], [])

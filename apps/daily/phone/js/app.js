@@ -1,10 +1,10 @@
 // Starts Daily: loads the data, shows the page of the address, and keeps both in step.
 
-import { h, icon } from "./dom.js";
+import { h, ic, icon } from "./dom.js";
 import { useSymbols } from "./draw.js";
 import * as store from "./store.js";
 import { home } from "./page-home.js";
-import { notes, archive, noteForm } from "./page-notes.js";
+import { notes, archive } from "./page-notes.js";
 import { exercise } from "./page-exercise.js";
 import { calendar, eventForm, types, typeForm } from "./page-calendar.js";
 import { settings, leetcode, expenses } from "./page-settings.js";
@@ -14,8 +14,6 @@ import { localDate } from "../shared/rules.js";
 import { defaultEntries, makeView } from "../shared/view.js";
 
 const PAGES = [
-  ["notes/edit/", (app, id) => noteForm(app, id)],
-  ["notes/new", (app) => noteForm(app)],
   ["notes/archive", archive],
   ["notes", notes],
   ["exercise", exercise],
@@ -115,28 +113,29 @@ const app = {
     field.focus();
     return false;
   },
-  ask({ title, text, quote, extra, yes, check }, act) {
+  ask({ title, text, quote, extra, yes, check, cancelled }, act) {
     const close = () => {
       dialog.close();
       dialog.remove();
     };
     const cancel = () => {
       close();
+      cancelled?.();
       app.catchUp();
     };
     const wrong = h("p", { class: "wrong", role: "alert" });
-    const dialog = h("dialog", { "aria-labelledby": "ask-title", oncancel: (e) => { e.preventDefault(); cancel(); } },
-      h("h2", { id: "ask-title" }, title),
-      text && h("p", { class: quote ? "quote" : null, dir: quote ? "auto" : null }, text),
+    const dialog = h("dialog", { class: "dim", "aria-labelledby": "ask-title", oncancel: (e) => { e.preventDefault(); cancel(); } },
+      h("div", { class: "dlg" }, h("h3", { id: "ask-title" }, title),
+      text && h("p", { class: quote ? "bd quote" : "bd", dir: quote ? "auto" : null }, text),
       extra, wrong,
       h("div", { class: "dialog-buttons" },
-        h("button", { type: "button", class: "plain", onclick: cancel }, "Cancel"),
-        h("button", { type: "button", class: "main", onclick: () => {
+        h("button", { type: "button", class: "plain reach", onclick: cancel }, "Cancel"),
+        h("button", { type: "button", class: "main reach", onclick: () => {
           const problem = check?.();
           if (problem) return wrong.replaceChildren(problem);
           close();
           return act();
-        } }, yes)));
+        } }, yes))));
     document.body.append(dialog);
     dialog.showModal();
   },
@@ -174,7 +173,7 @@ async function keep(work) {
     messages.querySelector(".problem")?.remove();
   } catch (error) {
     app.problem(PROBLEMS[error.reason] ?? PROBLEMS.failed);
-    if (!page?.form) render(true);
+    redraw();
     return false;
   }
   try {
@@ -183,8 +182,14 @@ async function keep(work) {
     app.problem(PROBLEMS[error.reason] ?? PROBLEMS.failed);
   }
   // The dashboard and other pages show the change at once; a form is left by its own Save.
-  if (!page?.form) render(true);
+  redraw();
   return true;
+}
+
+// A form is left by its own Save. A page with `update` takes in what is new by itself, so that writing goes on undisturbed.
+function redraw() {
+  if (page?.update) page.update();
+  else if (!page?.form) render(true);
 }
 
 async function reload() {
@@ -196,12 +201,12 @@ async function reload() {
 // Draws the open page again when that disturbs nobody.
 function refresh() {
   waiting = page?.form || app.holding || document.querySelector("dialog[open]") !== null;
-  if (!waiting) render(true);
+  if (!waiting) redraw();
 }
 
 function message(text, problem) {
   const box = h("div", { class: "message" + (problem ? " problem" : ""), role: problem ? "alert" : null }, h("p", {}, text));
-  if (problem) box.append(h("button", { type: "button", "aria-label": "Close message", onclick: () => box.remove() }, icon("close")));
+  if (problem) box.append(h("button", { type: "button", "aria-label": "Close message", class: "reach", onclick: () => box.remove() }, page?.drawn ? ic("close") : icon("close")));
   else setTimeout(() => box.remove(), 3500);
   messages.replaceChildren(box);
 }
@@ -224,6 +229,7 @@ function findPage() {
 // `same`: the same page once more, so the focus stays where it was.
 function render(same = false) {
   waiting = false;
+  page?.leave?.();
   const focus = same ? document.activeElement?.dataset?.focus : null;
   document.querySelectorAll("dialog").forEach((d) => d.remove());
   page = findPage();
@@ -233,7 +239,14 @@ function render(same = false) {
   }
   document.title = page.title === "Daily" ? "Daily" : `${page.title} · Daily`;
   document.body.className = page.home ? "at-home" : "";
-  if (page.home) root.replaceChildren(h("main", { class: "home" }, page.body));
+  look(page.drawn);
+  if (page.drawn) {
+    root.replaceChildren(
+      h("header", { class: "tb" },
+        h("button", { type: "button", class: "reach", "aria-label": "Back", "data-focus": "back", onclick: () => app.back() }, ic("back")),
+        h("h1", { tabindex: -1 }, page.title), page.actions),
+      h("main", { class: page.main }, page.body));
+  } else if (page.home) root.replaceChildren(h("main", { class: "home" }, page.body));
   else {
     root.replaceChildren(
       h("main", { class: "sheet" + (page.lined ? " lined" : ""), onpointerdown: page.onpointerdown, onkeydown: page.onkeydown },
@@ -245,6 +258,12 @@ function render(same = false) {
   page.shown?.();
   if (same && focus) [...document.querySelectorAll("[data-focus]")].find((e) => e.dataset.focus === focus)?.focus({ preventScroll: true });
   else if (!same && !page.form) root.querySelector("h1")?.focus({ preventScroll: true });
+}
+
+// Until every page is built after the design, the others keep the look of build 1.
+function look(drawn) {
+  document.getElementById("old-look").sheet.disabled = Boolean(drawn);
+  document.getElementById("new-look").sheet.disabled = !drawn;
 }
 
 function watchTheDay() {
@@ -296,6 +315,7 @@ async function start() {
   app.defaults = defaultEntries(example);
   app.view = makeView(app.defaults, app.symbols);
   try {
+    await store.takeBack().catch(() => {});
     await reload();
   } catch (error) {
     if (error.reason === "newer") {
@@ -308,7 +328,8 @@ async function start() {
   render();
   addEventListener("popstate", () => render());
   addEventListener("resize", () => page?.resized?.());
-  document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && app.checkDay());
+  document.addEventListener("visibilitychange", () => (document.visibilityState === "visible" ? app.checkDay() : page?.hide?.()));
+  addEventListener("pagehide", () => page?.hide?.());
   store.whenOthersChange(async () => {
     await reload().catch(() => {});
     refresh();

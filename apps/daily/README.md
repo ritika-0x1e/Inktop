@@ -29,6 +29,6 @@ The public pages describe Daily as it is here. If you change what your copy stor
 | [phone](phone/) | The web app and the public pages |
 | [shared](shared/README.md) | Data format, rules, sizes and samples |
 | [kindle](kindle/README.md) | Nothing yet |
-| [tests](tests/) | Building, tests and pictures, in Python. The tests also need an installed Chrome: `python3 apps/daily/tests/run.py` |
+| [tests](tests/) | Building, tests and pictures, in Python. The tests also need an installed Chrome: `python3 apps/daily/tests/run.py`. `compare.py FOLDER` measures the app against the [design](design/README.md) |
 
 What was built and tested is in the [build log](BUILD-LOG.md).

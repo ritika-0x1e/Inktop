@@ -5,6 +5,8 @@ from common import BrowserCase, site
 
 ONE, ONE_FILES = site.make_site()
 
+NEW_NOTE = ".paper li:last-child textarea"
+
 
 def _other(files):
     files["app.css"] += b"\n:root { --version-two: 1; }\n"
@@ -45,11 +47,11 @@ class Offline(BrowserCase):
         page = t.context.page(t.url)
         page.see("Sunday")
         page.open(t.url + "?x#/notes")
-        page.tap("Add")
-        page.type("#text", "Written offline")
-        page.tap("Save")
+        page.tap(NEW_NOTE)
+        page.write("Written offline")
+        page.tap("Back")
         page.see("Written offline")
-        self.equal(page.run("""() => document.fonts.check('16px "Inter Daily"')"""), True, "the font is there too")
+        self.equal(page.run("""() => document.fonts.check('16px "Inter Daily"') && document.fonts.check('16px "DM Serif Daily"')"""), True, "the fonts are there too")
         t.context.close()
 
     def test_update(self):
@@ -58,9 +60,10 @@ class Offline(BrowserCase):
         installed(t.page)
         t.page.close()
         page = t.context.page(t.url)
-        page.go("notes/new")
-        page.type("#text", "From the old version")
-        page.tap("Save")
+        page.go("notes")
+        page.tap(NEW_NOTE)
+        page.write("From the old version")
+        page.tap("Back")
         page.see("From the old version")
         # Someone else's cache on the same address must stay.
         page.run("""async () => { await caches.open("another-app"); }""")
@@ -75,7 +78,7 @@ class Offline(BrowserCase):
         page.close()
         page = t.context.page(t.url + "#/notes")
         self.equal(version(page), [TWO, True, True], "the next opening is new as a whole")
-        page.see("From the old version")
+        page.until("""(t) => [...document.querySelectorAll("textarea")].some((f) => f.value === t)""", "From the old version")
         page.until("""async (v) => (await caches.keys()).sort().join() === "another-app,inktop-daily-files-" + v""", TWO)
         self.equal(page.errors, [])
         t.context.close()
@@ -124,16 +127,17 @@ class Offline(BrowserCase):
           };
         }"""])
         page = t.page
-        page.go("notes/new")
-        page.type("#text", "Do not lose this")
+        page.go("notes")
         page.run("() => { window.full = true; }")
-        page.tap("Save")
+        page.tap(NEW_NOTE)
+        page.write("Do not lose this")
         page.see("storage is full")
-        self.equal(page.run("""() => document.querySelector("#text").value"""), "Do not lose this")
+        self.equal(page.run("""() => document.querySelector("textarea").value"""), "Do not lose this")
         page.run("() => { window.full = false; }")
-        page.tap("Save")
-        page.until("""() => document.querySelectorAll(".note").length === 1""")
-        self.assertNotIn("storage is full", page.text())
+        page.write("!")
+        page.until("""() => !document.body.innerText.includes("storage is full")""")
+        page.tap("Back")
+        page.see("Do not lose this!")
         page.run("() => { window.full = true; }")
         page.go("exercise")
         page.tap("Done today")
@@ -152,11 +156,12 @@ class Offline(BrowserCase):
           Object.defineProperty(window, "localStorage", { get() { throw new DOMException("no", "SecurityError"); } });
         }"""])
         t.page.see("does not let Daily keep anything")
-        t.page.go("notes/new")
-        t.page.type("#text", "Still here")
-        t.page.tap("Save")
+        t.page.go("notes")
+        t.page.run("""() => document.querySelector("#messages").replaceChildren()""")
+        t.page.tap(NEW_NOTE)
+        t.page.write("Still here")
         t.page.see("does not let Daily keep anything")
-        self.equal(t.page.run("""() => document.querySelector("#text").value"""), "Still here")
+        self.equal(t.page.run("""() => document.querySelector("textarea").value"""), "Still here")
         self.equal(t.page.errors, [])
         t.context.close()
 

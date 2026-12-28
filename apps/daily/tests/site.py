@@ -20,12 +20,12 @@ from urllib.parse import quote, urlsplit
 
 DAILY = Path(__file__).resolve().parent.parent
 SHARED = ["data.js", "rules.js", "layout.js", "view.js", "config.example.json", "symbols.json", "layout.json"]
-PHONE = re.compile(r"((index|about|privacy|terms)\.html|(app|pages)\.css|sw\.js|manifest\.webmanifest|js/[a-z-]+\.js|icons/[a-z0-9-]+\.png|fonts/(Inter-(Regular|Bold)\.woff2|Inter-LICENSE\.txt))")
+PHONE = re.compile(r"((index|about|privacy|terms)\.html|(app|old|pages)\.css|sw\.js|manifest\.webmanifest|js/[a-z-]+\.js|icons/[a-z0-9-]+\.png|fonts/(Inter-(Regular|Bold)\.woff2|Inter-LICENSE\.txt|DMSerifDisplay-(Regular\.ttf|LICENSE\.txt)))")
 PAGES = ["about.html", "privacy.html", "terms.html"]
 SETTINGS = {"address": "DAILY_ADDRESS", "contact": "DAILY_CONTACT"}
 TYPES = {
     ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json",
-    ".webmanifest": "application/manifest+json", ".png": "image/png", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8",
+    ".webmanifest": "application/manifest+json", ".png": "image/png", ".woff2": "font/woff2", ".ttf": "font/ttf", ".txt": "text/plain; charset=utf-8",
 }
 
 # Only for the tests and for looking at Daily on this computer. Never published.

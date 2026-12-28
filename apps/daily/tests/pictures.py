@@ -12,7 +12,7 @@ from common import DAILY, app_functions, site
 from sample import sample_backup
 
 PAGES = {
-    "home": "", "notes": "notes", "notes-archive": "notes/archive", "note-edit": "notes/edit/n1", "exercise": "exercise", "calendar": "calendar",
+    "home": "", "notes": "notes", "notes-archive": "notes/archive", "exercise": "exercise", "calendar": "calendar",
     "calendar-day": "calendar/2026-12-04", "event-add": "event/new/2026-12-31", "event-edit": "event/edit/e2", "event-types": "types", "type-edit": "types/edit/market",
     "settings": "settings", "dashboard": "dashboard", "leetcode": "leetcode", "expenses": "expenses",
 }
@@ -69,7 +69,8 @@ def pictures(folder, server, temp, width, dark):
             page.run("() => document.activeElement?.blur()")
             shot(name)
         page.go("notes")
-        page.tap("Change: Return the ladder")
+        page.tap(".paper textarea")
+        page.tap("Change: Water")
         shot("notes-bar", False)
         page.go("dashboard")
         page.tap(".area[data-widget=calendar]")

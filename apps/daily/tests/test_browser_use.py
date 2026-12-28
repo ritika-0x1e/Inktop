@@ -10,22 +10,23 @@ from sample import sample_backup, sample_entries
 
 STREAK = """() => document.querySelector(".big-number b").textContent"""
 STREAK_IS = """(n) => document.querySelector(".big-number b").textContent === n"""
-ORDER_IS = r"""(o) => document.querySelector(".notes").innerText.replace(/\s+/g, "") === o"""
 HOME = """() => Boolean(document.querySelector(".home"))"""
-NOTES_ARE = """(n) => document.querySelectorAll(".note").length === n"""
+NOTES_ARE = """(n) => document.querySelectorAll(".paper li").length === n + 1"""
 FIELD = "(s) => document.querySelector(s)?.value"
 THEME = "() => document.documentElement.className"
 
 
+NEW_NOTE = ".paper li:last-child textarea"
+
+
 def add_note(page, text):
-    page.tap("Add")
-    page.type("#text", text)
-    page.tap("Save")
-    page.until("""() => location.hash === "#/notes" && Boolean(document.querySelector(".notes"))""")
+    page.tap(NEW_NOTE)
+    page.write(text)
+    page.until("""async (t) => { const { load } = await import("/Inktop/js/store.js"); return (await load()).entries.some((e) => e.content?.text === t); }""", text)
 
 
 def note_texts(page):
-    return page.run("""() => [...document.querySelectorAll(".notes .text")].map((e) => e.textContent)""")
+    return page.run("""() => [...document.querySelectorAll(".paper textarea")].map((e) => e.value).slice(0, -1)""")
 
 
 def kept(page):
@@ -59,110 +60,6 @@ class Use(BrowserCase):
     def folder(self):
         return Path(tempfile.mkdtemp(prefix="down-", dir=self.temp))
 
-    def test_notes(self):
-        """notes: add, done, edit, archive, put back, delete"""
-        context, page = self.fresh()
-        page.tap(".tile.notes")
-        add_note(page, "First")
-        add_note(page, "Second")
-        self.equal(note_texts(page), ["First", "Second"])
-        page.tap("Change: First")
-        page.tap("Done")
-        page.until("""() => document.querySelector(".note.done s")?.textContent === "First" """)
-        self.equal(note_texts(page), ["First", "Second"], "a done note keeps its place")
-        page.tap("Change: Second")
-        page.tap("Edit")
-        page.type("#text", "Second, longer")
-        page.tap("Save")
-        page.see("Second, longer")
-        page.tap("Back")
-        page.until(HOME)
-        self.equal(page.run("""() => [...document.querySelectorAll(".short-notes li")].map((e) => e.textContent)"""), ["Second, longer"], "the home shows open notes only")
-        page.tap(".tile.notes")
-        page.tap("Change: First")
-        page.tap("Not done")
-        page.until("""() => !document.querySelector(".note.done")""")
-        page.tap("Change: First")
-        page.tap("Archive")
-        page.until(NOTES_ARE, 1)
-        page.tap("Archive")
-        page.tap("Put back: First")
-        page.see("The archive is empty")
-        page.tap("Back")
-        self.equal(note_texts(page), ["First", "Second, longer"], "it comes back to its old place")
-        page.tap("Change: First")
-        page.tap("Delete")
-        page.tap("Cancel")
-        self.equal(len(note_texts(page)), 2)
-        page.tap("Change: First")
-        page.tap("Delete")
-        page.see("Delete this note?")
-        page.tap("Delete")
-        page.until(NOTES_ARE, 1)
-        marks = [e for e in kept(page) if e.get("deleted")]
-        self.equal(len(marks), 1)
-        self.assertNotIn("content", marks[0], "the text of a deleted note is gone")
-        self.equal(page.errors, [])
-        context.close()
-
-    def test_empty_note(self):
-        """notes: an empty one is not saved, Cancel keeps nothing"""
-        context, page = self.fresh()
-        page.go("notes")
-        page.tap("Add")
-        page.type("#text", "   ")
-        page.tap("Save")
-        page.see("Write something first.")
-        page.type("#text", "Not this one")
-        page.tap("Cancel")
-        page.see("Nothing here yet")
-        context.close()
-
-    def test_note_bar(self):
-        """notes: the bar opens under the note, and above it on the last visible line"""
-        context, page = self.fresh(height=420)
-        self.restore_sample(page)
-        page.go("notes")
-        where = """() => {
-          const bar = document.querySelector(".note-bar").getBoundingClientRect();
-          const row = document.querySelector(".note-bar").parentElement.getBoundingClientRect();
-          return { under: bar.top >= row.bottom, above: bar.bottom <= row.top, covered: bar.bottom > document.querySelector(".bottom-bar").getBoundingClientRect().top };
-        }"""
-        page.run("() => scrollTo(0, 200)")
-        page.tap("Change: Return the ladder")
-        self.equal(page.run(where), {"under": True, "above": False, "covered": False})
-        page.run("""() => {
-          const row = document.querySelector('[data-id="n5"]').getBoundingClientRect();
-          scrollBy(0, row.bottom - document.querySelector(".bottom-bar").getBoundingClientRect().top + 4);
-          document.querySelector('[data-id="n5"] .margin').click();
-        }""")
-        self.equal(page.run(where), {"under": False, "above": True, "covered": False})
-        page.tap(".sheet h1")
-        self.equal(page.run("""() => document.querySelector(".note-bar")"""), None, "a tap elsewhere closes it")
-        context.close()
-
-    def test_note_order(self):
-        """notes: order by dragging and by keyboard, and it stays"""
-        context, page = self.fresh()
-        page.go("notes")
-        for text in ["A", "B", "C", "D"]:
-            add_note(page, text)
-        line = page.run("""() => document.querySelector(".note").offsetHeight""")
-        page.drag(".note:nth-child(1) .grip", 0, line * 2.3)
-        page.until(ORDER_IS, "BCAD")
-        page.drag(".note:nth-child(4) .grip", 0, -line * 4)
-        page.until(ORDER_IS, "DBCA")
-        page.run("""() => document.querySelector(".note:nth-child(2) .grip").focus()""")
-        page.key("ArrowDown")
-        page.until(ORDER_IS, "DCBA")
-        self.equal(page.run("""() => document.activeElement.closest(".note")?.innerText.trim()"""), "B", "the focus goes with the note")
-        page.key("ArrowDown")
-        page.until(ORDER_IS, "DCAB")
-        page.open(self.url + "?again#/notes")
-        self.equal(note_texts(page), ["D", "C", "A", "B"])
-        self.equal(page.errors, [])
-        context.close()
-
     def test_html(self):
         """text that looks like HTML stays text, everywhere"""
         context, page = self.fresh()
@@ -181,9 +78,6 @@ class Use(BrowserCase):
             self.equal(page.run("""() => [window.hit ?? 0, document.querySelectorAll("img, #app script, #app u, #app i:not(.guides i)").length]"""), [0, 0], route)
         page.go("notes")
         self.equal(note_texts(page)[0], nasty)
-        page.tap("Change: <img")
-        page.tap("Edit")
-        self.equal(page.until(FIELD, "#text"), nasty, "ids with odd characters can be opened")
         page.go("calendar/2026-12-27")
         page.tap(".event")
         self.equal(page.until(FIELD, "#name"), nasty)
@@ -235,10 +129,10 @@ class Use(BrowserCase):
     def test_midnight_form(self):
         """midnight: a form that is open keeps what was typed"""
         context, page = self.fresh(now="2026-12-31T23:59:50")
-        page.go("notes/new")
-        page.type("#text", "Half a thought")
+        page.go("event/new/2026-12-31")
+        page.type("#name", "Half a thought")
         page.run("""() => { window.setClock("2027-01-01T00:00:05"); document.dispatchEvent(new Event("visibilitychange")); }""")
-        self.equal(page.run(FIELD, "#text"), "Half a thought")
+        self.equal(page.run(FIELD, "#name"), "Half a thought")
         context.close()
 
     def test_calendar(self):
@@ -331,7 +225,7 @@ class Use(BrowserCase):
         back()
         page.until(HOME, why="months are not steps back")
         page.tap(".tile.notes")
-        page.tap("Archive")
+        page.tap("Archived notes")
         page.call("Page.reload")
         page.ready()
         page.tap("Back")
@@ -341,12 +235,13 @@ class Use(BrowserCase):
         at("types")
         page.go("notes")
         add_note(page, "To delete")
+        page.tap(".paper textarea")
         page.tap("Change: To delete")
         page.tap("Delete")
         page.see("Delete this note?")
         back()
         page.until("""() => !document.querySelector("dialog")""", why="a question goes away with its page")
-        for odd in ["nothing/here", "notes/edit/none", "calendar/9999-99", "types/edit/%E0%A4%A"]:
+        for odd in ["nothing/here", "calendar/9999-99", "types/edit/%E0%A4%A"]:
             page.run("""(r) => { location.hash = "#/" + r; }""", odd)
             page.until("""() => Boolean(document.querySelector("main"))""")
         self.equal(page.errors, [])
@@ -382,11 +277,13 @@ class Use(BrowserCase):
         self.restore(one, damaged)
         one.see("1 line could not be read")
         one.go("notes")
+        at = one.run("""() => { const b = [...document.querySelectorAll("textarea")].find((f) => f.value === "Call the electrician").getBoundingClientRect(); return [b.left + 40, b.top + 16]; }""")
+        one.tap_at(*at)
         one.tap("Change: Call the electrician")
         one.tap("Delete")
         one.see("Delete this note?")
         one.tap("Delete")
-        one.until("""() => !document.body.innerText.includes("electrician")""")
+        one.until("""() => ![...document.querySelectorAll("textarea")].some((f) => f.value.includes("electrician"))""")
         one.go("settings")
         one.tap("Back up")
         name, text = saved(folder)
@@ -450,16 +347,17 @@ class Use(BrowserCase):
         page.call("Page.bringToFront")
         page.go("notes")
         add_note(page, "Seen twice")
-        other.see("Seen twice")
+        other.until(NOTES_ARE, 1)
         other.call("Page.bringToFront")
-        other.go("notes/new")
-        other.type("#text", "Being typed")
+        other.go("event/new/2026-12-27")
+        other.type("#name", "Being typed")
         page.call("Page.bringToFront")
         add_note(page, "Another")
         other.call("Page.bringToFront")
-        self.equal(other.run(FIELD, "#text"), "Being typed")
-        other.tap("Save")
-        other.until(NOTES_ARE, 3)
+        self.equal(other.run(FIELD, "#name"), "Being typed")
+        other.tap("Cancel")
+        other.go("notes")
+        other.until(NOTES_ARE, 2)
         context.close()
 
 

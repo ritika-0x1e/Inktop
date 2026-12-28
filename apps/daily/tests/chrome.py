@@ -17,6 +17,7 @@ from pathlib import Path
 
 PLACES = [os.environ.get("CHROME"), "/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"]
 NOW = "2026-12-27T12:03:00"
+KEYS = {"Enter": 13, "Backspace": 8, "Escape": 27, "ArrowUp": 38, "ArrowDown": 40, "ArrowLeft": 37, "ArrowRight": 39, "Home": 36, "End": 35}
 UNDEFINED = "\0undefined"
 
 # JSON drops these or turns them into null. The tests must see the difference.
@@ -83,7 +84,9 @@ class Browser:
         start = "import os, sys; os.dup2(int(sys.argv[1]), 3); os.dup2(int(sys.argv[2]), 4); os.execv(sys.argv[3], sys.argv[3:])"
         self.process = subprocess.Popen(
             [sys.executable, "-I", "-c", start, str(commands), str(answers), program, "--headless=new", "--remote-debugging-pipe", f"--user-data-dir={self.profile}",
-             "--no-first-run", "--no-default-browser-check", "--disable-background-networking", "--disable-component-update", "--disable-sync", "--hide-scrollbars", "about:blank"],
+             "--no-first-run", "--no-default-browser-check", "--disable-background-networking", "--disable-component-update", "--disable-sync", "--hide-scrollbars",
+             # Smoothing in greys, as on phones. In colours, the same letters would differ from one page to the next.
+             "--disable-lcd-text", "about:blank"],
             pass_fds=(commands, answers), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         os.close(commands)
         os.close(answers)
@@ -247,8 +250,13 @@ class Page:
         at = self.until(MIDDLE, what)
         self._touch("touchStart", at["x"], at["y"])
         self._touch("touchEnd")
-        self.settled()
-        self.settled()
+        try:
+            self.settled()
+            self.settled()
+        except ChromeError as error:
+            # A link to another page: the old one is gone before it can answer.
+            if "navigated" not in str(error):
+                raise
 
     def drag(self, what, dx, dy, hold=0, look=None):
         """Drags with a finger; `hold` waits first, in seconds, `look` runs before it is lifted."""
@@ -269,6 +277,17 @@ class Page:
         self.run("(s) => { const e = document.querySelector(s); e.focus(); e.select?.(); }", selector)
         self.call("Input.insertText", {"text": text})
 
+    def tap_at(self, x, y):
+        self._touch("touchStart", x, y)
+        self._touch("touchEnd")
+        self.settled()
+        self.settled()
+
+    def write(self, text):
+        """Types into what has the cursor, one character after the other, as a phone's keyboard sends them."""
+        for letter in text:
+            self.call("Input.insertText", {"text": letter})
+
     def set(self, selector, value):
         self.run("""(s, v) => {
           const e = document.querySelector(s);
@@ -277,8 +296,10 @@ class Page:
         }""", selector, value)
 
     def key(self, key, shift=False):
+        more = {"windowsVirtualKeyCode": KEYS[key]} if key in KEYS else {}
         for kind in ["keyDown", "keyUp"]:
-            self.call("Input.dispatchKeyEvent", {"type": kind, "key": key, "code": key, "modifiers": 8 if shift else 0})
+            text = {"text": "\r"} if key == "Enter" and kind == "keyDown" else {}
+            self.call("Input.dispatchKeyEvent", {"type": kind, "key": key, "code": key, "modifiers": 8 if shift else 0, **more, **text})
         self.settled()
         self.settled()
 

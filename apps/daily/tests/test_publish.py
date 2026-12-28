@@ -22,7 +22,8 @@ class Publish(Case):
     def test_only_the_app(self):
         """only the app, and the version changes with any file"""
         self.equal([n for n in FILES if re.search(r"config\.json|test|BUILD-LOG|sample|\.md$|\.env", n, re.I)], [])
-        self.assertTrue("shared/config.example.json" in FILES and "fonts/Inter-LICENSE.txt" in FILES)
+        self.assertTrue("shared/config.example.json" in FILES and "fonts/Inter-LICENSE.txt" in FILES and "fonts/DMSerifDisplay-LICENSE.txt" in FILES)
+        self.equal([n for n in FILES if "design" in n or "look.html" in n], [], "the design is never published")
         self.assertRegex(VERSION, r"\A[0-9a-f]{10}\Z")
         self.equal(site.make_site()[0], VERSION)
         for name in FILES:
@@ -96,7 +97,7 @@ class Publish(Case):
     def test_greys(self):
         """without JavaScript the public pages have the same greys as the app"""
         greys = lambda css, start: re.search(r"\{([^}]*)\}", css[css.index(start):])[1].strip()
-        own, app = TEXTS["pages.css"], TEXTS["app.css"]
+        own, app = TEXTS["pages.css"], TEXTS["old.css"]
         self.equal(greys(own, "html:not([class]) {"), greys(app, ".light {"))
         self.equal(greys(re.sub(r"^[^{]*\{", "", own[own.index("@media"):]), "html:not([class]) {"), greys(app, ".dark {"))
 
@@ -126,7 +127,7 @@ class Publish(Case):
         listed = json.loads(re.search(r"const FILES = (\{[^}]*\});", TEXTS["sw.js"])[1])
         self.equal(listed, {n: site.sha(body) for n, body in FILES.items() if n != "sw.js"})
         greys = json.loads((DAILY / "shared/sizes.json").read_text("utf-8"))["greys"]
-        css = TEXTS["app.css"]
+        css = TEXTS["old.css"]
         for look, g in greys.items():
             self.assertIn(f".{look} {{ --base: {g['base']}; --stripes: {g['stripes']}; --second: {g['secondary']}; --lines: {g['lines']}; --panel: {g['panel']}; --ink: {g['ink']};", css, look)
         for r, g, b in re.findall(r"#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})\b", css):

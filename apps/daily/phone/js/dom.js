@@ -27,6 +27,19 @@ const ICONS = {
 export const icon = (name) =>
   svg("svg", { class: "icon", viewBox: "0 0 24 24", "aria-hidden": "true" }, svg("path", { d: ICONS[name] }));
 
+// The icons of the design.
+const DRAWN = {
+  back: "M15 6l-6 6 6 6",
+  archive: "M4 5h16v4H4zM5 9v10h14V9M10 13h4",
+  pencil: "M4 20l1-4L16 5l3 3L8 19zM14 7l3 3",
+  drag: "M5 7.5h14M5 12h14M5 16.5h14",
+  dots: "M12 6h.01M12 12h.01M12 18h.01",
+  close: "M6 6l12 12M18 6L6 18",
+};
+
+export const ic = (name) =>
+  svg("svg", { class: "ic", viewBox: "0 0 24 24", "aria-hidden": "true" }, svg("path", { d: DRAWN[name] }));
+
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 

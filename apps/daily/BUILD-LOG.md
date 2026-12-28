@@ -127,3 +127,61 @@ Different on purpose:
 - When a test failed, two of the Node suites hung. The Python ones end.
 
 Still to do: run the workflow once by hand; Python and Chrome on GitHub's machine were not tried.
+
+## Build 2, 2026-12-27: steps 1 and 2, the measuring tool and Notes
+Brief: `docs/daily-build-2.md`. Stopped after Notes, as the brief says. Laptop only: **not tried on a real phone.**
+
+### What does not work yet
+- **Every page except Notes and Archived notes still has the look of build 1**: Home, Calendar, events, types, Exercise, Settings, Kindle dashboard, LeetCode, Expenses, About, Privacy, Terms. Until they are built,
+  `phone/old.css` (the old `app.css`) and the new `app.css` are both published, and `app.js` switches between them. `old.css` and `shared/sizes.json` go when the last page is done.
+- None of the data changes are in: several days, `hideOnLock`, `lock`, weather and reading, `leetcode-user`, Trip.
+- The line on the Backup page ("Clearing this browser's data ...") comes with that page.
+- Not in build 2 at all: Google sign-in, Drive, sync, LeetCode, expenses, pairing, Send, anything on the Kindle.
+
+### Built
+- `tests/compare.py FOLDER [SCREEN]`: draws a screen of the design and the same page of the app in the same Chrome and compares every text line, box and icon, with the font Chrome really used. Writes a picture (design and app
+  side by side), the difference as a separate file, a full list and `summary.txt`. `tests/test_compare.py` tests the tool: all 23 screens against themselves give nothing; a card moved by 3 px, and ten other small changes, are found.
+- Notes after 02, 03, 13, 16 and 17: written directly on the page, one field for each note, saved half a second after the last key and at once on leaving. The form to add and edit a note is gone.
+- What is still unsaved when the app is closed or reloaded is put aside in the browser's storage at once (`inktop-daily-left`) and taken in at the next opening.
+- DM Serif Display with its licence, as copies in `phone/fonts/`. The page's security rule now allows pictures written inside the CSS (`img-src data:`), for the paper's grain.
+
+### Notes changed on 2026-12-28, asked for by the owner
+All dots are the same, filled and dark, in the middle of the margin. The pencil replaces the dot on the note in use, the drag sign has three lines, the text starts 16 px further left, and the bar under the pencil
+starts 47 px from the left. 25 px are kept free at the right of every line for the drag sign, so the first note takes two lines at 372 px.
+
+### Differences from the design, light and dark the same
+| Screen | What | By how much |
+| --- | --- | --- |
+| 02 | The drawn cursor (1.5 x 16 px) is the browser's own cursor in the app | Chrome draws its own size, and it blinks. 0.01 % of the picture |
+| 03, 13, 16, 17 | Nothing | 0.00 % of the picture |
+
+### Not drawn, and how it is now
+Settled in the brief: Enter at the start, emptied notes, joining, the three dots, messages, empty lines. Besides:
+- A long note in use is grey over all its lines. An empty line in use is not grey.
+- Enter after the last note goes to "New note".
+
+### Tested, in headless Chrome on a laptop
+All tests of `run.py`. Notes with real touches and keys: `test_browser_writing.py` and `test_browser_pencil.py` hold everything the brief lists, and also: a word being composed, Enter and Backspace without key events,
+storage full, a second open page, 360, 412 and 1100 px, text at 150 %, 44 px for the finger, the dots and the pencil in every state. The keyboard itself was only imitated, by a window 320 px high.
+
+A fault found by these tests: a note joined back before its first saving was finished came back. Fixed.
+
+### Not tried
+Real phones, Android's and the iPhone's keyboards, Safari, Firefox, screen readers. Two things to look at on a real phone:
+- iPhones usually zoom in when a field with text below 16 px is tapped. The design's text is 14.5 px.
+- Whether Backspace at the start of a note arrives from every Android keyboard.
+
+### Contrasts below 4.5, not changed
+| Where | Light | Dark |
+| --- | --- | --- |
+| "New note", drag lines, three dots, on paper or card | 2.5 | 3.2 |
+| "Nothing archived", on the background and on its stripes | 3.7 and 3.2 | fine |
+
+### Tests changed, and why
+- `look.py`: on pages after the design it no longer asks for 44 px and a contrast of 4.5 (the brief). What a finger reaches is tested in `test_browser_pencil.py`.
+- The tests of adding, editing, ordering and archiving notes in `test_browser_use.py` are replaced by the two new files; others that used the note form write on the page, or use the event form.
+- `test_publish.py`: the greys of the old look are in `old.css`; new: nothing of `design/` is published.
+- `chrome.py`: letters are smoothed in greys as on phones, because the laptop's coloured edges made equal pages look different.
+
+### For the docs
+- Nothing new. `credits.md` already names both fonts.
