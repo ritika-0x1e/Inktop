@@ -81,6 +81,7 @@ In this order. Each is wanted by the owner; details by the planning chat. Causes
 ### 1. Dark mode: the theme goes dark, pictures stay as they are
 - **Owner's rule:** "theme should go dark but the pictures dont flip, they should stay as is". This replaces the darkened wallpaper of version 2.
 - **Fault, seen:** in dark mode a dark wallpaper became nearly white, and the white clock and weather on it could not be read.
+- **Corrected on 2026-12-28:** the cause and the setting below are wrong. See [round 3](#1-dark-mode-pictures-as-they-are-everything-else-dark).
 - **Cause, seen:** what the owner saw was, pixel for pixel, the file `/tmp/inktop-wallpaper.inv`. `lib/picture.lua` makes it as a negative, because our docs said that the display inverts
   everything. Text, boxes and tiles do appear inverted. A picture does not. Why is not proven: pictures reach the X server as finished pixels (`gdk_draw_gray_image` into a pixmap in `ui.lua`,
   `pixmap_of`), the rest as drawing colours.
@@ -184,6 +185,40 @@ In this order. Each is wanted by the owner; details by the planning chat. Causes
 - It is one function in `ui.lua`, for later uses too, with the way to do it in the device settings. Ways to try, none tried on the Kindle by us yet: the screen driver's full update
   without changing the picture, or Amazon's `eips`. It must work in light and dark mode and draw nothing of its own.
 - **Laptop test:** it is asked for exactly once, after the last drawing, and not during a drag. **Only the Kindle can show** that the trace is gone. A small check in `tests/kindle/` lets the owner compare the ways.
+
+## Round 3, from the owner's test on 2026-12-28
+
+### 1. Dark mode: pictures as they are, everything else dark
+This replaces the cause and the setting in round 2, point 1. Its rules stay.
+- **Owner's rule:** pictures (wallpaper, Gallery, opened pictures) always look exactly as they are. Everything else is dark: tiles, icons, names, pages, bars, widgets. Clock, date and weather are white, and black only
+  on a very light wallpaper.
+- **Seen by the owner:** the wallpaper as a negative, white tiles, a black clock, the same after unlocking. In the Gallery small pictures are right and opened ones are negatives, with a white bar.
+- **Cause, measured on the Kindle on 2026-12-28 in dark mode, off screen:**
+  - The display turns round everything in the screen memory, pictures too. The sentence "pictures are not inverted" in round 2 was wrong; it came from one screenshot.
+  - Copying a pixmap **with cairo** (`gdk_cairo_set_source_pixmap`, then fill or paint) also turns the greys round when the pixmap copied from is about 62 px square or larger: 204 arrives as 51. A 40 px one arrives
+    unchanged. For a large pixmap this also happens when only a small part is copied.
+  - Copying **with GDK** (`gdk_draw_drawable`) never did, from 40 x 40 to 1072 x 1448. Neither did `gdk_draw_gray_image`, nor large shapes filled or drawn in one colour.
+  - Our home copies twice: the wallpaper into the kept page (`painter:picture`), then the kept page to the window (`window:show_area`). So the wallpaper is turned twice and the tiles once, and the display turns both once more.
+    Read inside the X server and in the screen memory, this is exactly what was there.
+  - Not known: why the Gallery's list looked right although it is also a kept page, and whether light mode ever does this. The fix does not depend on either, because it leaves out the copy that turns.
+- **Tried on the Kindle on 2026-12-28, dark mode, in a visible window** with a temporary test page: with the fix, every measured point of a home-like page, an opened picture and a list was right in the screen memory. The
+  same home drawn the present way had them all turned round. The owner saw the opened picture and the list look right. Light mode is still to be looked at.
+- **Fix, all in `ui.lua`:**
+  1. Both cairo copies become `gdk_draw_drawable`. No cairo copy of a pixmap stays anywhere. GDK does not know cairo's clip, so the area to draw and the item's own area must be given to it, or a small redraw
+     paints over its neighbours.
+  2. `DISPLAY_INVERTS_PICTURES=yes` for this model, with a corrected comment. Pictures are then handed over the other way round in dark mode, which `pixmap_of` already does. Its `gsub` with a function for each of 1.5 million
+     pixels is slow: turn the bytes in a plain loop over memory. Measure a switch of the mode.
+  3. The small and the opened pictures of the Gallery, Files, Browser, the clock previews and the dashboard preview use the same two functions and need nothing of their own.
+- **Clock, date and weather:** the role is chosen from what the eye should see, and the display turns roles round. `paper.lua` must give white in dark mode on all but a very light picture.
+- **Tests:** the pretended display must do what was measured: turn round the whole screen, and also every cairo copy from a pixmap of 62 px or more. With the old code such a test must fail the way the owner saw it.
+- **To test on the Kindle:** home with a dark, a light and no wallpaper; after unlocking; after closing an app; switching the mode both ways, in light mode too; Gallery list, an opened picture and back; Files, Browser, previews.
+
+### 2. Opened pictures leave traces
+- **Seen by the owner:** a white bar while a picture is open and on the list after Back, and a faint shadow of the picture after leaving it.
+- **The bar** is at the place of the line "Loading ...". It probably has the same cause as point 1. Even so: when the picture arrives, the line and its background are gone, and leaving a picture draws the whole page again,
+  not only the parts that differ.
+- **The shadow** is normal for e-ink. After leaving an opened picture there is one full refresh, after the page has been drawn. Not between pictures with Previous and Next. Use `ui.full_refresh`.
+- **Test:** one full refresh for each picture that is left, after the last drawing, in both modes. Only the Kindle can show that the shadow is gone.
 
 ## Later rounds
 New faults are added here by the planning chat.

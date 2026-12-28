@@ -23,8 +23,8 @@
   popups that keep the status bar and take touches. Results are in [ui.md](ui.md).
 - The library launcher prints "Done running" and a script's output itself, unless the script has the line `# DontUseFBInk`. It stays
   in front until the script ends.
-- Dark mode inverts what programs draw with colours, such as text and boxes, also in our windows. A picture that our page hands over as finished pixels is **not** inverted: compared pixel by
-  pixel on 2026-12-27. Why is not known. The setting is `epdcMode` of `com.lab126.winmgr`, readable and writable: `Y8` off, `Y8INV` on. Event: `nightModeStateChanged`.
+- Dark mode: the display turns round everything in the screen memory, text and pictures alike. In addition, cairo's copy from a pixmap of about 62 px square or more arrives with its greys turned round (204 becomes 51),
+  while `gdk_draw_drawable` copies unchanged. Measured off screen on 2026-12-28, dark mode on; not measured in light mode. An earlier note here, that pictures are not inverted, was wrong. The setting is `epdcMode` of `com.lab126.winmgr`, readable and writable: `Y8` off, `Y8INV` on. Event: `nightModeStateChanged`.
   - The window manager does the whole switch when it is written: it changes the screen, saves the choice, redraws and sends the event. Amazon's home app contains
     the same names and listens to the same event, so its quick panel should agree. Read from the files on 2026-12-27; writing it ourselves is not tried yet.
   - Amazon's quick panel opened from the top bar over our test window, which kept the status bar. Our home uses the same kind of window; the owner switched dark mode from it on 2026-12-27 with

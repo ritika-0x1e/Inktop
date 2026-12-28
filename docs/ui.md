@@ -48,7 +48,8 @@ Wanted by the owner: Inktop follows the Kindle's own dark mode setting. It has n
   darkening.
 - On this Kindle the display inverts what we draw with colours, our windows included: text, boxes, tiles, icons. So screens always draw with the light set and never invert again. The dark set stays
   unused here.
-- It does **not** invert pictures that we hand over as finished pixels, seen on the Kindle on 2026-12-27. Whether it does is one setting for each model. See [fixes](fixes.md#1-dark-mode-the-theme-goes-dark-pictures-stay-as-they-are).
+- It inverts pictures too, measured on 2026-12-28. So in dark mode a picture is handed over the other way round, which is one setting for each model. Pixmaps are never copied with cairo, only with GDK. See
+  [fixes, round 3](fixes.md#1-dark-mode-pictures-as-they-are-everything-else-dark).
 - What the eye sees in dark mode: white text on black on every Inktop page, and black tiles with a white border. See [home](home.md#version-2-from-the-owners-test-on-2026-12-27).
 - The setting is `epdcMode` of `com.lab126.winmgr`: `Y8` is off, `Y8INV` is on. The event `nightModeStateChanged` tells when it changes.
 - Open: apps we did not make, such as KOReader and kTerm, have their own colours. Whether Inktop can switch them along is not known.
