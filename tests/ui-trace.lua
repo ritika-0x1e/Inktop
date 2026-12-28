@@ -9,10 +9,36 @@ os.time = function(t)
 end
 
 return function(ui)
-    -- Dark mode as the Kindle's display does it: what is drawn with colours is inverted, a picture that is handed over as finished pixels is not. The
-    -- nested screen inverts nothing, so here the colours themselves are turned round, and the screen shows what the eye would see.
-    local light = require("style").light
-    ui.colours = setmetatable({}, { __index = function(_, role) local v = light[role]; return ui.inverted and 1 - v or v end })
+    -- Dark mode as measured on the Kindle on 2026-12-28. The display turns round all that is in the screen memory: kindle_screen.look() does that part. And cairo's
+    -- copy of a pixmap of about 62 px square or more arrives with its greys turned round, whatever part of it is copied: that is done here, to ui.lua's own GDK.
+    -- gdk_draw_drawable, gdk_draw_gray_image and what is drawn with colours arrive unchanged.
+    local ffi = require("ffi")
+    pcall(ffi.cdef, "void *gdk_gc_new(void *);")
+    pcall(ffi.cdef, "void gdk_draw_drawable(void *, void *, void *, int, int, int, int, int, int);")
+    ffi.cdef("void gdk_drawable_get_size(void *, int *, int *); void gdk_gc_set_function(void *, int); void gdk_draw_rectangle(void *, void *, int, int, int, int, int);")
+    for n = 1, 60 do
+        local name, gdk = debug.getupvalue(ui.full_refresh, n)         -- all functions of ui.lua share this one
+        if not name then error("ui-trace.lua: ui.full_refresh does not use gdk any more, so the display cannot be imitated") end
+        if name == "gdk" then
+            local last                      -- cairo needs it until the copy is done
+            debug.setupvalue(ui.full_refresh, n, setmetatable({ gdk_cairo_set_source_pixmap = function(cr, pixmap, x, y)
+                local w, h = ffi.new("int[1]"), ffi.new("int[1]")
+                gdk.gdk_drawable_get_size(pixmap, w, h)
+                if ui.inverted and w[0] >= 62 and h[0] >= 62 then
+                    if last then ffi.load("libgobject-2.0.so.0").g_object_unref(last) end
+                    last = gdk.gdk_pixmap_new(pixmap, w[0], h[0], -1)
+                    local gc = gdk.gdk_gc_new(last)
+                    gdk.gdk_draw_drawable(last, gc, pixmap, 0, 0, 0, 0, w[0], h[0])
+                    gdk.gdk_gc_set_function(gc, 1)                      -- 1: turn round what is there
+                    gdk.gdk_draw_rectangle(last, gc, 1, 0, 0, w[0], h[0])
+                    ffi.load("libgobject-2.0.so.0").g_object_unref(gc)
+                    pixmap = last
+                end
+                gdk.gdk_cairo_set_source_pixmap(cr, pixmap, x, y)
+            end }, { __index = gdk }))
+            break
+        end
+    end
     local speed = tonumber(os.getenv("INKTOP_TEST_SPEED"))            -- a minute passes in 60 / speed seconds
     if speed then
         local clock, start = require("clock"), os.time()

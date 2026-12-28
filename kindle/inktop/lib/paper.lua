@@ -27,6 +27,7 @@ function paper.prepare(ui, settings, w, h, to, done)
 end
 -- How text looks on this part of the picture: role, its colour, and edge, a thin line around it where the picture is mixed.
 -- First what the eye should see, white or black by the picture, and only then the role: in dark mode the roles have changed sides, and the picture has not.
+-- In dark mode it is white, and black only on a very light picture. In light mode, on a mixed picture, whatever fits more of it.
 function paper.look(ui, path, x, y, w, h)
     local plain = { role = "text" }          -- without a picture: black on a white page, white on a black one
     if not path then return plain end
@@ -52,7 +53,7 @@ function paper.look(ui, path, x, y, w, h)
     if count == 0 then return plain end
     if dark / count < 0.04 then return { role = black } end
     if light / count < 0.04 then return { role = white } end
-    if dark <= light then return { role = black, edge = white } end
+    if dark <= light and not ui.inverted then return { role = black, edge = white } end
     return { role = white, edge = black }
 end
 return paper

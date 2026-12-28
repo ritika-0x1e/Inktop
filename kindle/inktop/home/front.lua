@@ -13,6 +13,7 @@ local PATIENCE = 90                                     -- seconds to wait for a
 local GUESS = 2.5                                       -- covered for so long without a word: Amazon's home is probably there
 
 -- h: what the home offers: win, log, now, after, blocked, blocked_now, switched_off, quit, and paused_file, which outlives a crash
+-- h.stays() is called once for each coming back, when the page is in front to stay. Not when the lock screen has cleaned the glass meanwhile.
 function front.start(h)
     local win, log, now = h.win, h.log, h.now
     local jump, landed, doubted                         -- the coming back that is going on, the last one that worked, and that one while it is in doubt
@@ -47,10 +48,16 @@ function front.start(h)
         if not j.ready and not win.front and at - j.since > GUESS then j.ready = at end
         if win.front and j.ready and at - math.max(j.last, j.ready, shown - 0.3) >= SETTLE then
             jump, landed = nil, { at = at, jump = j }
-            log("in front to stay, %.2f s after %s, %d times", at - j.since, j.why, j.count); return
+            log("in front to stay, %.2f s after %s, %d times", at - j.since, j.why, j.count)
+            if not j.cleaned then h.stays() end
+            return
         end
         if j.ready and at - j.ready > LASTS then jump = nil; log("FAILED: not in front %.2f s after Amazon's home had opened, %d times", at - j.ready, j.count); return end
-        if not j.ready and at - j.since > PATIENCE then jump = nil; log("Amazon's home has not opened. The page is in front"); return end
+        if not j.ready and at - j.since > PATIENCE then
+            jump = nil; log("Amazon's home has not opened. The page is in front")
+            if win.front and not j.cleaned then h.stays() end
+            return
+        end
         if request and at - request >= ANSWER then log("no answer for %.1f s", at - request); request = nil end
         if not win.front and j.ready and not request and at - shown > 0.3 then          -- just shown: whether it is covered comes a moment later
             local why = h.blocked_now()
@@ -109,10 +116,21 @@ function front.start(h)
         end)
         doubted = l
     end
-    function t.unblocked()                              -- unlocked, or the computer has given the drive back
+    -- An app has closed and our page simply shows again. Often Amazon's home opens next, and then the coming back above counts, not this
+    local again = 0
+    function t.uncovered()
+        again = again + 1
+        local mine = again
+        h.after(SETTLE * 1000, function() if mine == again and win.front and not t.unsettled() then log("in front again, and nothing else came"); h.stays() end end)
+    end
+    function t.hidden() again = again + 1 end           -- covered, or the Kindle is locked
+    function t.locked() again = again + 1; if jump then jump.cleaned = true end end
+    function t.unsettled() return jump ~= nil or waiting or missed end
+    function t.unblocked(unlocked)                      -- unlocked, or the computer has given the drive back
         if missed and not h.locked and not h.drive then
             if h.switched_off() then log("DESKTOP_OFF found: the home ends"); return h.quit() end
             start("nothing is in the way any more", true)
+            if jump and unlocked then jump.cleaned = true end
         end
     end
     function t.other_app()                              -- something else is opening: stay out of its way

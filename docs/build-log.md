@@ -5,6 +5,12 @@ Written by Claude Code. Newest first. Say what was tested on the Kindle and what
 ## For the docs
 Corrections for the planning chat to make in the other docs. Remove a line once it is done.
 
+- **Fixes, round 3, 2026-12-28.** Built, on the laptop only. What the other docs do not say yet:
+  - fixes.md: the owner's additions of 2026-12-28 are not in it: a full refresh after every change of screen in the Gallery (this replaces the three cases of point 2 there; Files keeps them),
+    point 5 (Rotate) and point 6 (the home's shadow).
+  - ui.md: `window:change(build, whole)`, `lib/glass.lua`, and the rule that a pixmap is only copied with `gdk_draw_drawable`.
+  - home.md: the full refresh when the home comes back, and when not.
+  - credits.md: it names nine icons in `kindle/inktop/icons/`. That folder is gone; all 24 are in `docs/design/icons`.
 - **Fixes, round 2, 2026-12-27.** Built, on the laptop only. What the other docs do not say yet:
   - files.md: the header line `# Writes: beside` or `inside` for actions, Show system files, the list `inktop/state/made-folders`, and the rules for protected places as built.
   - home.md: System has two pages of rows, with Screenshot in 5 seconds and Fast keys (off at first). Arrange icons is now Screen layout.
@@ -63,6 +69,55 @@ Corrections for the planning chat to make in the other docs. Remove a line once 
 - home.md, home-plan.md and device.md: the takeover test is done; the answers to their open questions are in the table below. The Browser
   icon should open a start page, not the bare app. Which page is the owner's choice; DuckDuckGo's light page for now.
 - device.md: the network driver is started by `volumd` with `modprobe g_ether`. The firewall already lets everything in over `usb0`.
+
+## 2026-12-28
+### Fixes, round 3
+Built from fixes.md, "Round 3", points 1 to 4, and the owner's points 5 and 6 and new rule for the shadow, on the laptop only. **Nothing here was on the Kindle.**
+
+**1. Dark mode**
+- The pretended display now does what was measured: `kindle_screen.look()` turns round the whole screen memory, and `ui-trace.lua` turns round every cairo copy of a pixmap of 62 x 62 or more.
+  With the code of round 2 the new `tests/test-dark.py` failed as the owner saw it: on a dark wallpaper a negative, white tiles and a black clock; opened pictures negative.
+  One difference: here the Gallery's list was a negative too, and on the Kindle it looked right. That is still not explained.
+- Both cairo copies are now `gdk_draw_drawable`, cut to the area that is drawn and to the item. `DISPLAY_INVERTS_PICTURES=yes`.
+- Handing over a picture the other way round: 33 ms for a whole page on the laptop, 193 ms before. A switch of the mode, from the event to the home drawn with a wallpaper: about 65 to 105 ms on the laptop, 30 to 75 ms with the old (wrong) code. Not measured on the Kindle.
+- Clock and weather in dark mode: white, with the black edge on a mixed picture, and black only when fewer than 4 % behind them are dark.
+
+**2. Opened pictures, and the shadow in the Gallery**
+- New: `lib/glass.lua`, for the Gallery and Files. Another screen is drawn whole. The Gallery then asks for one full refresh for every change of screen, 1 s after the last drawing, and not
+  while something loads. One second, because a page takes no taps in its first half second: with less, quick taps would each flash.
+- Small pictures still on their way to the page hold it back, so the list flashes once, when it is complete.
+- Opening the Gallery itself does not flash: it was not in the owner's list. Selecting pictures does not either.
+- Files keeps the rule of fixes.md: after Previous or Next, and when the list is back.
+
+**3. `tests/pictures.py`** runs through every page in both modes, and ends with an error when a page does not come. New: Files with every kind of file, the locks, a tapped tile, all seven kinds of weather.
+
+**4. Icons**
+- The nine older drawings in `kindle/inktop/icons` are gone. The installer takes all 24 from `docs/design/icons`, unchanged. `test-install.sh` compares them byte for byte, for a first install and an update.
+- No other icon was found. Ticks and the check marks are drawn in the code and stay.
+
+**5. Rotate**
+- Cause of the white background: the same cairo copy as in point 1. In dark mode the old code showed the page around the picture white and the picture as a negative, in all four positions.
+- Not found on the laptop: a bar or an old position that stays. In light mode the old code left nothing behind in the screen memory. So what stayed there was most likely only on the glass.
+- Now one part covers everything between the title and the bottom bar: the page's colour first, then the picture. The page after Cancel and Save copy is drawn whole. One full refresh for each turn and one after leaving.
+
+**6. The shadow of Amazon's home**
+- `front.lua` tells the home when it is in front to stay, and the home then asks for one full refresh after its last drawing. The same function as for moving tiles, so never two for one return.
+- When an app closes and Amazon's home does not open, nothing used to say "to stay". Now 1.3 s in front without anything else coming counts as that.
+- None after unlocking: the lock picture has cleaned the glass. If the Kindle is locked while the home is just coming back, there is none either.
+- If Amazon's home covers the page again after the flash, that is a new return, and it flashes again.
+
+**Tests:** laptop only, nothing on the Kindle. In the last full run 13 of 15 test files passed, `test-dark.py` (291 checks) among them. The other two:
+- `test-gallery.py`, part `work`: the first tap on a photo was lost, in two of three full runs. Alone, and in 6 more runs on a busy laptop, it passed. Why the tap is lost is not found.
+- `test-pages.py`, parts `time1` and `time2` (a covered page uses less than 0.3 ms in 3 s): failed in all three full runs, passed alone afterwards. Under load `time1` also failed with the old code.
+
+**To look at on the Kindle, only it can show these**
+- Dark and light: home with a dark, a mixed, a very light and no wallpaper; Gallery list, opened picture, Rotate, Find wallpapers, Files, Browser, clock previews, dashboard preview; switching with each open.
+- That the shadows and bars are really gone: whether `FULL_REFRESH=driver` works at all has not been seen yet for these pages.
+- Whether one flash for every screen of the Gallery is pleasant, and whether 1 s after the drawing is right.
+- The home: from the library, back from Amazon's home, an app, Verso and KOReader. One flash each. None after unlocking or closing a popup.
+- The new icons, and how long a switch of the mode takes.
+
+**Commit message:** `Fixes, round 3: dark mode as measured, no shadows in the Gallery, Rotate and the home, new icons`
 
 ## 2026-12-27
 ### Fixes, round 2

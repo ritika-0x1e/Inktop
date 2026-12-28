@@ -16,7 +16,7 @@ return function(ui, o)
     local buttons = {}
     for n, c in ipairs(o.choices) do buttons[n] = function() c.fn(folder) end end
     load()
-    return { compose = function(w, width, height)
+    return { where = function() return folder .. "\n" .. page end, compose = function(w, width, height)
         local y = list.head(ui, w, o.title, width, o.icon) + px(20)
         y = list.text(ui, w, folder == fs.root and "Choose a folder" or "To: " .. fs.place(folder), y, width, { size = 32, bold = true, cut = "start" }) + px(12)
         local rows = {}

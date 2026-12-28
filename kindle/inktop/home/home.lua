@@ -97,7 +97,7 @@ local function open_app(a, item)
         if b.bare then ui.after(3000, function()
             if not awake() then return end
             if win.whole_at and win.whole_at > ended then return log("not drawn again: the whole page was drawn %.2f s after %s had ended", win.whole_at - ended, b.name) end
-            win:redraw(0, 0, win.width, win.height, b.name .. " has ended")
+            win:redraw(0, 0, win.width, win.height, b.name .. " has ended"); home.stays()
         end) end
         if busy == b and code ~= 0 and not b.seen then rest(); problem(b.name .. " did not open", "Its command ended with the error " .. code .. ".") end
     end)
@@ -107,8 +107,9 @@ end
 
 -- The tiles --------------------------------------------------------------------------------------------------------------
 local refresh, whole, tiles_move
--- Moving tiles leaves a faint trace on the glass. When it has ended, the glass is refreshed in full, once: after the last drawing, never while tiles move,
--- and not over an app. Then it waits until the page is in front again.
+-- Moving tiles leaves a faint trace on the glass, and so does what was there before the home came to the front: Amazon's home, an app, a reader. When moving has
+-- ended, or the home is in front to stay (front.lua says when), the glass is refreshed in full, once: after the last drawing, never while tiles move, and not over an app.
+-- Then it waits until the page is in front again. Not after unlocking: the lock picture has cleaned the glass.
 local SETTLE = 0.6                           -- seconds from a drawing until it surely is on the glass
 local traces, cleaning = false, false
 local function clean_glass()
@@ -116,14 +117,16 @@ local function clean_glass()
     cleaning = true
     ui.after(SETTLE * 1000, function()
         cleaning = false
-        if tiles_move() or busy or not awake() then return end          -- the next drawing asks again
-        if win.whole_at and now() - win.whole_at < SETTLE - 0.05 then return clean_glass() end
+        if tiles_move() or busy or not awake() or ahead.unsettled() then return end          -- the next drawing asks again, or home.stays
+        if win.drawn_at and now() - win.drawn_at < SETTLE - 0.05 then return clean_glass() end
         if not traces then return end
         traces = false
         local way, why = ui.full_refresh()
         log("full refresh: %s", way or "not done, " .. why)
     end)
 end
+function home.stays() if not home.locked then traces = true; clean_glass() end end
+local by_lock, covered_at = false, 0         -- by_lock: it is the lock screen that covers the page, not an app
 local tiles = grid.new({ ui = ui, win = win, log = log, now = now, after = ui.after, blocked = home.blocked,
     save = function(text) if not kindle.set("cells", text) then return false end; settings.cells = text; return true end,
     not_saved = function() problem("Not saved", "The tile is back in its old place. Does a computer have the Kindle's drive, or is it full?") end,
@@ -205,6 +208,10 @@ local function arrange() if now() < arrange_until and awake() then arrange_until
 local function check_sleep() if awake() then refresh(); ask_weather() end end
 function win.on_cover(is_front)
     log("the home is %s", is_front and "in front" or "covered")
+    if is_front then
+        if not by_lock then ahead.uncovered() end
+        by_lock = false
+    else ahead.hidden(); by_lock, covered_at = home.locked, now() end
     if is_front then ahead.answered(); ui.after(50, function() check_sleep(); arrange() end); return end
     view.shown = false
     tiles:finish("something else is in front")
@@ -291,11 +298,14 @@ ui.listen(0, function(line)
             ahead.other_app()
         elseif there == "1" then ahead.opened() end
     end
-    if line:find("goingToScreenSaver", 1, true) then home.locked = true; traces = false; tiles:finish("the Kindle is locked")          -- the lock picture cleans the glass
+    if line:find("goingToScreenSaver", 1, true) then
+        by_lock = win.front or by_lock or now() - covered_at < 2         -- the lock screen can cover the page before this is heard
+        home.locked = true; traces = false; ahead.locked()               -- the lock picture cleans the glass
+        tiles:finish("the Kindle is locked")
     elseif line:find("outOfScreenSaver", 1, true) then
         home.locked = false
         ui.after(500, function() check_sleep(); win:wake() end)
-        ahead.unblocked()
+        ahead.unblocked(true)
     end
     local mode = line:match("driveModeStateChanged%D*(%d)")
     if mode then

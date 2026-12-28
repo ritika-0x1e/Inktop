@@ -82,8 +82,10 @@ void cairo_set_line_join(void *, int);
 void gtk_widget_hide(void *);
 void gtk_widget_destroy(void *);
 void *gdk_pixmap_new(void *, int, int, int);
-void gdk_cairo_set_source_pixmap(void *, void *, double, double);
 void *gdk_gc_new(void *);
+void gdk_draw_drawable(void *, void *, void *, int, int, int, int, int, int);
+void *cairo_get_target(void *);
+void cairo_surface_mark_dirty(void *);
 void gdk_draw_gray_image(void *, void *, int, int, int, int, int, const char *, int);
 int gdk_input_add(int, int, void (*)(void *, int, int), void *);
 typedef struct { int type; void *window; signed char send_event; int state; } GdkEventVisibility;
@@ -351,6 +353,7 @@ end
 -- A grey picture made by lib/picture.lua: its size on a line, then one byte a pixel. It is kept by the X server, not here.
 -- Its file holds what the eye should see, in dark mode too: a picture stays as it is. On a Kindle whose display turns pictures round in dark mode,
 -- like everything else that is drawn, it is handed over the other way round. device.conf says which kind this is, and only this place asks.
+-- A pixmap is only ever copied with GDK, see copy_pixmap. Cairo's copy is wrong on the Kindle: in dark mode it turns the greys of a large pixmap round.
 local device_text
 local function device(name)
     if not device_text then
@@ -383,14 +386,27 @@ local function pixmap_of(path, widget)
     local data = f:read("*a"); f:close()
     local start = #string.format("P5\n%d %d\n255\n", w, h)
     if #data ~= start + w * h then return nil end
-    if inverted then data = data:sub(1, start) .. data:sub(start + 1):gsub(".", function(c) return string.char(255 - c:byte()) end) end
+    local bytes = ffi.cast("const char *", data) + start
+    local turned = inverted and ffi.new("int32_t[?]", math.ceil(w * h / 4))
+    if turned then                          -- four pixels at a time: there are 1.5 million on a whole page
+        ffi.copy(turned, bytes, w * h)
+        for n = 0, math.ceil(w * h / 4) - 1 do turned[n] = bit.bnot(turned[n]) end
+        bytes = ffi.cast("const char *", turned)
+    end
     local target = gtk.gtk_widget_get_window(widget)
     p = { w = w, h = h, inverted = inverted, pixmap = gdk.gdk_pixmap_new(target, w, h, -1) }
     local gc = gdk.gdk_gc_new(p.pixmap)
-    gdk.gdk_draw_gray_image(p.pixmap, gc, 0, 0, w, h, 0, ffi.cast("const char *", data) + start, w)
+    gdk.gdk_draw_gray_image(p.pixmap, gc, 0, 0, w, h, 0, bytes, w)
     gobject.g_object_unref(gc)
     pictures[path] = p
     return p
+end
+
+-- Copies a part of a pixmap to a window or another pixmap, unchanged. GDK does not know cairo's clip, so x, y, w and h must be exactly what may be drawn on.
+local function copy_pixmap(target, pixmap, from_x, from_y, x, y, w, h)
+    local gc = gdk.gdk_gc_new(target)
+    gdk.gdk_draw_drawable(target, gc, pixmap, from_x, from_y, x, y, w, h)
+    gobject.g_object_unref(gc)
 end
 
 -- What a free part draws with. All places are real pixels; text sizes are for a 1072 wide screen, as in the style file.
@@ -455,8 +471,20 @@ function painter:picture(path, x, y)        -- returns false when it cannot be s
     if not self.widget then return picture_to_file(self.cr, path, x, y) end
     local p = pixmap_of(path, self.widget)
     if not p then return false end
-    gdk.gdk_cairo_set_source_pixmap(self.cr, p.pixmap, x, y)
-    cairo.cairo_rectangle(self.cr, x, y, p.w, p.h); cairo.cairo_fill(self.cr)
+    x, y = math.floor(x), math.floor(y)
+    local left, top, right, bottom = x, y, x + p.w, y + p.h            -- only inside the part of the page that is drawn now, and inside the item
+    local function only(rx, ry, rw, rh)
+        left, top = math.max(left, math.ceil(rx)), math.max(top, math.ceil(ry))
+        right, bottom = math.min(right, math.floor(rx + rw)), math.min(bottom, math.floor(ry + rh))
+    end
+    only(self.area.x, self.area.y, self.area.width, self.area.height)
+    only(self.item.x, self.item.y, self.item.w, self.item.h)
+    if left < right and top < bottom then
+        local surface = cairo.cairo_get_target(self.cr)
+        cairo.cairo_surface_flush(surface)  -- what cairo has drawn so far comes first, and it must know that somebody else drew
+        copy_pixmap(self.target, p.pixmap, left - x, top - y, left, top, right - left, bottom - top)
+        cairo.cairo_surface_mark_dirty(surface)
+    end
     return true
 end
 function painter:icon(shapes, x, y, size, edge)         -- shapes from lib/icons.lua. edge: a role, for a thin line around it, as for text
@@ -615,8 +643,8 @@ function window:settle(ms)                  -- no taps for a moment: a finger on
     ui.after(ms, function() self.unsettled = self.unsettled - 1 end)
 end
 
--- Shows something else in the same window. build(window) adds the parts again; only what differs is drawn again.
-function window:change(build)
+-- Shows something else in the same window. build(window) adds the parts again; only what differs is drawn again, or with whole, a reason, all of the page.
+function window:change(build, whole)
     if not build and not self.width then return end
     local before, old = looks(self), tappable(self)
     for key, i in pairs(before) do before[key] = { x = i.x, y = i.y, w = i.w, h = i.h } end
@@ -640,6 +668,7 @@ function window:change(build)
     self:place(self.width, self.height, true)
     if self.raw and not self.typing then self.raw.close() end
     if (same ~= #tappable(self) or same ~= #old) and not self.steady then self:settle(style.settle) end
+    if whole then return self:redraw(0, 0, self.width, self.height, whole) end
     local after = looks(self)
     local function redraw(r) self:redraw(r.x, r.y, r.w, r.h) end
     for key, r in pairs(before) do if not after[key] then redraw(r) end end
@@ -651,7 +680,7 @@ end
 -- why: for a drawing of the whole page, what on_whole is told. on_whole(why) hears of each one that reached the glass, and whole_at is when the last did.
 function window:redraw(x, y, w, h, why)
     if not self.widget or not self.width then return end
-    if self.back then self:draw({ x = x, y = y, width = w, height = h }, gdk.gdk_cairo_create(self.back)) end
+    if self.back then self:draw({ x = x, y = y, width = w, height = h }, self.back) end
     if self.quiet and self.quiet() then self.stale = true; return end
     self.why = why or self.why
     gtk.gtk_widget_queue_draw_area(self.widget, x, y, w, h)
@@ -674,16 +703,14 @@ function window:show_area(area)
     if not self.back or self.back_w ~= self.width or self.back_h ~= self.height then
         if self.back then gobject.g_object_unref(self.back) end
         self.back, self.back_w, self.back_h = gdk.gdk_pixmap_new(gtk.gtk_widget_get_window(self.widget), self.width, self.height, -1), self.width, self.height
-        self:draw({ x = 0, y = 0, width = self.width, height = self.height }, gdk.gdk_cairo_create(self.back))
+        self:draw({ x = 0, y = 0, width = self.width, height = self.height }, self.back)
     end
-    local cr = gdk.gdk_cairo_create(gtk.gtk_widget_get_window(self.widget))
-    gdk.gdk_cairo_set_source_pixmap(cr, self.back, 0, 0)
-    cairo.cairo_rectangle(cr, area.x, area.y, area.width, area.height); cairo.cairo_fill(cr)
-    cairo.cairo_destroy(cr)
+    copy_pixmap(gtk.gtk_widget_get_window(self.widget), self.back, area.x, area.y, area.x, area.y, area.width, area.height)
 end
 
-function window:draw(area, cr, rehearsal)
-    cr = cr or gdk.gdk_cairo_create(gtk.gtk_widget_get_window(self.widget))
+function window:draw(area, target, rehearsal)          -- target: a pixmap, or nil for the window. rehearsal: a cairo drawing that nobody sees, in place of both
+    target = target or gtk.gtk_widget_get_window(self.widget)
+    local cr = rehearsal or gdk.gdk_cairo_create(target)
     cairo.cairo_rectangle(cr, area.x, area.y, area.width, area.height); cairo.cairo_clip(cr)
     ink(cr, "page"); cairo.cairo_paint(cr)
     if self.popup then
@@ -698,7 +725,7 @@ function window:draw(area, cr, rehearsal)
             if item.x < area.x + area.width and item.x + item.w > area.x then
                 cairo.cairo_save(cr)
                 cairo.cairo_new_path(cr); cairo.cairo_rectangle(cr, item.x, y, item.w, item.h); cairo.cairo_clip(cr)
-                item.paint(setmetatable({ cr = cr, swap = item.pressed and not item.plain, widget = self.widget, rehearsal = rehearsal }, painter), item)
+                item.paint(setmetatable({ cr = cr, swap = item.pressed and not item.plain, widget = self.widget, target = target, area = area, item = item, rehearsal = rehearsal }, painter), item)
                 cairo.cairo_restore(cr)
             end
         elseif item.picture then
@@ -852,6 +879,7 @@ function window:show(hidden)                 -- hidden: made ready, and shown la
             hook("exposed", self)
         end
         self:show_area(e.area)
+        self.drawn_at = ui.now()
         self:drawn_whole(e)
         hook("drawn", self, e.area)
         if typing_log then note_time("drawn", e.area.x .. " " .. e.area.y .. " " .. e.area.width .. " " .. e.area.height) end
@@ -974,7 +1002,7 @@ function window:show(hidden)                 -- hidden: made ready, and shown la
     gdk.gdk_flush()
     -- While the window manager prepares the window, draw once out of sight: that loads the fonts, the slowest part of a first drawing.
     local surface = cairo.cairo_image_surface_create(2, self.width, self.height)        -- 2: one byte a pixel
-    self:draw({ x = 0, y = 0, width = self.width, height = self.height }, cairo.cairo_create(surface), true)
+    self:draw({ x = 0, y = 0, width = self.width, height = self.height }, nil, cairo.cairo_create(surface))
     cairo.cairo_surface_destroy(surface)
     hook("ready", self)
 end
@@ -1005,7 +1033,7 @@ function ui.read_dark_mode()
     if p then p:close() end
     return value ~= "" and value ~= "Y8", value
 end
-function ui.set_inverted(inverted, win)     -- the display itself inverts what is drawn with colours
+function ui.set_inverted(inverted, win)     -- the display itself turns round all that is on the screen
     ui.inverted = inverted
     if win and win.widget and win.width then win:redraw(0, 0, win.width, win.height) end
 end

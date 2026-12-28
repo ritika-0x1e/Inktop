@@ -35,6 +35,9 @@ def read(path):
         return ""
 
 
+ks.turned = lambda: "INV" in read(T + "/prop.epdcMode")
+
+
 def ok(what, good):
     print(("ok   " if good else "FAIL ") + what, flush=True)
     if not good:
@@ -194,6 +197,7 @@ def install():                                  # all of Inktop, or only the fil
             for f in names:
                 if os.path.relpath(folder + "/" + f, US) not in keep:
                     os.remove(folder + "/" + f)
+    os.makedirs(IK + "/icons", exist_ok=True)
     for f in os.listdir(ROOT + "/docs/design/icons"):
         shutil.copy(ROOT + "/docs/design/icons/" + f, IK + "/icons/")
     for f in os.listdir(IK + "/apps"):          # the same app files, but this folder's programs

@@ -69,7 +69,7 @@ return function(ui, win, o)
         stop(); small:stop()
         local mine, state = round, nil
         local file, shown = kindle.here .. "/wallpaper", kindle.here .. "/wallpaper.of"
-        local view = {}
+        local view = { opened = function() return state == true end, loading = function() return state == nil end }
         local function back() stop(); o.show(results) end
         local function save(done)
             if o.away() then return end
@@ -115,7 +115,7 @@ return function(ui, win, o)
     local function on() message.say(nil); if page < pages() then page = page + 1; o.change() elseif site_page < site_pages then search(true) end end
     local function back() message.say(nil); if page > 1 then page = page - 1; o.change() end end
     local function other_words() ask() end
-    results = { swipe = function(way) if way > 0 then on() else back() end end, compose = function(w, width, height)
+    results = { where = function() return page end, busy = function() return small.job ~= nil end, swipe = function(way) if way > 0 then on() else back() end end, compose = function(w, width, height)
         local top = list.head(ui, w, words, width, o.icon, nil, message) + px(16)
         local more = page < pages() or site_page < site_pages
         local bottom = list.bottom(ui, height)

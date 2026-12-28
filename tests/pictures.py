@@ -2,13 +2,14 @@
 """Takes pictures of Inktop's screens on a computer, light and dark, as the eye would see them. For looking at, it checks nothing.
 
 INKTOP_TEST_LUAJIT=/path/to/luajit tests/pictures.py <folder> [name of a screen]
-Dark: ui-trace.lua inverts the colours but not the pictures, as the Kindle's display does. The strip of Amazon's status bar is left empty.
+Dark: ks.look() shows what the eye sees, with a display that does what was measured on the Kindle. Ends with an error when a page did not come. The strip of Amazon's status bar is left empty.
 """
 import math, os, random, shutil, subprocess, sys, time
 from PIL import Image, ImageDraw
 import fake_kindle as fk, kindle_screen as ks
 from fake_kindle import *
 
+missing = []
 LOG = TMP + "/inktop-home.log"
 MODE = "light"
 
@@ -90,6 +91,22 @@ def shot_weather():
         settings(wallpaper="ridges.png"); home(); keep("home-weather-no-place"); off()
 
 
+def shot_kinds():                               # all seven kinds of weather, side by side in one picture
+    wallpapers()
+    for m in both():
+        sheet = Image.new("L", (480 * 2, 250 * 4), 128)
+        for n, (icon, word) in enumerate((("clear", "Sunny"), ("partly-cloudy", "Partly cloudy"), ("cloudy", "Cloudy"), ("fog", "Fog"), ("rain", "Rain"), ("snow", "Snow"), ("thunder", "Storm"))):
+            weather(word=word, icon=icon); settings(wallpaper="ridges.png" if n % 2 else "", **PLACE); home(); shows("weather-" + icon) or missing.append(icon)
+            sheet.paste(ks.look().crop((562, BAR, 1036, BAR + 244)), (480 * (n % 2), 250 * (n // 2))); off()
+        sheet.save("%s/weather-kinds-%s.png" % (OUT, m))
+
+
+def shot_tapped():
+    wallpapers()
+    for m in both():
+        weather(); settings(wallpaper="ridges.png", **PLACE); home(); x, y = where("gallery"); ks.finger(x, y + BAR, 1); time.sleep(0.2); keep("home-tapped"); off(); ks.finger(x, y + BAR, 0)
+
+
 def scene(seed, size=(900, 1200)):              # hills under a sky, drawn, so that no picture from elsewhere is needed
     r = random.Random(seed); w, h = size; im = Image.new("L", size, r.randint(150, 235)); d = ImageDraw.Draw(im)
     x, y, s = r.randint(w // 5, w * 4 // 5), r.randint(h // 8, h // 3), w // 12
@@ -107,7 +124,8 @@ def folder():                                   # a drive with a few things on i
         path = US + "/Pictures/%s%s.jpg" % ("Trip/" if n > 6 else "", ("lake", "hills", "morning", "road", "sea", "forest", "harbour", "valley", "field", "bridge", "dunes")[n])
         scene(n, (1200, 900) if n % 3 == 0 else (900, 1200)).save(path); day = now - 86400 * (0, 0, 0, 0, 1, 1, 9, 30, 30, 30, 30)[n] - 60 * n
         os.utime(path, (day, day))
-    write(US + "/notes.txt", "Things to buy\n\n- paper\n- ink\n- a new cable\n"); write(US + "/A long name of a book that does not fit on one line of the list.epub", "x" * 640000); write(US + "/old things.zip", "x" * 40000)
+    os.makedirs(US + "/books/Old ones", exist_ok=True); scene(4, (900, 1200)).save(US + "/books/cover.png"); write(US + "/books/list.dat", "x" * 3000)        # one of every kind. At the top they would be protected
+    write(US + "/books/notes.txt", "Things to buy\n\n- paper\n- ink\n- a new cable\n"); write(US + "/books/A long name of a book that does not fit on one line of the list.epub", "x" * 640000); write(US + "/books/old things.zip", "x" * 40000)
     write(US + "/documents/book.txt", "x"); write(US + "/koreader/history.lua", 'return { { ["file"] = "%s/documents/book.txt", ["time"] = 1 } }' % US)
     write(US + "/documents/book.sdr/metadata.txt.lua", 'return { ["doc_pages"] = 312, ["percent_finished"] = 0.42, ["doc_props"] = { ["title"] = "The Time Machine", ["authors"] = "H. G. Wells" } }')
 
@@ -127,7 +145,7 @@ class page:                                     # one of our screens, open for a
 
 def go(label, shown=None, name=None, pause=0.7):        # tap, wait for these words, and keep a picture
     press(label, pause)
-    if shown and not wait(lambda: shows(shown), 9): print("missing: " + shown)
+    if shown and not wait(lambda: shows(shown), 9): missing.append(shown); print("missing: " + shown)
     time.sleep(0.9)
     if name: keep(name)
 
@@ -155,7 +173,7 @@ def shot_system():
     for m in both():
         weather(); settings(**BASE)
         with page("system"):
-            keep("system"); go("row|About", "Largest", "about"); go("Back", "row|Clock"); go("row|Reset", "first place", "reset"); go("Cancel", "row|Clock"); go("row|Weather", "Change", "place"); go("Change", "key done", "place-typing"); keys("spring"); go("key done", "Which one?", "place-found")
+            keep("system"); go("row|Reset", "first place", "reset"); go("Cancel", "row|Clock"); go("Next", "row|About", "system-2"); go("row|About", "Largest", "about"); go("Back", "row|About"); go("Previous", "row|Clock"); go("row|Weather", "Change", "place"); go("Change", "key done", "place-typing"); keys("spring"); go("key done", "Which one?", "place-found")
         for style in ("bold", "classic"):
             settings(clock_style=style, **BASE)
             with page("system"): go("row|Clock", "clock|", "clock-" + style)
@@ -184,7 +202,8 @@ def shot_files():
     for m in both():
         settings()
         with page("files"):
-            keep("files"); hold_on("row|" + US + "/notes.txt"); keep("files-actions"); go("Back"); go("row|" + US + "/notes.txt", "paper", "files-text"); go("Back")
+            books = "row|" + US + "/books"; keep("files"); go(books, "head books", "files-kinds"); hold_on(books + "/notes.txt"); keep("files-actions"); go("Back"); go(books + "/notes.txt", "paper", "files-text"); go("Back")
+            go(books + "/cover.png", "picture ", "files-picture"); go("Back", "row|"); go("Back to Kindle", "row|" + US + "/Pictures"); go("Menu", "Show system files"); go("row|Show system", "|mark\t", "files-system"); go("Menu", "Hide system files"); go("row|Hide system")
             go("row|" + US + "/Pictures", "head Pictures", "files-folder"); go("Select"); go("row|" + US + "/Pictures/hills.jpg"); go("row|" + US + "/Pictures/lake.jpg", "2 selected", "files-select"); go("Cancel")
             go("New", "key done", "files-new")
 
@@ -200,7 +219,7 @@ def shot_gallery():
         settings(**dict(BASE, wallpaper="sea.jpg"))
         with page("gallery"):
             time.sleep(4); keep("gallery"); p = "photo|" + US + "/Pictures/lake.jpg"; hold_on(p); keep("gallery-select"); go("photo|" + US + "/Pictures/hills.jpg"); go("Delete", "recycle", "gallery-delete"); go("Cancel"); go("Cancel")
-            go(p, "picture ", "photo"); go("Menu", "row|Rotate", "photo-menu"); go("row|Details", "pixels", "photo-details"); go("Back", "row|Rotate"); go("row|Move", "Move here", "photo-move")
+            go(p, "picture ", "photo"); go("Menu", "row|Rotate", "photo-menu"); go("row|Details", "pixels", "photo-details"); go("Back", "row|Rotate"); go("row|Move", "Choose a folder"); go("row|" + US + "/Pictures", "Move here", "photo-move")
 
 
 def shot_find():
@@ -239,6 +258,7 @@ if __name__ == "__main__":
     if len(names) == 1:
         setup()
         SHOTS[names[0]]()
+        sys.exit(bool(missing))
     else:                                       # side by side, each on a screen of its own
         jobs = [subprocess.Popen([sys.executable, sys.argv[0], OUT, n], stdin=subprocess.DEVNULL) for n in names]
         sys.exit(any([j.wait() for j in jobs]))

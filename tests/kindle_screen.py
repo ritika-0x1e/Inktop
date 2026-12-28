@@ -25,9 +25,15 @@ XT.XTestFakeMotionEvent.argtypes = [c.c_void_p, c.c_int, c.c_int, c.c_int, c.c_u
 XT.XTestFakeButtonEvent.argtypes = [c.c_void_p, c.c_uint, c.c_int, c.c_ulong]
 
 
-def look(path=None):
+turned = lambda: False                           # is dark mode on? fake_kindle.py asks the pretended Kindle
+
+
+def look(path=None, memory=False):
+    """What the eye sees. In dark mode the display turns round everything that is in the screen memory. memory: that memory itself."""
     i = X.XGetImage(d, root, 0, 0, 1072, 1448, 0xffffffff, 2).contents
     im = Image.frombuffer("RGB", (1072, 1448), c.string_at(i.data, i.bpl * i.h), "raw", "BGRX", i.bpl, 1).convert("L")
+    if turned() and not memory:
+        im = im.point(lambda v: 255 - v)
     if path:
         im.save(path)
     return im

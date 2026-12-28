@@ -42,3 +42,4 @@ inktop/icons/lock.svg
 inktop/lib/message.lua
 inktop/gallery/turn.lua
 inktop/gallery/rotate-page.lua
+inktop/lib/glass.lua

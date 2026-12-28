@@ -21,7 +21,8 @@ local folder_view
 local system_files = false                   -- "Show system files": the protected ones too, only to look at, until Files closes
 local stop_running                           -- set while a script or a copy runs
 
-local function change() win:change() end
+local glass = require("glass")(ui, win)
+local function change() glass.change(view) end
 local function show(v) view = v; change() end
 function win.compose(w, width, height)
     w.steady = view.typing and w.typing or false                      -- keys must not wait for the page to settle
@@ -162,7 +163,7 @@ local function open_picture(f)
     local all, at = {}, 1
     for _, e in ipairs(entries) do if e.kind == "image" then all[#all + 1] = e; if e.path == f.path then at = #all end end end
     local state, turn = nil, 0               -- nil: loading, a text: what is wrong, true: it is there
-    local v = {}
+    local v = { opened = function() return state == true end }
     local function load_picture()
         turn = turn + 1; state = nil
         local mine = turn
@@ -179,7 +180,7 @@ local function open_picture(f)
     end
     local function on() at = at + 1; load_picture() end
     local function back() at = at - 1; load_picture() end
-    local function menu() show(folder_view); local e = all[at]; ui.after(1, function() win.menu({ e }) end) end
+    local function menu() win.menu({ all[at] }) end
     function v.compose(w, width, height)
         local room = height - px(ui.style.foot)
         if state == true then
@@ -330,7 +331,7 @@ local function folder_menu() win.menu({ { name = fs.title(folder), label = fs.ti
 
 local function unmark() marked = nil; back_to_folder() end
 
-folder_view = { compose = function(w, width, height)
+folder_view = { list = true, compose = function(w, width, height)
     by_path = {}
     local rows = {}
     for i, f in ipairs(entries) do

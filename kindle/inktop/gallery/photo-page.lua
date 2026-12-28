@@ -30,6 +30,9 @@ return function(ui, win, o)
     local function leave() turn = turn + 1; if job then kindle.stop(job); job = nil end; o.back(at) end
     function view.swipe(way) if way > 0 then on() else back() end end
     view.load = load
+    function view.opened() return state == true end       -- these three for lib/glass.lua
+    function view.loading() return state == nil end
+    function view.where() return turn end
     function view.compose(w, width, height)
         local room = height - px(ui.style.foot)
         if state == true then

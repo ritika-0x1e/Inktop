@@ -155,9 +155,9 @@ def part_mode(first=0):                         # switching light and dark while
     settings(); dark(False); home(); opened(); w = cover(); time.sleep(0.5); dark(True); time.sleep(1.5); gone(w); app(AMAZON); time.sleep(1.5)
     ok("changed behind another app: right once it is back", seen().getpixel((20, 1300)) == 0 and greys(seen())[1] == 255)
     w = cover(); time.sleep(0.5); n = len(drawn()); dark(False); time.sleep(1.5); gone(w); app(AMAZON); time.sleep(1.5); new = drawn()[n:]; ok("and back again, without a second drawing: %s" % new, seen().getpixel((20, 1300)) == 255 and len(new) == 1); home("off")
-    # A display that turns pictures round as well: they are handed over the other way round
-    write(IK + "/device.conf", read(IK + "/device.conf").replace("DISPLAY_INVERTS_PICTURES=no", "DISPLAY_INVERTS_PICTURES=yes")); paper("dark.png", 60); settings(wallpaper="dark.png"); dark(True); home(); opened()
-    ok("the other kind of display, by one line in device.conf", ks.look().getpixel((20, 1300)) == 255 - 60 and greys(ks.look())[1] == 255); home("off"); dark(False)
+    # The setting says what the display does. Set for a display that leaves pictures alone, they are handed over as they are, and this display turns them round
+    write(IK + "/device.conf", read(IK + "/device.conf").replace("DISPLAY_INVERTS_PICTURES=yes", "DISPLAY_INVERTS_PICTURES=no")); paper("dark.png", 60); settings(wallpaper="dark.png"); dark(True); home(); opened()
+    ok("the other kind of display, by one line in device.conf", ks.look(memory=True).getpixel((20, 1300)) == 60); home("off"); dark(False)
 
 
 
@@ -962,7 +962,7 @@ def part_refresh():                             # the trace that moving tiles le
     last = lambda: flashes() and flashes()[-1] == "2 -f  %d" % len(drawn())
     for mode in ("light", "dark"):
         dark(mode == "dark"); write(IK + "/device.conf", conf.replace("FULL_REFRESH=driver ", "FULL_REFRESH=eips ")); write(T + "/flashes", ""); settings(); home(); opened()
-        ok(mode + ": none without moving", not flashes()); grab(3, 1); drag((4, 4), (5, 5)); time.sleep(1.5); ok("none while dragging", moving() and not flashes()); drop(5, 5); time.sleep(1); ok("nor after a drop, while it goes on", moving() and not flashes())
+        wait(flashes, 3); time.sleep(1.5); ok(mode + ": one for the start, and none without moving", len(flashes()) == 1); write(T + "/flashes", ""); grab(3, 1); drag((4, 4), (5, 5)); time.sleep(1.5); ok("none while dragging", moving() and not flashes()); drop(5, 5); time.sleep(1); ok("nor after a drop, while it goes on", moving() and not flashes())
         press("Done", 0.1); ok("Done: one, after the last drawing", wait(flashes, 3) and last()); time.sleep(1.5); ok("only one", len(flashes()) == 1)
         settled(); grab(5, 5); drag((3, 1)); drop(3, 1); press("Done", 0.1); time.sleep(0.4); grab(3, 1); n = len(flashes()); again = moving(); drag((4, 4)); time.sleep(1); ok("moving again at once: the one before it has come already", again and n == len(flashes()) == 2); drop(4, 4); press("Done", 0.1); ok("and one when that has ended", wait(lambda: len(flashes()) > n, 3) and last()); time.sleep(1.5); ok("once for it", len(flashes()) == n + 1)
         n = len(flashes()); settled(); grab(4, 4); w = cover(); time.sleep(0.5); ks.finger(*at(5, 5), 0); time.sleep(1.5); ok("an app comes up: not over it", not moving() and len(flashes()) == n); app(AMAZON); gone(w); ok("once, when the home is back", wait(lambda: len(flashes()) > n, 6)); time.sleep(3.5); ok("and only once", len(flashes()) == n + 1 and last())
@@ -973,6 +973,31 @@ def part_refresh():                             # the trace that moving tiles le
     write(T + "/request.lua", 'package.path = arg[1] .. "/?.lua"; local n, r = require("ui").refresh_request(1072, 1448, arg[2] == "turned"); io.write(string.format("%x ", n)); local w = require("ffi").cast("uint32_t *", r); for i = 0, 19 do io.write(w[i], " ") end')
     asked = lambda *a: subprocess.run([os.environ["INKTOP_TEST_LUAJIT"], T + "/request.lua", IK + "/ui", *a], capture_output=True, text=True).stdout.split()
     ok("what the driver is asked: the whole screen, full, 16 greys", asked() == ["4050462e"] + "0 0 1072 1448 2 1 1 4096 0 0 0 0 0 0 0 0 0 0 1 2".split()); ok("turned: only the flag differs", asked("turned")[9] == "1")
+
+
+def part_back():                                # what was there before leaves a shadow: one full refresh once the home is in front to stay, for each return
+    conf = read(IK + "/device.conf"); write(IK + "/device.conf", conf.replace("FULL_REFRESH=driver ", "FULL_REFRESH=eips ")); write(T + "/flashes", "")
+    stub("eips", 'echo "$(wc -l < "%s/trace.drawn") $(grep -c "in front to stay\\|in front again" "%s")" >> "%s/flashes"' % (T, LOG, T)); flashes = lambda: read(T + "/flashes").splitlines()
+    os.environ["INKTOP_TEST_TIME"] = "2026-09-30 11:11"; write(US + "/verso/verso.sh", '#!/bin/sh\nwhile [ ! -e "%s/leave" ]; do sleep 0.05; done\n' % T, 0o755)
+    own_app("fails.app", "name=Fails\nicon=system.svg\norder=80\nrun=exit 7\n")
+    def once(what, n, more=1, seconds=7):
+        wait(lambda: len(flashes()) >= n + max(more, 1), seconds if more else 3.5); time.sleep(1.8); got = len(flashes()) - n; landed = read(LOG).count("in front to stay") + read(LOG).count("in front again")
+        ok("%s: %s: %d" % (what, "one full refresh" if more else "none", got), got == more and page_shows() and (not more or flashes()[-1] == "%d %d" % (len(drawn()), landed)))
+        return len(flashes())
+    settings(reader="verso"); home(); wait(lambda: since(opened_at, "home opens"), 8); ks.shrink(); time.sleep(1); ok("not before Amazon's home has opened", not flashes()); app(AMAZON); n = once("the start", 0)
+    time.sleep(5); m = mark(); press("kindle-home.app"); wait(lambda: not page_shows(), 3); w = cover(); time.sleep(1); ok("never over Amazon's home", len(flashes()) == n); home(); time.sleep(0.3); app(LAUNCHER); time.sleep(0.2); app(AMAZON); n = once("back from Amazon's home, tapped in the library", n); gone(w)
+    time.sleep(5); w = leave(); time.sleep(1.5); ok("never over an app", len(flashes()) == n); app(AMAZON); n = once("back from an app", n); gone(w)
+    time.sleep(5); w = leave(); app(AMAZON); time.sleep(1); wait(lambda: raises(m) > 0, 3); w2 = cover(); n = once("back, and Amazon's home covers the page once more", n); gone(w); gone(w2)
+    time.sleep(5); w = cover(); time.sleep(1); gone(w); n = once("an app closes and nothing else comes", n)
+    for when in ("Amazon's home opens", "nothing opens"):
+        time.sleep(5); os.path.exists(T + "/leave") and os.remove(T + "/leave"); m = mark(); press("read.app", 0.6); koreader(True); wait(lambda: since(m, "without a window"), 3); time.sleep(1); ok("never over a reader", len(flashes()) == n); koreader(False); write(T + "/leave"); w = None
+        if when.startswith("A"): app(AMAZON); w = cover()
+        n = once("back from a reader, %s" % when, n)
+        if w: gone(w)
+    time.sleep(5); lock(True); time.sleep(1); lock(False); n = once("after unlocking", n, 0)
+    lock(True); w = cover(); time.sleep(1); gone(w); lock(False); n = once("also when the lock screen covers the page", n, 0)
+    w = cover(); time.sleep(0.3); lock(True); time.sleep(1); lock(False); gone(w); n = once("and when that was told late", n, 0)
+    press("fails.app"); wait(lambda: any("Fails did not open" in str(l) for l in popup_trace()), 3); press_popup("Close"); n = once("a popup closes", n, 0); home("off"); write(IK + "/device.conf", conf)
 
 
 def part_stop():                                # what happens during a drag
@@ -996,6 +1021,6 @@ def part_stop():                                # what happens during a drag
 
 
 parts = {"screenshot": part_screenshot, "icon": part_icon, "page": part_page, "paper": part_paper, "broken": part_broken, "apps": part_apps, "many": part_many, "weather": part_weather, "system": part_system, "clock": part_clock, "clock-page": part_clock_page, "place": part_place,
-         "takeover": part_takeover, "late": part_late, "hold": part_hold, "slow01": lambda: part_slow(0.1), "slow3": lambda: part_slow(3), "slow8": lambda: part_slow(8, False), "early": part_early, "reader": part_reader, "reader2": part_reader2, "ways": part_ways_back, "mode": part_mode, "read": part_read, "grid": part_grid, "move": part_move, "move-dark": part_move_dark, "mode2": part_mode2, "minute": part_minute, "stop": part_stop, "refresh": part_refresh, "taps": part_taps}
+         "takeover": part_takeover, "late": part_late, "hold": part_hold, "slow01": lambda: part_slow(0.1), "slow3": lambda: part_slow(3), "slow8": lambda: part_slow(8, False), "early": part_early, "reader": part_reader, "reader2": part_reader2, "ways": part_ways_back, "mode": part_mode, "read": part_read, "grid": part_grid, "move": part_move, "move-dark": part_move_dark, "mode2": part_mode2, "minute": part_minute, "stop": part_stop, "refresh": part_refresh, "back": part_back, "taps": part_taps}
 if __name__ == "__main__":
     run_parts(parts, 16)                        # all at once would be too much beside the other tests: then taps come late

@@ -41,7 +41,7 @@ end
 -- A long text in pages. o: title, text, close, close_label, change, mono, again (label and function of a second button), line (below the title)
 function screens.text(ui, o)
     local starts, page = { 1 }, 1
-    local view = {}
+    local view = { where = function() return page end }       -- for lib/glass.lua
     local text = ui.clean(o.text:gsub("\r\n?", "\n"):gsub("\t", "    "))
     local function on() page = page + 1; o.change() end
     local function back() page = page - 1; o.change() end
@@ -64,7 +64,7 @@ end
 
 -- o: title, text, stop
 function screens.busy(ui, o)
-    local view = {}
+    local view = { loading = function() return true end }
     function view.compose(w, width)
         local y = head(ui, w, o, width)
         if o.text then list.text(ui, w, o.text, y, width) end

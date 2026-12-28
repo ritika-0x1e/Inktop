@@ -41,7 +41,11 @@ return function(ui, win, o)
             local pw, ph = ui.picture_size(file(shown))
             local room = height - px(ui.style.foot) - top
             pw, ph = pw or 1, ph or 1
-            w:put({ x = math.floor((width - pw) / 2), y = top + math.floor((room - ph) / 2), w = pw, h = ph, key = "turned " .. shown, paint = function(p, i) p:picture(file(shown), i.x, i.y) end })
+            -- The part is all that is between the title and the bottom bar, not only the picture: so nothing of the last position or of "Loading..." can stay beside it
+            w:put({ x = 0, y = top, w = width, h = room, key = "turned " .. shown, paint = function(p, i)
+                p:box(i.x, i.y, i.w, i.h, { fill = "page" })
+                p:picture(file(shown), i.x + math.floor((i.w - pw) / 2), i.y + math.floor((i.h - ph) / 2))
+            end })
         else list.text(ui, w, problem or "Loading...", top + px(32), width) end
         w:button("Cancel", cancel)
         if problem then return end
@@ -49,5 +53,7 @@ return function(ui, win, o)
         if wanted == 0 or not shown then w:off("Save copy") else w:main("Save copy", save) end
     end
     view.start = work
+    function view.where() return shown end                  -- these two for lib/glass.lua
+    function view.loading() return not problem and shown ~= wanted end
     return view
 end

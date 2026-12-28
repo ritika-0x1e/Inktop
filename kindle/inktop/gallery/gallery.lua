@@ -20,7 +20,8 @@ local message = require("message")(ui, win)
 local all, by_path, loaded = {}, {}, false              -- newest first
 local marked, page = nil, 1                  -- marked: path -> true while selecting
 local wallpaper                                         -- the path of the present one
-local function change() win:change() end
+local glass = require("glass")(ui, win, true)
+local function change() glass.change(view) end
 local function show(v) view = v; change() end
 function win.compose(w, width, height)
     w.steady = view.typing and w.typing or false
@@ -308,7 +309,7 @@ local function folder_menu()
         end }
     end
     local on, back = function() at = at + 1; change() end, function() at = at - 1; change() end
-    show({ compose = function(w, width, height)
+    show({ where = function() return at end, compose = function(w, width, height)
         local y = list.head(ui, w, "Folders in the Gallery", width, ICON) + px(28)
         y = list.text(ui, w, "Always shown: Wallpapers, pictures, and screenshots. To add a folder: in Files, hold it, then tap Show in Gallery.", y, width, { size = 32 }) + px(20)
         if #rows == 0 then list.text(ui, w, "No folder was added.", y + px(12), width) end
@@ -316,7 +317,7 @@ local function folder_menu()
         w:button("Back", function() open_grid() end)
     end })
 end
-grid = { swipe = function(way) if pages and pages[page + way] then page = page + way; change() end end, compose = function(w, width, height)
+grid = { where = function() return page end, busy = function() return small.job ~= nil end, swipe = function(way) if pages and pages[page + way] then page = page + way; change() end end, compose = function(w, width, height)
     if not pages or pages.width ~= width or pages.height ~= height then pages = lay_out(width, height) end
     local n = marked and #chosen() or 0
     message.rest = marked and (n == 0 and "Tap pictures to select them" or n .. " selected") or nil
@@ -376,7 +377,7 @@ kindle.events(ui, {
 })
 ui.inverted = kindle.dark()
 places.tidy()
-view = grid
+view = grid; glass.start(grid)
 read_list()                                  -- what was there the last time shows at once
 if #all > 0 then loaded = true end
 win:show()

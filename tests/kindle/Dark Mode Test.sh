@@ -2,7 +2,7 @@
 # Name: Dark Mode Test
 # Author: inktop
 # DontUseFBInk
-# Shows what this Kindle's display inverts in dark mode, and what it leaves alone. Changes nothing. Switch dark mode while it is open.
+# Shows what this Kindle's display does to text, boxes and pictures in dark mode. Changes nothing. Switch dark mode while it is open.
 # Never installed. To use it: copy this one file to documents/ on the drive. It needs Inktop. Delete it afterwards.
 . "${INKTOP_HOME:-/mnt/us/inktop}/lib/common.sh" || exit 1
 T="$TMP/inktop-dark-test"; LOG="$TMP/inktop-dark-test.log"
@@ -42,9 +42,9 @@ function win.compose(w, width, height)
     part("1. Text", "Light: black on white. Dark: white on black.", 170, function(p, i) p:text({ label = "Inktop", size = 80, bold = true, x = i.x, y = i.y, w = i.w, h = i.h }) end)
     part("2. Box", "Light: black. Dark: white.", 170, function(p, i) p:box(i.x, i.y, px(320), px(160), { fill = "text" }) end)
     part("3. Picture, as Inktop shows it", "Always the same: black at the left with a white square, white at the right with a black square.", 210, function(p, i) p:picture(file, i.x, i.y) end)
-    part("4. The same, drawn another way", "The same as 3 on this screen, or the other way round? Please tell which.", 210, function(p, i)
+    part("4. The same, without Inktop's correction", "Light: the same as 3. Dark: the other way round, because the display turns everything round.", 210, function(p, i)
         cairo.cairo_set_source_surface(p.cr, surface, i.x, i.y); cairo.cairo_rectangle(p.cr, i.x, i.y, W, H); cairo.cairo_fill(p.cr) end)
-    list.text(ui, w, "If 3 changes with dark mode, set DISPLAY_INVERTS_PICTURES in device.conf to yes.", y, width, { size = 28 })
+    list.text(ui, w, "If 3 changes with dark mode, DISPLAY_INVERTS_PICTURES in device.conf is wrong for this Kindle.", y, width, { size = 28 })
     w:button("Close", ui.quit)
 end
 kindle.events(ui, { dark = function() ui.set_inverted(kindle.dark(ui.inverted)); win:change(); win:redraw(0, 0, win.width, win.height); io.stderr:write("dark mode: ", tostring(ui.inverted), "\n") end })

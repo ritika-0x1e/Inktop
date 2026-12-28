@@ -30,8 +30,8 @@ old_items() {  # library items of earlier versions and of our checks. Only files
     return 0
 }
 
-source_of() {  # the app and weather drawings are kept once, in docs/design/icons
-    if [ -f "$REPO/kindle/$1" ]; then echo "$REPO/kindle/$1"; else echo "$REPO/docs/design/icons/${1##*/}"; fi
+source_of() {  # the icons are kept once, in docs/design/icons
+    case "$1" in inktop/icons/*) echo "$REPO/docs/design/icons/${1##*/}" ;; *) echo "$REPO/kindle/$1" ;; esac
 }
 
 ours() {  # is this a plain name of a file below inktop/ or documents/? A list on the drive could have been changed
