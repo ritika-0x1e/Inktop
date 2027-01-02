@@ -16,17 +16,6 @@ function build(node, props, children) {
 export const h = (tag, props, ...children) => build(document.createElement(tag), props, children);
 export const svg = (tag, props, ...children) => build(document.createElementNS(SVG, tag), props, children);
 
-const ICONS = {
-  pencil: "M4 20l1-4.5L16.5 4a1.8 1.8 0 0 1 2.6 0l.9.9a1.8 1.8 0 0 1 0 2.6L8.5 19 4 20zM14 6.5l3.5 3.5",
-  grip: "M4 7h16M4 12h16M4 17h16",
-  left: "M15 4l-8 8 8 8",
-  right: "M9 4l8 8-8 8",
-  close: "M6 6l12 12M18 6L6 18",
-};
-
-export const icon = (name) =>
-  svg("svg", { class: "icon", viewBox: "0 0 24 24", "aria-hidden": "true" }, svg("path", { d: ICONS[name] }));
-
 // The icons of the design.
 const DRAWN = {
   back: "M15 6l-6 6 6 6",
@@ -35,10 +24,16 @@ const DRAWN = {
   drag: "M5 7.5h14M5 12h14M5 16.5h14",
   dots: "M12 6h.01M12 12h.01M12 18h.01",
   close: "M6 6l12 12M18 6L6 18",
+  forward: "M9 6l6 6-6 6",
+  plus: "M12 5v14M5 12h14",
+  sync: "M20 11a8 8 0 0 0-14-4.5L4 9M4 4v5h5M4 13a8 8 0 0 0 14 4.5l2-2.5M20 20v-5h-5",
+  reset: "M4 12a8 8 0 1 0 3-6.2M4 4v5h5",
+  date: "M4 6h16v15H4zM4 11h16M8 3v5M16 3v5",
+  link: "M10 14l4-4M8 11l-3 3a3.5 3.5 0 0 0 5 5l3-3M16 13l3-3a3.5 3.5 0 0 0-5-5l-3 3",
 };
 
-export const ic = (name) =>
-  svg("svg", { class: "ic", viewBox: "0 0 24 24", "aria-hidden": "true" }, svg("path", { d: DRAWN[name] }));
+export const ic = (name, more = "") =>
+  svg("svg", { class: "ic" + more, viewBox: "0 0 24 24", "aria-hidden": "true" }, svg("path", { d: DRAWN[name] }));
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -47,6 +42,7 @@ export const monthName = (month) => MONTHS[Number(month.slice(5, 7)) - 1];
 export const monthTitle = (month) => `${monthName(month)} ${Number(month.slice(0, 4))}`;
 export const dayMonth = (date) => `${Number(date.slice(8))} ${monthName(date)}`;
 export const shortDate = (date) => `${Number(date.slice(8))} ${monthName(date).slice(0, 3)}`;
+export const longDate = (date) => `${shortDate(date)} ${Number(date.slice(0, 4))}`;
 export const weekdayName = (n) => WEEKDAYS[n];
 export const count = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 

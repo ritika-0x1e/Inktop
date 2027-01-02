@@ -2,7 +2,7 @@
 
 A lock-screen wallpaper with widgets on it. It is part of the Kindle side of Inktop, not a feature of the task app.
 The preview in System is built and tested on a laptop, **not yet tried on the Kindle**. Nothing is on the lock screen yet.
-What comes next, for the lock screen and its widgets, is proposed in [daily.md](daily.md).
+What comes next, for the lock screen and its widgets, is in [daily.md](daily.md) and [daily-kindle.md](daily-kindle.md). Where this page differs, they count: on battery the locked Kindle shows no clock.
 
 ## Where each widget gets its data
 

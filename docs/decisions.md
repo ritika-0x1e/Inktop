@@ -69,6 +69,10 @@ All by the owner unless marked "proposed".
 | 2026-12-28 | Gallery: beside wallpapers and screenshots it shows the folder `pictures`, not books. One full refresh, which flashes once, on every change of screen |
 | 2026-12-28 | Daily on the phone is tried on Android first, the owner's phone |
 | 2026-12-28 | Folders: `kindle/` holds the system parts of Inktop, `apps/` the owner's own apps and games, each in its own folder: `apps/draw/`, `apps/daily/phone/`, `apps/daily/kindle/`. So an app stays together, and a new one needs no new installer code. See [draw.md](draw.md#building-it-all-in-one-go) |
+| 2027-01-02 | The screens of Daily on the Kindle are approved. See [daily-kindle.md](daily-kindle.md) |
+| 2027-01-02 | Daily on the Kindle uses only the 16 greys of the e-ink screen |
+| 2027-01-02 | Daily on the Kindle has its own bar on top, and none at the bottom except on its home |
+| 2027-01-02 | The two switches of a widget are called "Enable tile" and "Use on lock screen", on both sides. The second shows only while the tile is enabled |
 
 ## Proposed, waiting for the owner
 - Terminal icon opens kTerm; Read opens KOReader.

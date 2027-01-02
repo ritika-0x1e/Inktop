@@ -12,7 +12,7 @@
   const show = () => {
     const isDark = choice === "dark" || (choice !== "light" && dark.matches);
     document.documentElement.className = isDark ? "dark" : "light";
-    document.querySelector('meta[name="theme-color"]').content = isDark ? "#222222" : "#e6e6e6";
+    document.querySelector('meta[name="theme-color"]').content = isDark ? "#232323" : "#ececec";
   };
   dark.addEventListener("change", show);
   show();

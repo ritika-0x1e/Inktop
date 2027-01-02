@@ -1,13 +1,13 @@
 // Starts Daily: loads the data, shows the page of the address, and keeps both in step.
 
-import { h, ic, icon } from "./dom.js";
+import { h, ic } from "./dom.js";
 import { useSymbols } from "./draw.js";
 import * as store from "./store.js";
 import { home } from "./page-home.js";
 import { notes, archive } from "./page-notes.js";
 import { exercise } from "./page-exercise.js";
 import { calendar, eventForm, types, typeForm } from "./page-calendar.js";
-import { settings, leetcode, expenses } from "./page-settings.js";
+import { settings, look, weekStart, widgets, leetcode, backup } from "./page-settings.js";
 import { dashboard } from "./page-dashboard.js";
 import { mergeEntries } from "../shared/data.js";
 import { localDate } from "../shared/rules.js";
@@ -27,7 +27,10 @@ const PAGES = [
   ["settings", settings],
   ["dashboard", dashboard],
   ["leetcode", leetcode],
-  ["expenses", expenses],
+  ["look", look],
+  ["week-start", weekStart],
+  ["widgets", widgets],
+  ["backup", backup],
   ["", home],
 ];
 
@@ -50,24 +53,29 @@ const app = {
   view: null,
   today: localDate(new Date()),
   holding: false,
-  updateReady: false,
+  // The type that was just made, for an event form that waits for it.
+  made: null,
   dateOf: (time) => localDate(new Date(time)),
 
   // --- Going about
   go(to) {
+    app.made = null;
+    keepPlace();
     history.pushState({ from: route() }, "", "#/" + to);
     render();
     scrollTo(0, 0);
   },
+  // Another view of the same page: the month, a day. The page stays where it is.
   replace(to) {
     history.replaceState(history.state, "", "#/" + to);
-    render();
+    render(true);
   },
   back() {
     // Only an entry made by `go` knows where it came from; its neighbour in the history is that page.
     if (typeof history.state?.from === "string") history.back();
     else {
-      app.replace(page?.parent ?? "");
+      history.replaceState(null, "", "#/" + (page?.parent ?? ""));
+      render();
       scrollTo(0, 0);
     }
   },
@@ -81,8 +89,6 @@ const app = {
       },
     }, children);
   },
-  barLink: (to, label) => app.link(to, { class: "bar-item", "data-focus": "bar-" + label }, label),
-  barButton: (label, onclick) => h("button", { type: "button", class: "bar-item", "data-focus": "bar-" + label, onclick }, label),
 
   // --- Data
   async change(list) {
@@ -129,8 +135,8 @@ const app = {
       text && h("p", { class: quote ? "bd quote" : "bd", dir: quote ? "auto" : null }, text),
       extra, wrong,
       h("div", { class: "dialog-buttons" },
-        h("button", { type: "button", class: "plain reach", onclick: cancel }, "Cancel"),
-        h("button", { type: "button", class: "main reach", onclick: () => {
+        h("button", { type: "button", class: "bt reach", onclick: cancel }, "Cancel"),
+        h("button", { type: "button", class: "bt k reach", onclick: () => {
           const problem = check?.();
           if (problem) return wrong.replaceChildren(problem);
           close();
@@ -141,7 +147,7 @@ const app = {
   },
 
   // A page with fields. It is never drawn again while it is open, so nothing typed is lost.
-  form({ title, parent, first, save, body, oninput }) {
+  form({ title, parent, first, save, body }) {
     let busy = false;
     const submit = async (e) => {
       e?.preventDefault();
@@ -154,9 +160,9 @@ const app = {
     const id = "form";
     return {
       title, parent, form: true,
-      body: h("form", { id, novalidate: true, onsubmit: submit, oninput }, body),
-      actions: [h("button", { type: "submit", form: id, class: "bar-item" }, "Save")],
-      backLabel: "Cancel",
+      body: h("form", { id, novalidate: true, class: "pg", onsubmit: submit }, body),
+      main: "whole",
+      actions: h("button", { type: "submit", form: id, class: "bt k reach" }, "Save"),
       shown: () => first?.focus(),
     };
   },
@@ -206,8 +212,9 @@ function refresh() {
 
 function message(text, problem) {
   const box = h("div", { class: "message" + (problem ? " problem" : ""), role: problem ? "alert" : null }, h("p", {}, text));
-  if (problem) box.append(h("button", { type: "button", "aria-label": "Close message", class: "reach", onclick: () => box.remove() }, page?.drawn ? ic("close") : icon("close")));
-  else setTimeout(() => box.remove(), 3500);
+  if (problem) box.append(h("button", { type: "button", "aria-label": "Close message", class: "reach", onclick: () => box.remove() }, ic("close")));
+  // Long ones stay longer, so that they can be read.
+  else setTimeout(() => box.remove(), Math.max(3500, text.length * 80));
   messages.replaceChildren(box);
 }
 
@@ -238,33 +245,19 @@ function render(same = false) {
     page = home(app);
   }
   document.title = page.title === "Daily" ? "Daily" : `${page.title} · Daily`;
-  document.body.className = page.home ? "at-home" : "";
-  look(page.drawn);
-  if (page.drawn) {
-    root.replaceChildren(
-      h("header", { class: "tb" },
-        h("button", { type: "button", class: "reach", "aria-label": "Back", "data-focus": "back", onclick: () => app.back() }, ic("back")),
-        h("h1", { tabindex: -1 }, page.title), page.actions),
-      h("main", { class: page.main }, page.body));
-  } else if (page.home) root.replaceChildren(h("main", { class: "home" }, page.body));
-  else {
-    root.replaceChildren(
-      h("main", { class: "sheet" + (page.lined ? " lined" : ""), onpointerdown: page.onpointerdown, onkeydown: page.onkeydown },
-        h("h1", { tabindex: -1 }, page.title), h("div", { class: "inside" }, page.body)),
-      h("nav", { class: "bottom-bar", "aria-label": "Page" },
-        h("button", { type: "button", class: "bar-item", "data-focus": "back", onclick: () => app.back() }, page.backLabel ?? "Back"),
-        h("span", { class: "grow" }), page.actions ?? []));
-  }
+  root.replaceChildren(
+    page.home ? "" : h("header", { class: "tb" },
+      h("button", { type: "button", class: "reach", "aria-label": "Back", "data-focus": "back", onclick: () => app.back() }, ic("back")),
+      h("h1", { tabindex: -1 }, page.title), page.actions ?? ""),
+    h("main", { class: page.main ?? "pg" }, page.body), page.bar ?? "");
   page.shown?.();
   if (same && focus) [...document.querySelectorAll("[data-focus]")].find((e) => e.dataset.focus === focus)?.focus({ preventScroll: true });
   else if (!same && !page.form) root.querySelector("h1")?.focus({ preventScroll: true });
 }
 
-// Until every page is built after the design, the others keep the look of build 1.
-function look(drawn) {
-  document.getElementById("old-look").sheet.disabled = Boolean(drawn);
-  document.getElementById("new-look").sheet.disabled = !drawn;
-}
+// The place on the page belongs to its entry in the history, so that Back finds it again.
+const keepPlace = () => history.replaceState({ ...history.state, place: scrollY }, "");
+const takePlace = () => scrollTo(0, history.state?.place ?? 0);
 
 function watchTheDay() {
   const now = new Date();
@@ -275,16 +268,21 @@ function watchTheDay() {
   }, Math.min(midnight - now + 500, 3600000));
 }
 
+// Once for each version. A version is known by the name of the store that the service worker keeps its files in.
+async function tellNewVersion() {
+  const TOLD = "inktop-daily-told";
+  const own = document.querySelector('meta[name="daily-version"]').content;
+  const others = (await caches.keys()).filter((name) => name.startsWith("inktop-daily-files-") && !name.endsWith("-" + own)).sort().join();
+  if (!others || localStorage.getItem(TOLD) === others) return;
+  localStorage.setItem(TOLD, others);
+  app.say("A new version is loaded. Close Daily completely and open it again to use it.");
+}
+
 async function watchForUpdates() {
   if (!("serviceWorker" in navigator)) return;
   try {
     const registration = await navigator.serviceWorker.register("sw.js", { updateViaCache: "none" });
-    const look = () => {
-      const ready = Boolean(registration.waiting && navigator.serviceWorker.controller);
-      if (ready === app.updateReady) return;
-      app.updateReady = ready;
-      if (route() === "settings") refresh();
-    };
+    const look = () => registration.waiting && navigator.serviceWorker.controller && tellNewVersion().catch(() => {});
     const follow = (worker) => worker?.addEventListener("statechange", look);
     follow(registration.installing);
     registration.addEventListener("updatefound", () => follow(registration.installing));
@@ -307,7 +305,7 @@ async function start() {
   try {
     [example, symbols, app.rules] = await Promise.all([json("config.example"), json("symbols"), json("layout")]);
   } catch {
-    root.replaceChildren(h("main", { class: "sheet" }, h("h1", {}, "Daily"), h("p", {}, "Daily could not be loaded. Check the connection and open it again.")));
+    root.replaceChildren(h("main", { class: "pg home" }, h("header", { class: "date" }, h("h1", {}, "Daily")), h("p", { class: "hp2" }, "Daily could not be loaded. Check the connection and open it again.")));
     return;
   }
   useSymbols(symbols);
@@ -319,17 +317,25 @@ async function start() {
     await reload();
   } catch (error) {
     if (error.reason === "newer") {
-      root.replaceChildren(h("main", { class: "sheet" }, h("h1", {}, "Daily"), h("p", {}, PROBLEMS.newer)));
+      root.replaceChildren(h("main", { class: "pg home" }, h("header", { class: "date" }, h("h1", {}, "Daily")), h("p", { class: "hp2" }, PROBLEMS.newer)));
       watchForUpdates();
       return;
     }
     app.problem(PROBLEMS[error.reason === "failed" ? "blocked" : error.reason]);
   }
+  history.scrollRestoration = "manual";
   render();
-  addEventListener("popstate", () => render());
+  takePlace();
+  addEventListener("popstate", () => {
+    render();
+    takePlace();
+  });
   addEventListener("resize", () => page?.resized?.());
   document.addEventListener("visibilitychange", () => (document.visibilityState === "visible" ? app.checkDay() : page?.hide?.()));
-  addEventListener("pagehide", () => page?.hide?.());
+  addEventListener("pagehide", () => {
+    page?.hide?.();
+    keepPlace();
+  });
   store.whenOthersChange(async () => {
     await reload().catch(() => {});
     refresh();

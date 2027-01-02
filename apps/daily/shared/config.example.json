@@ -4,16 +4,28 @@
   "weekStart": "monday",
   "theme": "phone",
   "widgets": {
-    "leetcode": false,
+    "leetcode": true,
     "exercise": true,
+    "reading": true,
+    "calendar": true,
+    "expenses": true,
+    "notes": true,
+    "weather": false
+  },
+  "lockScreen": {
+    "leetcode": true,
+    "exercise": true,
+    "reading": true,
     "calendar": true,
     "expenses": false,
-    "notes": true
+    "notes": true,
+    "weather": false
   },
   "eventTypes": [
-    { "id": "birthday", "name": "Birthday", "symbol": "triangle", "hideOnLock": false },
-    { "id": "bill-due", "name": "Bill due", "symbol": "square", "hideOnLock": false },
-    { "id": "holiday", "name": "Holiday", "symbol": "diamond", "hideOnLock": false },
-    { "id": "appointment", "name": "Appointment", "symbol": "plus", "hideOnLock": false }
+    { "id": "birthday", "name": "Birthday", "symbol": "triangle" },
+    { "id": "bill-due", "name": "Bill due", "symbol": "square" },
+    { "id": "holiday", "name": "Holiday", "symbol": "diamond" },
+    { "id": "appointment", "name": "Appointment", "symbol": "plus" },
+    { "id": "trip", "name": "Trip", "symbol": "square-empty" }
   ]
 }

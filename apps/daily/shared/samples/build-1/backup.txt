@@ -1,0 +1,58 @@
+{"format":"inktop-daily","version":1,"writer":"backup","time":1798300000000}
+{"kind":"event","id":"e1","time":1798300000041,"content":{"name":"Alex","type":"birthday","date":"2020-12-12","repeat":"year"}}
+{"kind":"event","id":"e2","time":1798300000042,"content":{"name":"Rent","type":"bill-due","date":"2026-08-31","repeat":"month"}}
+{"kind":"event","id":"e3","time":1798300000043,"content":{"name":"Winter break","type":"holiday","date":"2026-12-24","repeat":"never"}}
+{"kind":"event","id":"e4","time":1798300000044,"content":{"name":"","type":"holiday","date":"2026-12-25","repeat":"year"}}
+{"kind":"event","id":"e5","time":1798300000045,"content":{"name":"Dentist","type":"appointment","date":"2026-12-04","repeat":"never"}}
+{"kind":"event","id":"e6","time":1798300000046,"content":{"name":"Water","type":"bill-due","date":"2026-12-04","repeat":"never"}}
+{"kind":"event","id":"e7","time":1798300000047,"content":{"name":"","type":"market","date":"2026-12-04","repeat":"never"}}
+{"kind":"event-type","id":"birthday","time":1798300000048,"content":{"name":"Birthdays","symbol":"dot","hideOnLock":true,"order":1048576}}
+{"kind":"event-type","id":"market","time":1798300000040,"content":{"name":"Market","symbol":"star","hideOnLock":true,"order":9437184}}
+{"kind":"exercise","id":"2026-11-18","time":1798300000039,"content":{"done":true}}
+{"kind":"exercise","id":"2026-11-19","time":1798300000038,"content":{"done":true}}
+{"kind":"exercise","id":"2026-11-20","time":1798300000037,"content":{"done":true}}
+{"kind":"exercise","id":"2026-11-21","time":1798300000036,"content":{"done":true}}
+{"kind":"exercise","id":"2026-11-22","time":1798300000035,"content":{"done":true}}
+{"kind":"exercise","id":"2026-11-23","time":1798300000034,"content":{"done":true}}
+{"kind":"exercise","id":"2026-11-24","time":1798300000033,"content":{"done":true}}
+{"kind":"exercise","id":"2026-11-26","time":1798300000032,"content":{"done":true}}
+{"kind":"exercise","id":"2026-11-27","time":1798300000031,"content":{"done":true}}
+{"kind":"exercise","id":"2026-11-29","time":1798300000030,"content":{"done":true}}
+{"kind":"exercise","id":"2026-11-30","time":1798300000029,"content":{"done":true}}
+{"kind":"exercise","id":"2026-12-01","time":1798300000028,"content":{"done":true}}
+{"kind":"exercise","id":"2026-12-02","time":1798300000027,"content":{"done":true}}
+{"kind":"exercise","id":"2026-12-03","time":1798300000026,"content":{"done":true}}
+{"kind":"exercise","id":"2026-12-05","time":1798300000025,"content":{"done":true}}
+{"kind":"exercise","id":"2026-12-06","time":1798300000024,"content":{"done":true}}
+{"kind":"exercise","id":"2026-12-07","time":1798300000023,"content":{"done":true}}
+{"kind":"exercise","id":"2026-12-08","time":1798300000022,"content":{"done":true}}
+{"kind":"exercise","id":"2026-12-10","time":1798300000021,"content":{"done":true}}
+{"kind":"exercise","id":"2026-12-11","time":1798300000020,"content":{"done":true}}
+{"kind":"exercise","id":"2026-12-12","time":1798300000019,"content":{"done":true}}
+{"kind":"exercise","id":"2026-12-14","time":1798300000018,"content":{"done":true}}
+{"kind":"exercise","id":"2026-12-15","time":1798300000017,"content":{"done":true}}
+{"kind":"exercise","id":"2026-12-16","time":1798300000016,"content":{"done":true}}
+{"kind":"exercise","id":"2026-12-17","time":1798300000015,"content":{"done":true}}
+{"kind":"exercise","id":"2026-12-18","time":1798300000014,"content":{"done":true}}
+{"kind":"exercise","id":"2026-12-19","time":1798300000013,"content":{"done":true}}
+{"kind":"exercise","id":"2026-12-21","time":1798300000012,"content":{"done":true}}
+{"kind":"exercise","id":"2026-12-23","time":1798300000011,"content":{"done":true}}
+{"kind":"exercise","id":"2026-12-24","time":1798300000010,"content":{"done":true}}
+{"kind":"exercise","id":"2026-12-25","time":1798300000009,"content":{"done":true}}
+{"kind":"exercise","id":"2026-12-26","time":1798300000008,"content":{"done":true}}
+{"kind":"exercise-reset","id":"2026-12-20","time":1798300000053,"content":{}}
+{"kind":"layout","id":"draft","time":1798300000054,"content":{"items":[{"widget":"leetcode","x":0,"y":0,"w":3,"h":3},{"widget":"reading","x":3,"y":0,"w":9,"h":3},{"widget":"notes","x":0,"y":3,"w":12,"h":7},{"widget":"calendar","x":0,"y":10,"w":12,"h":10}],"off":[],"weather":true}}
+{"kind":"note","id":"gone","time":1798300000099,"deleted":true}
+{"kind":"note","id":"n1","time":1798300000000,"content":{"text":"Water the plants on the balcony, and look whether the big pot needs new soil before the frost","done":false,"archived":false,"order":1048576}}
+{"kind":"note","id":"n2","time":1798300000001,"content":{"text":"Return the ladder","done":true,"archived":false,"order":2097152}}
+{"kind":"note","id":"n3","time":1798300000002,"content":{"text":"Renew the library card","done":false,"archived":false,"order":3145728}}
+{"kind":"note","id":"n4","time":1798300000003,"content":{"text":"Call the electrician","done":false,"archived":false,"order":4194304}}
+{"kind":"note","id":"n5","time":1798300000004,"content":{"text":"Sharpen the kitchen knives","done":false,"archived":false,"order":5242880}}
+{"kind":"note","id":"n6","time":1798300000005,"content":{"text":"Buy lamp oil","done":true,"archived":false,"order":6291456}}
+{"kind":"note","id":"n7","time":1798300000006,"content":{"text":"Mend the garden chair","done":false,"archived":true,"order":7340032}}
+{"kind":"note","id":"n8","time":1798300000007,"content":{"text":"Sort the seed packets","done":true,"archived":true,"order":8388608}}
+{"kind":"setting","id":"theme","time":1798300000052,"content":{"value":"dark"}}
+{"kind":"setting","id":"week-start","time":1798300000051,"content":{"value":"sunday"}}
+{"kind":"widget","id":"exercise","time":1798300000049,"content":{"use":false}}
+{"kind":"widget","id":"leetcode","time":1798300000050,"content":{"use":true}}
+a broken line

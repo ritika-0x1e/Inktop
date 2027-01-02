@@ -27,7 +27,7 @@ def sample_entries(app):
     for i in range(1, 40):
         if i % 9 != 5 and i % 11 != 7:
             add("exercise", (date.fromisoformat(TODAY) - timedelta(i)).isoformat(), {"done": True})
-    add("event-type", "market", {"name": "Market", "symbol": "star", "hideOnLock": True, "order": 9 * step})
+    add("event-type", "market", {"name": "Market", "symbol": "star", "order": 9 * step})
     add("event", "e1", {"name": "Alex", "type": "birthday", "date": "2020-12-12", "repeat": "year"})
     add("event", "e2", {"name": "Rent", "type": "bill-due", "date": "2026-08-31", "repeat": "month"})
     add("event", "e3", {"name": "Winter break", "type": "holiday", "date": "2026-12-24", "repeat": "never"})

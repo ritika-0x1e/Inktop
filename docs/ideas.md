@@ -27,7 +27,7 @@ Proposed, not decided:
 - The Kindle keeps its own copy, so it works offline, and syncs when on Wi-Fi.
 - Small files, such as one per day.
 - If both sides changed the same file, keep both versions.
-- Sign-in uses Google's flow for
+- Replaced by [pairing with the phone](daily.md#signing-in), the Kindle does not sign in to Google itself: Sign-in uses Google's flow for
   [devices with limited input](https://developers.google.com/identity/protocols/oauth2/limited-input-device). The Kindle shows
   a short code, and the owner enters it on the phone and approves. No password is typed on the Kindle.
 - For Drive, that flow allows only the `drive.file` and `drive.appdata` scopes. `drive.file` covers only files the app itself

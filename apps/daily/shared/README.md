@@ -8,7 +8,7 @@ Read by the phone app now and by the Kindle's side later. The JavaScript files a
 | `rules.js` | Dates, streaks, repeats, marks, order of notes |
 | `layout.js`, `layout.json` | The dashboard's grid: rules, sizes of each widget, start layout, the check for a damaged one |
 | `view.js` | From entries to what the pages show; the settings file |
-| `sizes.json`, `symbols.json` | Sizes, greys and the ten event symbols |
+| `symbols.json` | The ten event symbols. Sizes and greys are those of the [design](../design/README.md) |
 | `config.example.json` | Neutral example settings, also what a new user starts with. A real `config.json` is never in git |
 | `samples/` | Input with the expected output. Any other implementation must give the same |
 
@@ -42,12 +42,22 @@ Lists stay lists: an empty list must not turn into an empty object.
 | `note` | random | `text`, `done`, `archived`, `order` |
 | `exercise` | the date | `done` |
 | `exercise-reset` | the date | empty: the streak counts from this day |
-| `event` | random | `name` (may be empty), `type`, `date`, `repeat`: `never`, `month`, `year` |
-| `event-type` | random, or the example's | `name`, `symbol`, `hideOnLock`, `order` |
-| `widget` | its name | `use` |
-| `setting` | `week-start`, `theme` | `value`. `theme` is only the phone's |
+| `event` | random | `name` (may be empty), `type`, `date`, `repeat`: `never`, `month`, `year`, and `end` for more than one day, see below |
+| `event-type` | random, or the example's | `name`, `symbol`, `order`. Build 1 also wrote `hideOnLock`; ignore it |
+| `widget` | `leetcode`, `exercise`, `reading`, `calendar`, `expenses`, `notes`, `weather` | `use`, and `lock`: on the lock screen. Without `lock` it is on, but off for `expenses` and `weather` |
+| `setting` | `week-start`, `theme`, `leetcode-user` | `value`. `theme` is only the phone's. The user name has 1 to 60 letters, digits, `_` and `-`; without one there is no such entry |
 | `layout` | `draft` | `items`, `off`, `weather`: the phone's draft of the dashboard. Do not show a draft |
 
 The example settings count as entries with time 0, so every real change wins over them. They are not written to a file.
+
+### Events over several days
+- `end` is the last day, a date later than `date`. If it is missing, damaged or not later, the event has one day; the entry is kept as it is.
+- Every day from the first to the last has the mark. A month's list has each time that touches the month once, also one that began before it.
+- Repeating moves the first day by the usual rule and keeps the number of days: at most 28 for `month` and 365 for `year`. What is longer counts as that many.
+- An event whose type is gone has the empty dot, also on the lock screen.
+- A month is shown with at least five weeks, filled up with the days beside it.
+
+### Settings file
+`config.example.json` shows the format: `weekStart`, `theme`, `widgets`, `lockScreen`, `eventTypes`, and `leetcodeUser` when there is one. Any part may be missing. Nothing in it may be wrong, or none of it is used.
 
 Dates are calendar days as text, `2026-12-27`, never moments. Orders are whole numbers, smaller first; the id decides between equal ones.

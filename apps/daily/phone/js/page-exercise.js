@@ -1,4 +1,4 @@
-import { h, count, dayMonth, monthName } from "./dom.js";
+import { h, ic, count, dayMonth } from "./dom.js";
 import { streakOf } from "./draw.js";
 import { bestStreak, monthCount, lastDays } from "../shared/rules.js";
 
@@ -21,21 +21,20 @@ export function exercise(app) {
 
   return {
     title: "Exercise",
+    actions: h("button", { type: "button", class: "reach", "aria-label": "Reset streak", "data-focus": "reset", onclick: reset }, ic("reset")),
     body: [
-      h("p", { class: "big-number" }, h("b", {}, n), h("span", {}, n === 1 ? "day in a row" : "days in a row")),
-      h("button", { type: "button", class: "main" + (isDone ? " on" : ""), "aria-pressed": String(isDone), "data-focus": "today", onclick: () => mark(today) },
-        isDone ? "Done today ✓" : "Done today"),
-      h("h2", {}, "Last 30 days"),
-      h("div", { class: "days" }, lastDays(today, 30).map((date, i) =>
-        h("button", {
-          type: "button", class: "square" + (done.has(date) ? " on" : "") + (date === today ? " now" : ""), "data-focus": "day-" + date,
+      h("div", { class: "card hero" },
+        h("div", { class: "n xl" }, n),
+        h("div", { class: "g" }, h("h3", {}, n === 1 ? "day in a row" : "days in a row"),
+          h("p", {}, `Best ${count(bestStreak(view.done, view.resets, today), "day")} · ${month.done} of ${month.of} this month`)),
+        h("button", { type: "button", class: "bt reach" + (isDone ? " k" : ""), "aria-pressed": String(isDone), "data-focus": "today", onclick: () => mark(today) }, "Done today")),
+      h("div", { class: "sh" }, h("span", {}, "Last 30 days"), h("i", {}, "Tap a day to change it")),
+      h("div", { class: "card" },
+        h("div", { class: "eg" }, lastDays(today, 30).map((date) => h("button", {
+          type: "button", class: "reach" + (done.has(date) ? " dd" : "") + (date === today ? " t" : ""), "data-focus": "day-" + date,
           "aria-pressed": String(done.has(date)), "aria-label": dayMonth(date) + (date === today ? ", today" : ""), onclick: () => mark(date),
-        }, (i === 0 || date.endsWith("-01")) && h("small", {}, monthName(date).slice(0, 3)), Number(date.slice(8))))),
-      h("p", { class: "hint" }, "Tap a day to change it. Filled days are done."),
-      h("div", { class: "cards" },
-        h("div", { class: "card" }, h("p", {}, "Best streak"), h("b", {}, count(bestStreak(view.done, view.resets, today), "day"))),
-        h("div", { class: "card" }, h("p", {}, "This month"), h("b", {}, `${month.done} of ${month.of}`))),
+        }, Number(date.slice(8))))),
+        h("div", { class: "lgd", "aria-hidden": "true" }, h("i", { class: "dd" }), "Done", h("i", {}), "Not done", h("i", { class: "t" }), "Today")),
     ],
-    actions: [app.barButton("Reset streak", reset)],
   };
 }

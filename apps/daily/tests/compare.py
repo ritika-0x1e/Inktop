@@ -20,7 +20,7 @@ from pathlib import Path
 
 import chrome
 from common import DAILY, site
-from design_sample import ARCHIVED, NOTES
+from design_sample import ALL, ARCHIVED, NOTES
 
 WIDTH, HEIGHT = 372, 780
 LIMIT = 2
@@ -126,7 +126,7 @@ def collect(page):
     for i, n in enumerate(layout["nodeIndex"]):
         s = style.get(n)
         x, y, w, h = layout["bounds"][i]
-        if not s or s["visibility"] != "visible" or heard_only(n) or w <= 0 or h <= 0:
+        if not s or s["visibility"] != "visible" or heard_only(n) or w <= 0 or h <= 0 or not opacity(n):
             continue
         if name[n] == "svg":
             inside = [m for m in range(len(parent)) if n in up(m) and "d" in attributes[m]]
@@ -157,7 +157,7 @@ def collect(page):
         n = layout["nodeIndex"][l]
         s, whole = style.get(n), strings[layout["text"][l]]
         value = whole.encode("utf-16-le")[boxes["start"][i] * 2:(boxes["start"][i] + boxes["length"][i]) * 2].decode("utf-16-le", "replace").strip()
-        if not value or not s or s["visibility"] != "visible" or heard_only(n):
+        if not value or not s or s["visibility"] != "visible" or heard_only(n) or not opacity(n):
             continue
         x, y, w, h = boxes["bounds"][i]
         key = (n, round(y))
@@ -172,7 +172,7 @@ def collect(page):
 
     scroll = page.run("() => [scrollX, scrollY]")
     for i, n in enumerate(layout["nodeIndex"]):
-        if name[n] not in ("TEXTAREA", "INPUT") or heard_only(n) or style[n]["visibility"] != "visible":
+        if name[n] not in ("TEXTAREA", "INPUT") or heard_only(n) or style[n]["visibility"] != "visible" or not opacity(n):
             continue
         inside = page.call("DOM.describeNode", {"backendNodeId": nodes["backendNodeId"][n], "depth": -1, "pierce": True})["node"]
         for part in [c for root in inside.get("shadowRoots", []) for c in root.get("children", [])]:
@@ -224,7 +224,9 @@ def pair(design, app):
 
 
 ICONS = {"M15 6l-6 6 6 6": "back arrow", "M9 6l6 6-6 6": "arrow", "M4 5h16v4H4zM5 9v10h14V9M10 13h4": "archive", "M4 20l1-4L16 5l3 3L8 19zM14 7l3 3": "pencil",
-         "M5 7.5h14M5 12h14M5 16.5h14": "drag lines", "M12 6h.01M12 12h.01M12 18h.01": "three dots"}
+         "M5 7.5h14M5 12h14M5 16.5h14": "drag lines", "M12 6h.01M12 12h.01M12 18h.01": "three dots", "M12 5v14M5 12h14": "plus",
+         "M20 11a8 8 0 0 0-14-4.5L4 9M4 4v5h5M4 13a8 8 0 0 0 14 4.5l2-2.5M20 20v-5h-5": "sync", "M4 12a8 8 0 1 0 3-6.2M4 4v5h5": "reset",
+         "M4 6h16v15H4zM4 11h16M8 3v5M16 3v5": "date", "M10 14l4-4M8 11l-3 3a3.5 3.5 0 0 0 5 5l3-3M16 13l3-3a3.5 3.5 0 0 0-5-5l-3 3": "link"}
 
 
 def called(item):
@@ -326,20 +328,46 @@ def tap_note(text):
 pencil = lambda page: page.tap("Change: Call the electrician")
 delete = lambda page: page.tap("Delete")
 
-# number: the design's name, what the app holds, the way there
+def write(text):
+    def act(page):
+        page.type("#name", text)
+        page.settled()
+    return act
+
+
+tap = lambda what: lambda page: page.tap(what)
+
+# What the drawing shows and the app cannot or need not, taken out of the design's copy.
+NO_MARKED_DAY = """(id) => document.getElementById(id).querySelector(".cal .c").classList.remove("c")"""
+NO_KEYBOARD = """(id) => document.getElementById(id).querySelector(".kb").remove()"""
+EMPTY_BOXES = """(id) => document.getElementById(id).querySelectorAll(".w").forEach((w) => w.replaceChildren())"""
+HIDE_INSIDE = lambda page: page.run("""() => document.querySelectorAll(".w > div").forEach((d) => (d.style.visibility = "hidden"))""")
+
+# number: the design's name, what the app holds, the way there, and what is taken out of the design
 SCREENS = {
     "02": ("02-notes-writing", NOTES, "notes", [tap_note("Ask about the window")]),
     "03": ("03-notes-pencil", NOTES, "notes", [tap_note("Call the electrician"), pencil]),
     "13": ("13-notes-empty", [], "notes", []),
     "16": ("16-delete-question", NOTES, "notes", [tap_note("Call the electrician"), pencil, delete]),
     "17": ("17-archived-notes", NOTES + ARCHIVED, "notes/archive", []),
+    "12": ("12-home-start", ALL, "", []),
+    "04": ("04-calendar", ALL, "calendar", [], NO_MARKED_DAY),
+    "18": ("18-event-types", ALL, "types", []),
+    "19": ("19-new-type", ALL, "types/new", [write("Anniversary"), tap("[value=star]")]),
+    "05": ("05-add-event", ALL, "event/new/2026-12-16", [write("Dentist"), tap("[value=appointment]")], NO_KEYBOARD),
+    "06": ("06-exercise", ALL, "exercise", []),
+    "14": ("14-sync-start", ALL, "settings", []),
+    "15": ("15-leetcode-start", ALL, "leetcode", []),
+    "20": ("20-widgets", ALL, "widgets", []),
+    "22": ("22-backup", ALL, "backup", []),
+    "11": ("11-kindle-dashboard", ALL, "dashboard", [tap("[data-widget=expenses]"), HIDE_INSIDE], EMPTY_BOXES),
 }
 
 
 def compare(browser, url, number, dark, folder):
-    screen, entries, route, steps = SCREENS[number]
+    screen, entries, route, steps, *change = SCREENS[number]
     name = f"{screen}-{'dark' if dark else 'light'}"
-    left = design_page(browser, screen, dark)
+    left = design_page(browser, screen, dark, *change)
     right = app_page(browser, url, entries, dark)
     right.go(route)
     for step in steps:

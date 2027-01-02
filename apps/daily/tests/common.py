@@ -82,7 +82,7 @@ class BrowserCase(Case):
         return context, context.page(self.url, **options)
 
     def restore(self, page, file):
-        page.go("settings")
+        page.go("backup")
         page.file("#restore-file", file)
         page.see("In the file")
         page.tap("Restore")

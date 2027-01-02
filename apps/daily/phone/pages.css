@@ -1,10 +1,16 @@
 /* For the public pages: about, privacy and terms. Everything else comes from app.css. */
 
 /* Without JavaScript nothing sets the look, so the phone's own counts. The same greys as in app.css; a test compares them. */
-html:not([class]) { --base: #e6e6e6; --stripes: #bdbdbd; --second: #444444; --lines: #999999; --panel: #ffffff; --ink: #000000; color-scheme: light; }
+html:not([class]) { color-scheme: light; --bg: #d9d9d9; --st: #c9c9c9; --bar: #ececec; --card: #f3f3f3; --ink: #222; --mu: #6c6c6c; --ln: #d6d6d6; --bd: #bcbcbc; --soft: #e2e2e2; --mid: #9c9c9c; --deep: #404040; --on: #f4f4f4; --rule: #cfcfcf; --mar: #a5a5a5; --sh: 0 1px 2px #0000001a; }
 @media (prefers-color-scheme: dark) {
-  html:not([class]) { --base: #222222; --stripes: #4c4c4c; --second: #bbbbbb; --lines: #777777; --panel: #000000; --ink: #ffffff; color-scheme: dark; }
+  html:not([class]) { color-scheme: dark; --bg: #1a1a1a; --st: #262626; --bar: #232323; --card: #2b2b2b; --ink: #e4e4e4; --mu: #9d9d9d; --ln: #3a3a3a; --bd: #454545; --soft: #383838; --mid: #777; --deep: #c9c9c9; --on: #1c1c1c; --rule: #3c3c3c; --mar: #666; --sh: none; }
 }
 
-.words .text-link { text-decoration: underline; text-underline-offset: .2em; }
-.words .plain-list li + li { margin-top: .4rem; }
+.words .card:not(.ls) > * + * { margin-top: .5rem; }
+.words .card p, .words .bl li { color: var(--ink); font-size: .8125rem; line-height: 1.45; }
+.words .card .hint { color: var(--mu); font-size: .75rem; }
+.words .card > h3:not(:first-child) { margin-top: .875rem; }
+.words .bl li + li { margin-top: .3125rem; }
+.words p a { font-weight: 700; text-underline-offset: 3px; text-decoration-color: var(--mid); }
+.tb a { color: inherit; }
+.tb .bt { color: var(--on); text-decoration: none; }

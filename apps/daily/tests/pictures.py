@@ -12,9 +12,9 @@ from common import DAILY, app_functions, site
 from sample import sample_backup
 
 PAGES = {
-    "home": "", "notes": "notes", "notes-archive": "notes/archive", "exercise": "exercise", "calendar": "calendar",
+    "home": "", "notes": "notes", "notes-archive": "notes/archive", "exercise": "exercise", "calendar": "calendar", "calendar-six-weeks": "calendar/2027-05",
     "calendar-day": "calendar/2026-12-04", "event-add": "event/new/2026-12-31", "event-edit": "event/edit/e2", "event-types": "types", "type-edit": "types/edit/market",
-    "settings": "settings", "dashboard": "dashboard", "leetcode": "leetcode", "expenses": "expenses",
+    "settings": "settings", "look": "look", "week-start": "week-start", "widgets": "widgets", "backup": "backup", "dashboard": "dashboard", "leetcode": "leetcode",
 }
 
 # Ticking cloth with a sheet on it, and three lines of notes.
@@ -57,7 +57,7 @@ def pictures(folder, server, temp, width, dark):
         shot("home-empty")
         page.go("notes")
         shot("notes-empty")
-        page.go("settings")
+        page.go("backup")
         page.file("#restore-file", backup)
         page.see("In the file")
         shot("restore", False)
@@ -73,17 +73,12 @@ def pictures(folder, server, temp, width, dark):
         page.tap("Change: Water")
         shot("notes-bar", False)
         page.go("dashboard")
-        page.tap(".area[data-widget=calendar]")
+        page.tap("[data-widget=calendar]")
         shot("dashboard-chosen")
-        page.drag(".area[data-widget=notes]", 0, -160, hold=0.4, look=lambda: shot("dashboard-moving", False))
+        page.drag("[data-widget=notes]", 0, -130, hold=0.45, look=lambda: shot("dashboard-moving", False))
         page.go("types/edit/holiday")
-        page.tap("Delete type")
+        page.tap("Delete")
         shot("type-in-use", False)
-        page.go("settings")
-        for name in ["LeetCode", "Expenses"]:
-            page.tap(name)
-        page.go("")
-        shot("home-all-widgets")
         for name in ["about", "privacy", "terms"]:
             page.open(f"{server.url}{name}.html")
             shot(name)
@@ -105,7 +100,7 @@ def main(args):
     server = site.Server(lambda: files).start()
     try:
         with ThreadPoolExecutor(4) as pool:
-            for done in [pool.submit(pictures, folder, server, temp, width, dark) for width in (360, 412) for dark in (False, True)]:
+            for done in [pool.submit(pictures, folder, server, temp, width, dark) for width in (360, 412, 1100) for dark in (False, True)]:
                 done.result()
     finally:
         server.stop()

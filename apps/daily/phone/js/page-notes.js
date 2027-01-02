@@ -401,7 +401,6 @@ export function notes(app) {
 
   return {
     title: "Notes",
-    drawn: true,
     main: "np",
     actions: app.link("notes/archive", { class: "reach", "aria-label": "Archived notes", "data-focus": "archive" }, ic("archive")),
     body: [h("div", { class: "stack" }), paper],
@@ -535,7 +534,6 @@ export function archive(app) {
   return {
     title: "Archived notes",
     parent: "notes",
-    drawn: true,
     main: "pg",
     body: h("div", {
       class: "whole", onpointerdown: (e) => bar && !bar.element.contains(e.target) && !bar.dots.contains(e.target) && closeBar(),

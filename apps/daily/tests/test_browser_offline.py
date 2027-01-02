@@ -70,7 +70,6 @@ class Offline(BrowserCase):
         t.files = TWO_FILES
         page.run("async () => { await (await navigator.serviceWorker.getRegistration()).update(); }")
         page.until("async () => Boolean((await navigator.serviceWorker.getRegistration()).waiting)")
-        page.go("settings")
         page.see("A new version is loaded")
         page.call("Page.reload")
         page.ready()
@@ -107,7 +106,7 @@ class Offline(BrowserCase):
         """everything stored has our name in front"""
         t = Started(self)
         installed(t.page)
-        t.page.go("settings")
+        t.page.go("look")
         t.page.tap("Dark")
         t.page.until("() => localStorage.length > 0")
         names = t.page.run("""async () => [
@@ -142,11 +141,11 @@ class Offline(BrowserCase):
         page.go("exercise")
         page.tap("Done today")
         page.see("storage is full")
-        self.equal(page.run("""() => document.querySelector(".main").getAttribute("aria-pressed")"""), "false")
-        page.go("settings")
-        page.tap("Notes")
+        self.equal(page.run("""() => document.querySelector("[data-focus=today]").getAttribute("aria-pressed")"""), "false")
+        page.go("widgets")
+        page.tap("Use Notes")
         page.see("storage is full")
-        self.equal(page.until("""() => document.querySelector('[data-focus="use-notes"]')?.checked"""), True, "the switch goes back")
+        self.equal(page.until("""() => document.querySelector('[data-focus="use-notes"]')?.getAttribute("aria-checked") === "true" """), True, "the switch goes back")
         t.context.close()
 
     def test_blocked(self):

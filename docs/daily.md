@@ -1,7 +1,9 @@
 # Daily and the lock screen
 
 From the owner's ideas of 2026-12-27, details by the planning chat. All of this is **version 3**. Built so far: [build 1](daily-build-1.md), the phone app alone, whose look was not what the owner had
-approved. Next: [build 2](daily-build-2.md).
+approved, and [build 2](daily-build-2.md) in the approved look, on the laptop only.
+
+**The Kindle side: [daily-kindle.md](daily-kindle.md)**, its design, its order of building and the lock screen test.
 
 **How it looks is in the [design](../apps/daily/design/README.md)**, approved by the owner on 2026-12-27. Where this page says something else about the look, the design is right.
 "The owner" marks what the owner asked for; the rest can still change. Confirmed on 2026-12-27: no clock on battery, the exercise rule, separate folders for phone and Kindle
@@ -21,7 +23,7 @@ Two things that share their data:
 | Currently reading | The reader chosen in System. Title and percent, only read: KOReader's `.sdr` folder or Verso's `data/books/`, see [home](home.md#reading-progress-between-readers). |
 | LeetCode | LeetCode's website, by user name only |
 | Exercise, notes, calendar events | Daily |
-| Expenses | A small text file that the owner's expense app writes to Drive |
+| Expenses | `current_month_summary.json`, a small file that the owner's expense app writes to Drive. See [the expense app's file](#the-expense-apps-file) |
 
 ## Lock screen
 
@@ -45,7 +47,7 @@ Redrawn when the Kindle locks, at midnight, and about every hour if the battery 
 For the lock screen on battery and for Daily, on the Kindle and the phone.
 - Its own quiet background, not the wallpaper, so nothing clashes with the panels (owner). Works in light and dark.
 - Greys, fonts, corners and stripes come from the [design](../apps/daily/design/README.md). It replaces the white and black panels with thick borders, the sheet on the stripes and the bar at the bottom
-  of every page. Its screen 11 shows the dashboard small; before the Kindle's side is built, the dashboard is drawn in full size and shown to the owner.
+  of every page. Its screen 11 shows the dashboard small. In full size it is drawn in the Kindle's own design, approved by the owner on 2027-01-02, see [daily-kindle](daily-kindle.md#the-design).
 - The background is **Old ticking cloth** by default (owner, 2026-12-27): stripes like old mattress cloth, a thick line between two thin ones, over the full height, on every page. Solid lines, no waves.
   - On the phone they are as in the design and do not get wider with the window. On the Kindle, at 1072 px wide, they repeat every 81.5 px: a thick line of 9 px, and a thin one of 3 px at 17 px to each side,
     measured from centre to centre, with one thick line in the middle of each gap between the 12 columns, the first at 128.5 px.
@@ -58,7 +60,7 @@ For the lock screen on battery and for Daily, on the Kindle and the phone.
   - The phone app always has the stripes. No background is synced.
 - The layout editor shows its column guides only while a widget is moved or resized, and they look different from the stripes.
 - To test on the Kindle: whether thin, light lines and the many greys stay clean, can be told apart and leave no ghosts.
-- These are the greys the eye sees. On the Kindle the display inverts drawn colours in dark mode, but not pictures, see [ui](ui.md#light-and-dark).
+- These are the greys the eye sees. On the Kindle the display inverts everything in dark mode, drawn colours and pictures alike (measured on 2026-12-28), see [ui](ui.md#light-and-dark).
 - Notes (owner): a solid dot in front, no numbers, wrapped, small but readable (33 px at 1072 px wide). Only open notes, in their order, as many as fit. A
   note that is too long for all the space ends with "...".
 - Calendar and expenses always show the present month. The calendar here shows symbols only, never the names of events.
@@ -81,11 +83,11 @@ screen: LeetCode and Exercise side by side, then current book, calendar, expense
 
 | Page | What it does |
 | --- | --- |
-| LeetCode | Question of the day in full, see below; streak; solved by difficulty. A gear opens the page for the user name. Without a question, that page opens directly |
+| LeetCode | Question of the day in full, see below; streak; solved by difficulty. On the phone a gear opens the page for the user name, and without a question that page opens directly. The Kindle only shows the name |
 | Exercise | Streak, **Done today**, the last 30 days as a grid of dates, not a calendar; a tap on a day changes it. Best streak, this month, **Reset streak**, which asks first |
 | Calendar | Change month, marks, a list of events with symbol and dates; a tap on a day shows only that day's; add, edit, delete, several days, repeat, own event types |
 | Notes | A notebook page that is written on directly, without a form. Drag to reorder, Done, Archive with its own page, Delete, which asks first |
-| Expenses | Today and this month, whether the connection works, file found, last entry, last fetch, **Sync now**. A gear opens **Where totals come from**: folder, file, Check connection, Use the defaults. No graph and no list of entries |
+| Expenses | Today and this month, whether the connection works, file found, last entry, last fetch, **Sync now**. On the phone a gear opens **Where totals come from**: folder, file, Check connection, Use the defaults. The Kindle only shows the source. No graph and no list of entries |
 | Sync and settings | Opens from the bar with "Last synced". The account, each service with its own time and health, **Sync everything**, **New code**; below it Widgets, the Kindle's dashboard, event types, look, week start, backup, About. On the Kindle the account is only shown |
 
 Rules:
@@ -101,7 +103,7 @@ Rules:
 - **No switch to hide a type on the lock screen** (owner, 2026-12-27). Every type shows there, as its symbol only, never with its name. Whoever wants none of it there switches the calendar off for the
   lock screen, see [Widgets](#widgets-on-off-and-arranged).
 - **Events** can last several days, with From and To, and can repeat every month or every year. A day shows three marks at most; the list below shows all of them.
-- **Expenses:** if the file's date is not today, today is 0. If its month is not this month, the month is 0.
+- **Expenses:** if the file's `today` is not today, today is 0. If its `month` is not this month, the month is 0 and the budget is unknown. The dates are compared with the date of the device that shows them.
 - **The question in full** (owner): number, title, difficulty, acceptance, tags, description, examples, constraints. It scrolls by page on the Kindle. No button to open a browser.
   - At the end, small: how many people solved it, likes and dislikes, and similar questions with their difficulty, when there are any.
   - Hints are closed until tapped, one at a time. Not every question has them.
@@ -118,9 +120,10 @@ Rules:
 ## Widgets: on, off and arranged
 Every widget can be turned off, and the dashboard can be arranged by dragging and resizing (owner). Nobody needs an expense app or a LeetCode account.
 
-**On and off**, on the Kindle and on the phone, in a page **Widgets** that opens from Sync and settings. Each widget has two switches:
-- **Use it.** Off: no tile, no fetching, no health warning, no question about an account. Its data stays and is back when it is turned on again.
-- **On the lock screen.** Off: still in Daily, but not where others can see it.
+**On and off**, on the Kindle and on the phone, in a page **Widgets** that opens from Sync and settings. Each widget has two switches, named by the owner on 2027-01-02:
+- **Enable tile.** Off: no tile, no fetching, no health warning, no question about an account. Its data stays and is back when it is turned on again.
+- **Use on lock screen.** Off: still in Daily, but not where others can see it. This switch shows only while the tile is enabled; its setting is kept while the tile is off.
+- The phone app still has the old names and always shows both. To change there.
 - For someone new, everything is on except the weather, as in the design. LeetCode and Expenses then say what is missing: "Add your user name", "Not connected". On the lock screen Expenses and the weather start off.
 - When a widget is turned off, the others in its row widen, and an empty row closes up.
 - Weekday, date, weather and "Last synced" have fixed places. Of these only the weather can be switched off.
@@ -189,7 +192,7 @@ To take care of:
 - Withdrawing Google's permission may end the sign-in of every app in the same Google project, so also of the expense app. Disconnect in Daily deletes only our own keys
   and tokens, and never withdraws that permission.
 - When the brief for the Worker is written: check the limits of Cloudflare's free plan in its documentation.
-- To test first: whether the Daily app can see the file the expense app made, as both belong to the same Google project.
+- To test first: whether the Daily app can see [the file the expense app made](#the-expense-apps-file), as both belong to the same Google project. The file is really written now, so this can be tried as soon as Daily has its sign-in.
 
 ## Books in progress
 The owner's idea of 2026-12-27, for version 3; details proposed. One small text file on the Kindle lists the books being read. Three things use it: Currently reading on the
@@ -268,34 +271,50 @@ apps/daily/
 - `design/` holds the approved design. It is never published.
 - Tests: the same sample data through both sides must give the same result, and each page is compared with the design, measured.
 
-## Change in the expense app
-In its own repository, planned separately: a few seconds after each change it writes one small text file into its Drive folder, with the date, today's total, the month,
-the month's total and the time of writing. Nothing else in it changes.
+## The expense app's file
+**Built in the expense app on 2026-12-28,** in its own repository. Daily only reads the file and does not do so yet. Read in the expense app's code, its README and its tests, which all pass on a laptop; not looked at in a real Drive.
+
+- Place: `current_month_summary.json` in the Drive folder `Expenses`, type `application/json`, beside the monthly CSV backups. Daily does not need the CSV files.
+- Content, with invented numbers:
+```json
+{ "month": "2026-12", "currency": "INR", "budget": 30000, "monthTotal": 18450.5, "today": "2026-12-28", "todayTotal": 620 }
+```
+
+| Field | What it is |
+| --- | --- |
+| `month` | The month of the totals, `YYYY-MM`, in the phone's time zone |
+| `currency` | The currency's code |
+| `budget` | The month's budget, or `null` when none is set. What was left over from the month before is not in it |
+| `monthTotal` | Everything entered for this month, also with a date that is still to come |
+| `today` | The day the file was written, `YYYY-MM-DD`. It does not roll over at midnight |
+| `todayTotal` | What was spent on that day |
+
+- Amounts are plain numbers in whole units of the currency, with at most two decimals, not in cents or paise, and not text.
+- **When it is written:** in the background after each change to this month's expenses or its budget, while the expense app is connected to Drive. A failed upload is tried once more after 30 seconds, then at the next change, when the phone is online again, or when the app opens. So on a day or in a month without a
+  change the file is old and still right, with the rule for [Expenses](#daily).
+- **Not in the file:** single expenses, names, tags, the time of writing and the last entry. For **last entry** Daily shows the file's change time from Drive, and calls it "last change" (proposed).
+- **Enough for the design:** today, this month, file found, last entry and last fetch need nothing more. Two small additions would help later and are only proposed: `version`, starting at 1, so that a later change of the format is noticed, and `updatedAt`, the time of writing with its time zone, so that
+  the Kindle still knows it from its own copy.
+- **Name:** the design shows `totals.txt`. The real name above counts.
+- **Finding it:** by folder and file name, not by a fixed id, because the expense app may make both anew. If there are several, the one changed last counts. **Where totals come from** starts with this folder and this name.
+- **Reading it carefully:** a missing file, broken JSON, a missing field or a value that is not a number says "No totals yet" and never shows 0 as if it were true. Fields we do not know are ignored.
+- **The budget** was not planned for Daily. Whether it is shown, such as "18,450 of 30,000", is the owner's choice; until then it is read and not shown.
+- The real file is personal: never in the repository, a log or a test. Tests use invented numbers like those above.
 
 ## Order of building
 The phone app comes first, because it needs no Kindle:
 - [Build 1](daily-build-1.md): the shared part and the phone app alone. Built; the look did not match.
-- [Build 2](daily-build-2.md): the approved look, and everything that works without a connection. Next.
+- [Build 2](daily-build-2.md): the approved look, and everything that works without a connection. Built on the laptop on 2026-12-29, not tried on a phone.
 - **Build 3:** the Worker, Google sign-in, Drive, LeetCode and expense totals on the phone. No brief yet.
 
-Then, or beside it, on the Kindle:
-
-1. **Tests on the Kindle:** draw over the lock screen without changing system files, the events for plugging in and out, waking by timer, battery over a night.
-2. Lock clock and dashboard with what is already there.
-3. Data format; Notes, Exercise, Calendar and the switches for widgets on the Kindle, offline. From the start the dashboard is drawn from a layout, not from fixed places.
-4. Pairing and sync with the phone, then the arranged dashboard sent from it.
-5. Expense totals and LeetCode.
-6. Calendar widget on the home.
-
-**Set as dashboard** in the Gallery belongs to step 2.
-
-If step 1 shows that our picture cannot stand on the lock screen, stop and ask the owner before building step 2.
+Then, or beside it, the Kindle: its steps are in [daily-kindle.md](daily-kindle.md#order), the lock screen test first. From the start the dashboard is drawn from a layout, not from fixed places.
+Last, after those steps: the calendar widget on the home.
 
 ## Known and not known
 - Known: the Kindle says when it locks and unlocks (`goingToScreenSaver`, `outOfScreenSaver`), its battery information has a "charging" field, and `powerd` has a setting
   for a timed wake-up.
 - Known from a laptop on 2026-12-27: LeetCode answers for the question of the day and solved counts without signing in. For some accounts it refuses the calendar.
-- Not known: everything in step 1, and whether the Kindle itself can reach LeetCode and Google.
+- Not known: everything in the [lock screen test](daily-kindle.md#lock-screen-test), and whether the Kindle itself can reach LeetCode and Google.
 - Verso turns off Amazon's lock-screen part while it runs, so its own picture stays. That is a hint, not a proof, and its code may not be copied.
 
 ## To change elsewhere after version 2

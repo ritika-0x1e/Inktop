@@ -131,12 +131,7 @@ Still to do: run the workflow once by hand; Python and Chrome on GitHub's machin
 ## Build 2, 2026-12-27: steps 1 and 2, the measuring tool and Notes
 Brief: `docs/daily-build-2.md`. Stopped after Notes, as the brief says. Laptop only: **not tried on a real phone.**
 
-### What does not work yet
-- **Every page except Notes and Archived notes still has the look of build 1**: Home, Calendar, events, types, Exercise, Settings, Kindle dashboard, LeetCode, Expenses, About, Privacy, Terms. Until they are built,
-  `phone/old.css` (the old `app.css`) and the new `app.css` are both published, and `app.js` switches between them. `old.css` and `shared/sizes.json` go when the last page is done.
-- None of the data changes are in: several days, `hideOnLock`, `lock`, weather and reading, `leetcode-user`, Trip.
-- The line on the Backup page ("Clearing this browser's data ...") comes with that page.
-- Not in build 2 at all: Google sign-in, Drive, sync, LeetCode, expenses, pairing, Send, anything on the Kindle.
+What does not work yet, for the whole of build 2, is in the next part.
 
 ### Built
 - `tests/compare.py FOLDER [SCREEN]`: draws a screen of the design and the same page of the app in the same Chrome and compares every text line, box and icon, with the font Chrome really used. Writes a picture (design and app
@@ -184,4 +179,87 @@ Real phones, Android's and the iPhone's keyboards, Safari, Firefox, screen reade
 - `chrome.py`: letters are smoothed in greys as on phones, because the laptop's coloured edges made equal pages look different.
 
 ### For the docs
-- Nothing new. `credits.md` already names both fonts.
+- `credits.md` already names both fonts.
+- Settled by the owner on 2026-12-28 (already in `docs/daily-build-2.md`):
+  1. Kindle dashboard (11): a true preview. The boxes stand where they will be on the Kindle; frame, colours, fonts and corners as drawn. The grid and the saved layouts do not change. The difference in place is accepted.
+  2. Kindle dashboard (11): one box is always chosen. The page opens with the first box chosen, so the card is always there.
+  3. Notices: a new version is a message at the bottom edge, shown once. Lines that could not be read are a small grey line on Backup, there as long as there are such lines, which are never dropped or overwritten.
+     The version number is a small grey line below the last card of Sync and settings. Grey lines in the style of the hint on 23.
+  4. Calendar (04): today stays dark when it is the marked day, with the same ring as on Exercise (06).
+
+## Build 2, 2026-12-29: steps 3 and 4, all other pages
+Laptop only, in headless Chrome: **not tried on a real phone.** Nothing here runs on the Kindle.
+
+### What does not work yet
+| Screen in the design | After build 2 |
+| --- | --- |
+| 01 Home, connected | Not built. Home looks like 12: no weather, no current book, no expense totals, no LeetCode streak |
+| 07 LeetCode | Not built. The LeetCode card opens the account page, 15 |
+| 08 LeetCode account, connected | Not built. In 15 the user name can be typed and saved, nothing is asked from LeetCode |
+| 09 Expenses, 21 Where totals come from | Not built. The Expenses card opens Sync and settings |
+| 10 Sync and settings, connected | Not built. It looks like 14. **Connect** only says that it comes with the next build |
+| 11 Kindle dashboard | A draft on the phone. **Send** only says that it comes when a Kindle can be paired |
+| 20 Widgets | Both switches are saved. **Lock screen** has no effect before there is a Kindle side |
+| 23 Pair the Kindle | Not built |
+
+### Built
+- Home (12), Calendar (04), Event types and New type (18, 19), Add event (05), Exercise (06), Sync and settings (14), LeetCode account (15), Widgets (20), Backup (22), Kindle dashboard (11), and Edit event, Edit type, Look and Week starts on from the same parts.
+- About, privacy and terms with the design's top bar and cards. They are complete without JavaScript. The arrow goes to the page before when that was one of Daily's (`js/public.js`), otherwise up.
+- The data changes of the brief: `end`, no `hideOnLock`, `lock`, `weather` and `reading`, `leetcode-user`, Trip. Described in `shared/README.md`. `samples/build-1/` was written by build 1's code and opens unchanged.
+- `privacy.html`: the sentence on Hide on lock screen is now about the switch for each widget, the button is called Save a backup, new date.
+- Gone: `phone/old.css`, `shared/sizes.json`.
+
+### Differences from the design, light and dark the same unless named
+All 16 built screens were measured with `compare.py`. 03, 06, 13, 15, 16, 17, 18 and 20 have none.
+
+| Screen | What | By how much |
+| --- | --- | --- |
+| 02, 05, 19 | The drawn cursor is the browser's own cursor in the app | 1.5 x 16 px |
+| 04, 12 | The drawing has a square on the 31st, but no event for it in 04's list or 18's counts. The app has none | One symbol of 8 px |
+| 04 | The drawing marks the 16th and still lists the whole month. Compared with no day marked; a picture with the 16th marked is beside it | |
+| 05 | Compared without the drawn keyboard | |
+| 11 | The boxes stand where the Kindle's grid puts them (accepted) | Place up to 10.03 px, width up to 12.94 px, height up to 10.12 px |
+| 11 | "Not synced yet" instead of "Last synced 21:02" | One text |
+| 11, dark | The button says "Light preview", because the preview is already dark | One text |
+| 14 | The grey line with the version (allowed) | One line |
+| 22 | The grey line on clearing the browser's data (allowed) | Two lines |
+
+The measuring found four faults, all corrected: Save stood 7 px too high, the labels Type, Symbol and Repeat had the wrong size, two rows of Backup were too bold, and the corner of the chosen box was too small.
+
+### Small choices, easy to change
+- "Back to this month" and "Off in Settings" are gone, because they are not drawn.
+- The hints "In shorter months it begins on the last day." and "In other years it begins on 28 February." stay, only when they apply.
+- An event that repeats and reaches over a month's end can stand twice in a month's list, once for each time.
+- 11: "+ Weather" also turns on "Use it" for Weather. Weather can be chosen but not moved. Moving a box needs a short hold, as in build 1. LeetCode shows a dash.
+- 14: LeetCode says "Not checked yet" and "Edit" once there is a user name.
+- The public pages have "Open Daily" in the top bar, where it was a bar at the bottom.
+- The bar under a pencil takes two lines when large text leaves too little room.
+
+### Tested
+172 tests, all pass. New ones, with real touches: a day tapped twice in months of four, five and six weeks; Back from every page by arrow and browser to the same place; events over several days, over the end of a month and a year, repeating, moving From; New type from an event and back; the LeetCode user name; files of build 1; every page at 360, 412 and 1100 px and with text at 150 %.
+Dates were set by script, because the phone's own date picker cannot be tapped in a test. Typing in the forms was partly put in as a whole, not key by key.
+Pictures: `daily-build-2/`, those of all pages in `daily-build-2/pages/`. A selection of them was looked at, not all.
+
+What a finger reaches is 44 px high on these pages, except where the design draws things close together: days (31 px, 26 in a month of six weeks), exercise days, chips, joined boxes, symbols, the rows of 41 px on 14, 18 and 20, and the boxes of 11.
+
+### Not tried
+A real phone, Android's and the iPhone's keyboards and date pickers, Safari, Firefox, screen readers, GitHub Pages.
+
+### Contrasts below 4.5, not changed
+| Where | Light | Dark |
+| --- | --- | --- |
+| Grey text on the background, on its stripes | 3.7, 3.2 | fine |
+| Grey text on the bars; days not done on Exercise | 4.4; 4.1 | fine; 4.3 |
+| Placeholder and small icons on cards | 2.5 | 3.2 |
+| Days of the months beside it | 1.7 | 2.1 |
+
+### Tests changed, and why
+- `test_browser_use`, `pages`, `public`, `offline`, `dashboard`, `pencil`, `writing`: other names, places and words on the new pages. Restore is on Backup; Look, Week starts on and Widgets have pages of their own; forms have Back instead of Cancel; all widgets but the weather are on from the start.
+- `look.py`: 44 px and a contrast of 4.5 are no longer asked, because the design counts. Reach is tested in `test_browser_pages.py`.
+- The test that a hidden type is left out of the dashboard is gone with `hideOnLock`. A long note in the dashboard is cut at the box instead of ending in dots.
+- `test_publish`: greys are compared between `app.css` and `pages.css`; the comparison with `sizes.json` is gone with that file.
+- `compare.py` leaves out what is wholly transparent, such as the date field that lies unseen over the drawn one.
+
+### For the docs
+- `plan.md`: build 2 of Daily is built on the laptop and waits for the owner's look on a real phone.
+- `daily-build-2.md` says the boxes of 11 differ by up to 10 px; widths differ by up to 12.94 px.

@@ -56,13 +56,12 @@ export function addMonths(month, n) {
   return `${pad(Math.floor(total / 12), 4)}-${pad((total % 12) + 1, 2)}`;
 }
 
-// Weeks of a month, with null for the places before the first and after the last day.
+// Weeks of a month, filled up with the days of the months before and after. At least five, so that only a month of six is longer.
 export function monthGrid(month, weekStart = "monday") {
   const lead = (weekday(month + "-01") + (weekStart === "sunday" ? 1 : 0)) % 7;
-  const cells = Array(lead).fill(null);
-  for (let d = 1; d <= daysInMonth(month); d++) cells.push(`${month}-${pad(d, 2)}`);
-  while (cells.length % 7) cells.push(null);
-  return Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7));
+  const weeks = Math.max(5, Math.ceil((lead + daysInMonth(month)) / 7));
+  const first = addDays(month + "-01", -lead);
+  return Array.from({ length: weeks }, (_, w) => Array.from({ length: 7 }, (_, d) => addDays(first, w * 7 + d)));
 }
 
 // --- Exercise: `done` and `resets` are lists of dates.
@@ -96,9 +95,17 @@ export function monthCount(done, today) {
 
 export const lastDays = (today, n) => Array.from({ length: n }, (_, i) => addDays(today, i - n + 1));
 
-// --- Events: { id, name, type, date, repeat }, repeat is "never", "month" or "year".
+// --- Events: { id, name, type, date, end, repeat }, repeat is "never", "month" or "year". `end` is there only for more than one day.
 
-// The day in this month on which the event falls, or null. It never falls on a day before its first one.
+const LONGEST = { month: 28, year: 365 };
+
+// How many days an event has. An end that is no date or not later than the first day counts as missing.
+export function daysOf(event) {
+  if (!isDate(event.end) || event.end <= event.date) return 1;
+  return Math.min(dayNumber(event.end) - dayNumber(event.date) + 1, LONGEST[event.repeat] ?? Infinity);
+}
+
+// The day in this month on which the event begins, or null. It never falls on a day before its first one.
 export function eventInMonth(event, month) {
   const first = monthOf(event.date);
   if (month < first) return null;
@@ -107,34 +114,43 @@ export function eventInMonth(event, month) {
   return `${month}-${pad(Math.min(dayOf(event.date), daysInMonth(month)), 2)}`;
 }
 
-// All events of a month as { date, event }, in the order of the list below the calendar.
-export function eventsOfMonth(events, types, month) {
+// The times an event touches this month, as { date, end }: also one that began earlier and reaches into it.
+function timesInMonth(event, month) {
+  const days = daysOf(event);
+  const last = `${month}-${daysInMonth(month)}`;
+  const back = { month: 1, year: 12 }[event.repeat];
+  const begins = event.repeat === "never" ? [event.date] : Array.from({ length: back + 1 }, (_, i) => eventInMonth(event, addMonths(month, i - back)));
+  return begins
+    .filter(Boolean)
+    .map((date) => ({ date, end: addDays(date, days - 1) }))
+    .filter((t) => t.date <= last && t.end >= month + "-01");
+}
+
+const placeOf = (types) => {
   const rank = new Map(types.map((t, i) => [t.id, i]));
-  const order = (e) => rank.get(e.type) ?? types.length;
+  return (event) => rank.get(event.type) ?? types.length;
+};
+
+// All events that touch a month as { date, end, event }, in the order of the list below the calendar.
+export function eventsOfMonth(events, types, month) {
+  const place = placeOf(types);
   return events
-    .map((event) => ({ date: eventInMonth(event, month), event }))
-    .filter((x) => x.date)
-    .sort((a, b) => less(a.date, b.date) || order(a.event) - order(b.event) || less(a.event.id, b.event.id));
+    .flatMap((event) => timesInMonth(event, month).map((time) => ({ ...time, event })))
+    .sort((a, b) => less(a.date, b.date) || place(a.event) - place(b.event) || less(a.event.id, b.event.id));
 }
 
 const less = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
-// Marks for each day: one for each type, three at most. On the lock screen hidden types leave nothing behind.
-export function marksOfMonth(events, types, month, { lockScreen = false } = {}) {
-  const byId = new Map(types.map((t) => [t.id, t]));
-  const marks = {};
-  const seen = new Set();
-  for (const { date, event } of eventsOfMonth(events, types, month)) {
-    const type = byId.get(event.type);
-    // An event whose type is gone could be of a hidden one, so the lock screen leaves it out.
-    if (lockScreen && (!type || type.hideOnLock)) continue;
-    const key = date + "\n" + (type ? type.id : "");
-    if (seen.has(key)) continue;
-    seen.add(key);
-    const list = (marks[date] ??= []);
-    if (list.length < 3) list.push(type ? type.symbol : "dot-empty");
+// Marks for each day of a month: one for each type, in the order of the types, three at most. Without its type an event has an empty dot.
+export function marksOfMonth(events, types, month) {
+  const place = placeOf(types);
+  const last = `${month}-${daysInMonth(month)}`;
+  const seen = {};
+  for (const { date, end, event } of eventsOfMonth(events, types, month)) {
+    for (let d = date < month ? month + "-01" : date; d <= end && d <= last; d = addDays(d, 1)) (seen[d] ??= new Set()).add(place(event));
   }
-  return marks;
+  return Object.fromEntries(Object.keys(seen).sort().map((d) =>
+    [d, [...seen[d]].sort((a, b) => a - b).slice(0, 3).map((i) => types[i]?.symbol ?? "dot-empty")]));
 }
 
 // --- Order of notes and event types: a whole number each, smaller comes first; the id decides between equal ones.

@@ -43,7 +43,7 @@ class Publish(Case):
         """no other site, no inline script or style, nothing put in as HTML"""
         for name, whole in TEXTS.items():
             # A link in a public page may lead elsewhere, because it loads nothing until it is tapped.
-            text = re.sub(r"<a [^>]*>[^<]*</a>", "", whole) if name in PUBLIC else whole
+            text = re.sub(r"<a [^>]*>(https:[^<]*</a>)?", "", whole) if name in PUBLIC else whole
             sites = [m[0] for m in re.finditer(r"""(https?:)?//[a-z0-9.-]+\.[a-z]{2,}[^\s"'`)]*""", text, re.I) if m[0] != "http://www.w3.org/2000/svg"]
             self.equal(sites, [], name)
             self.assertNotRegex(text, r"innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function|DOMParser|srcdoc", name)
@@ -60,7 +60,7 @@ class Publish(Case):
             text = TEXTS[name]
             links = [html.unescape(link) for link in re.findall(r'(?:href|src)="([^"]*)"', text)]
             for link in links:
-                self.assertTrue(link in outside or ("index.html" if link == "./" else link) in FILES, f"{name}: {link}")
+                self.assertTrue(link in outside or ("index.html" if link in ("./", "./#/settings") else link) in FILES, f"{name}: {link}")
             for other in ["./", *(n for n in PUBLIC if n != name)]:
                 self.assertIn(other, links, f"{name} links to {other}")
             self.assertIn(site.TRY_OUT["contact"], links, f"{name} has the contact")
@@ -97,7 +97,7 @@ class Publish(Case):
     def test_greys(self):
         """without JavaScript the public pages have the same greys as the app"""
         greys = lambda css, start: re.search(r"\{([^}]*)\}", css[css.index(start):])[1].strip()
-        own, app = TEXTS["pages.css"], TEXTS["old.css"]
+        own, app = TEXTS["pages.css"], re.sub(r" --grain: .*(?= })", "", TEXTS["app.css"])
         self.equal(greys(own, "html:not([class]) {"), greys(app, ".light {"))
         self.equal(greys(re.sub(r"^[^{]*\{", "", own[own.index("@media"):]), "html:not([class]) {"), greys(app, ".dark {"))
 
@@ -123,15 +123,15 @@ class Publish(Case):
                     self.assertTrue(value not in text, f"{name} holds a value of config.json")
 
     def test_checksums(self):
-        """the service worker's list holds every file with its checksum, and the example's look matches the sizes file"""
+        """the service worker's list holds every file with its checksum"""
         listed = json.loads(re.search(r"const FILES = (\{[^}]*\});", TEXTS["sw.js"])[1])
         self.equal(listed, {n: site.sha(body) for n, body in FILES.items() if n != "sw.js"})
-        greys = json.loads((DAILY / "shared/sizes.json").read_text("utf-8"))["greys"]
-        css = TEXTS["old.css"]
-        for look, g in greys.items():
-            self.assertIn(f".{look} {{ --base: {g['base']}; --stripes: {g['stripes']}; --second: {g['secondary']}; --lines: {g['lines']}; --panel: {g['panel']}; --ink: {g['ink']};", css, look)
-        for r, g, b in re.findall(r"#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})\b", css):
-            self.assertTrue(r == g == b, "only greys")
+
+    def test_only_greys(self):
+        """no colour but greys in the style sheets"""
+        for name in ["app.css", "pages.css"]:
+            for r, g, b in re.findall(r"#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})\b", TEXTS[name]):
+                self.assertTrue(r == g == b, f"{name}: #{r}{g}{b}")
 
     def test_workflow(self):
         """the workflow starts by hand only"""

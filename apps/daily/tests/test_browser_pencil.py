@@ -123,7 +123,7 @@ class Pencil(NotesCase):
         page.tap("Back")
         page.until("""() => Boolean(document.querySelector(".home"))""")
         page.run("() => { IDBObjectStore.prototype.put = window.realPut; }")
-        page.tap(".tile.notes")
+        page.tap("[data-focus=card-notes]")
         self.rows(page, "One two")
         self.stored(page, "One two")
 

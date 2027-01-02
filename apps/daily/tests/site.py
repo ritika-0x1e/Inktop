@@ -20,7 +20,7 @@ from urllib.parse import quote, urlsplit
 
 DAILY = Path(__file__).resolve().parent.parent
 SHARED = ["data.js", "rules.js", "layout.js", "view.js", "config.example.json", "symbols.json", "layout.json"]
-PHONE = re.compile(r"((index|about|privacy|terms)\.html|(app|old|pages)\.css|sw\.js|manifest\.webmanifest|js/[a-z-]+\.js|icons/[a-z0-9-]+\.png|fonts/(Inter-(Regular|Bold)\.woff2|Inter-LICENSE\.txt|DMSerifDisplay-(Regular\.ttf|LICENSE\.txt)))")
+PHONE = re.compile(r"((index|about|privacy|terms)\.html|(app|pages)\.css|sw\.js|manifest\.webmanifest|js/[a-z-]+\.js|icons/[a-z0-9-]+\.png|fonts/(Inter-(Regular|Bold)\.woff2|Inter-LICENSE\.txt|DMSerifDisplay-(Regular\.ttf|LICENSE\.txt)))")
 PAGES = ["about.html", "privacy.html", "terms.html"]
 SETTINGS = {"address": "DAILY_ADDRESS", "contact": "DAILY_CONTACT"}
 TYPES = {
