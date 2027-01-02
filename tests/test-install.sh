@@ -128,7 +128,7 @@ old home inktop/apps/web.app inktop/apps/browser.app inktop/apps/koreader.app in
 old files inktop/apps/files.app inktop/apps/wallpaper.app inktop/icons/wallpaper.svg inktop/wallpaper/wallpaper.lua inktop/lib/list.lua
 old commands inktop/apps/commands.app inktop/saved/saved.lua
 old browser inktop/browser/browser.lua inktop/lib/list.lua
-for i in "Kindle Check" "Inktop Takeover" "Dark Mode Test" "Typing Test" "Full Refresh Test" "Draw Test"; do printf '#!/bin/sh\n# Author: inktop\n' > "$K/documents/$i.sh"; done
+for i in "Kindle Check" "Inktop Takeover" "Dark Mode Test" "Typing Test" "Full Refresh Test" "Draw Test" "Lock Test"; do printf '#!/bin/sh\n# Author: inktop\n' > "$K/documents/$i.sh"; done
 echo "not ours" > "$K/documents/Window Test.sh"; echo x > "$K/inktop/check.txt"; echo x > "$K/inktop/check-remote.txt"
 printf 'takeover=off\nclock_style=segments\nwallpaper=own.png\nlatitude=1.0\nlongitude=2.0\n' > "$K/inktop/settings.conf"; kept="$(cat "$K/inktop/settings.conf")"
 owner="inktop/keys/authorized_keys inktop/links.txt inktop/wallpapers/own.png inktop/commands/own.sh inktop/actions/own.sh inktop/apps/mine.app"
