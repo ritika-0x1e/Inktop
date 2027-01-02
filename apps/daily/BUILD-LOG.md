@@ -263,3 +263,42 @@ A real phone, Android's and the iPhone's keyboards and date pickers, Safari, Fir
 ### For the docs
 - `plan.md`: build 2 of Daily is built on the laptop and waits for the owner's look on a real phone.
 - `daily-build-2.md` says the boxes of 11 differ by up to 10 px; widths differ by up to 12.94 px.
+
+## Build 3, 2027-01-02: Part A, the sign-in Worker and the test page
+Brief: `docs/daily-build-3.md`. Written and tested on a laptop with stand-ins. **Never deployed, and never tried with Google, Drive, Cloudflare or LeetCode.** The three questions of Part A are open until the owner has tried it.
+
+### Built
+- `worker/index.js`: sign-in, tokens, disconnecting, and the two fixed LeetCode questions, with the routes of the brief.
+- `worker/try.js`: takes in `index.js` unchanged and adds `/try/`.
+- `worker/wrangler.example.toml`, `worker/wrangler.try.example.toml`. The owner's own copies, `.wrangler/` and `.dev.vars` are ignored by git.
+- `tests/worker_case.py` runs the real Worker code in Chrome. `tests/test_worker.py` tests the Worker, `tests/test_browser_try.py` the page with its real headers, with a second Chrome in Cloudflare's place.
+
+### Choices made here
+- The fixed words after `#daily-error=`: `expired`, `refused`, `not-ticked`, `google`, `store`, `busy`, `setup`, `request`, `worker`.
+- A state that was already used is not marked, because that would cost a write. Google's own code works only once, so the same way back gives no second connection.
+- The challenge and the dates are sealed together with Google's token, and every entry is bound to its own place. A changed or moved entry is refused. States and stored tokens have different keys, both made from `STORE_KEY`.
+- A new `STORE_KEY` makes all connections unreadable. Everyone then signs in again.
+- The phone tries `/auth/finish` for up to 74 seconds, because the store can take a minute. For the first 2 minutes after connecting, "unknown" does not delete the phone's key.
+- `/disconnect` deletes only what is there, so made-up keys do not use up the day's deletions.
+- `/leetcode` gives `{status, bytes, data}`, and when it is refused `{error, status, bytes}`. The Worker names itself `Daily` to LeetCode and does not pretend to be a browser.
+- If the answer to `/auth/finish` is lost on its way, the connection stays in the store unused and ends after 6 months. The phone has to sign in again.
+- The store has a name of its own for each Worker, `inktop-daily-try` and `inktop-daily`, so that the two cannot be mixed up.
+
+### Read in Cloudflare's and Google's documentation on 2027-01-02
+- **Rate limiting:** the setting is `[[ratelimits]]`, from Wrangler 4.36, generally available since 2025-09-19, and counted for each Cloudflare location on its own. **No page that was read says whether the free plan has it.** It is switched on in both example files; the first deploy answers it. The Worker also works without it.
+- KV on the free plan counts deletions on their own, 1,000 a day beside the 1,000 writes. So a sign-in costs 2 writes and 1 deletion.
+- `wrangler secret put` deploys at once.
+- `drive.file` is enough for Drive's `about`, and `fields` must be given.
+- Withdrawing the permission ends it for all clients of the project, as the brief says.
+- Whether two clients of one project see each other's files is not written there. It has to be tried.
+
+### Not tried
+- Everything real: Cloudflare, Google, Drive, LeetCode, a phone, the command-line tool, the two settings files.
+- The LeetCode questions are written from what is known of its unofficial interface. HTTP 400 would mean that our question is wrong, not that the Worker is refused.
+- The 10 ms of processor time on Cloudflare.
+
+### For the docs
+- `daily-build-3.md`, steps 3 and 7: both stores would be called `STORE`. Use `inktop-daily-try` and `inktop-daily`.
+- `daily-build-3.md`, Limits: a sign-in is 2 writes and 1 deletion, counted separately.
+- `daily-build-3.md`, Part A, step 1: Wrangler has to be 4.36 or newer.
+- Privacy page, in Part B: the rate limit counts calls by internet address. Our code does not store it.

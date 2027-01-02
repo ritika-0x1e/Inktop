@@ -1,7 +1,7 @@
 # Daily
 
 A small app for notes, exercise and a calendar, part of [Inktop](../../README.md). It works in the phone's browser, can be installed, and works offline.
-Google Drive, the Kindle, LeetCode and expense totals are planned and not built yet. The app is not published yet and was tested in a laptop's browser only.
+Google Drive, the Kindle, LeetCode and expense totals are planned. The sign-in helper for them is built and has only been tested with stand-ins; the app does not use it yet. The app is not published yet and was tested in a laptop's browser only.
 
 - [About](phone/about.html)
 - [Privacy](phone/privacy.html)
@@ -28,6 +28,7 @@ The public pages describe Daily as it is here. If you change what your copy stor
 | --- | --- |
 | [phone](phone/) | The web app and the public pages |
 | [shared](shared/README.md) | Data format, rules and samples |
+| [worker](worker/) | The sign-in helper, a Cloudflare Worker, and `try.js`, a small test page for it. Copy an example settings file and set your own values; your copy is not in git |
 | [kindle](kindle/README.md) | Nothing yet |
 | [tests](tests/) | Building, tests and pictures, in Python. The tests also need an installed Chrome: `python3 apps/daily/tests/run.py`. `compare.py FOLDER` measures the app against the [design](design/README.md) |
 

@@ -305,7 +305,7 @@ apps/daily/
 The phone app comes first, because it needs no Kindle:
 - [Build 1](daily-build-1.md): the shared part and the phone app alone. Built; the look did not match.
 - [Build 2](daily-build-2.md): the approved look, and everything that works without a connection. Built on the laptop on 2026-12-29, not tried on a phone.
-- **Build 3:** the Worker, Google sign-in, Drive, LeetCode and expense totals on the phone. No brief yet.
+- **Build 3:** the Worker, Google sign-in, Drive, LeetCode and expense totals on the phone. [Brief](daily-build-3.md), in two parts; nothing built.
 
 Then, or beside it, the Kindle: its steps are in [daily-kindle.md](daily-kindle.md#order), the lock screen test first. From the start the dashboard is drawn from a layout, not from fixed places.
 Last, after those steps: the calendar widget on the home.

@@ -4,3 +4,8 @@ config.json
 !.env.example
 # What the publish step makes
 site/
+# The owner's own Workers, and what Cloudflare's tool leaves behind
+worker/wrangler.toml
+worker/wrangler.try.toml
+.wrangler/
+.dev.vars

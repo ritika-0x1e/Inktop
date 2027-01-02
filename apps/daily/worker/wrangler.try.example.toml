@@ -1,0 +1,37 @@
+# The test Worker of build 3. Copy this file to wrangler.try.toml, which is not in git. Deleted after the test.
+name = "inktop-daily-try"
+main = "try.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+preview_urls = false
+
+[vars]
+# This Worker's own address with /try/ at the end. Deploying prints the address.
+APP_URL = "https://inktop-daily-try.name.example/try/"
+# Only for Part B, and only in this file: with "yes", APP_URL may be "http://127.0.0.1:8321/Inktop/".
+LOCAL_TEST = "no"
+
+# Make it with: npx wrangler kv namespace create inktop-daily-try -c wrangler.try.toml
+# and put the printed id here.
+[[kv_namespaces]]
+binding = "STORE"
+id = "PUT-THE-ID-HERE"
+
+# 20 calls a minute for each internet address, counted by each Cloudflare location on its own. Needs Wrangler 4.36 or newer.
+# Cloudflare's pages do not say whether the free plan has this. If deploying is refused because of it, take the lines from [[ratelimits]] to period out:
+# the Worker works without them, and the day's limits are then the only brake.
+[[ratelimits]]
+name = "LIMIT"
+namespace_id = "8322"
+[ratelimits.simple]
+limit = 20
+period = 60
+
+# Cloudflare would otherwise keep the addresses that are called, also the one with Google's one-time code.
+[observability]
+enabled = false
+
+# Secrets, never in this file:
+#   npx wrangler secret put GOOGLE_CLIENT_ID -c wrangler.try.toml
+#   npx wrangler secret put GOOGLE_CLIENT_SECRET -c wrangler.try.toml
+#   openssl rand -base64 32 | npx wrangler secret put STORE_KEY -c wrangler.try.toml
