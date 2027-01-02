@@ -5,7 +5,8 @@ local ui = require("ui")
 local kindle, fs, photo, paper = require("kindle"), require("fs"), require("photo"), require("paper")
 local list, screens, icons, thumbs = require("list"), require("screens"), require("icons"), require("thumbs")
 local folders, places = require("gallery-folders"), require("places")
-local photo_page, folder_page, find_page, rotate_page = require("photo-page"), require("folder-page"), require("find-page"), require("rotate-page")
+local page_maker = require("pages")
+local photo_page, folder_page, find_page, rotate_page, crop_page = require("photo-page"), require("folder-page"), require("find-page"), require("rotate-page"), require("crop-page")
 if os.getenv("INKTOP_UI_TRACE") then dofile(os.getenv("INKTOP_UI_TRACE"))(ui) end          -- for tests
 local px = ui.px
 local ACROSS, GAP, HEADING = 3, 24, 52
@@ -25,8 +26,10 @@ local wallpaper                                         -- the path of the prese
 local glass = require("glass")(ui, win, true)
 local function change() glass.change(view) end
 local function show(v) view = v; change() end
+local composed                              -- the view that was there before
 function win.compose(w, width, height)
-    w.steady = view.typing and w.typing or false
+    w.steady = view.typing and w.typing or view.steady and composed == view or false          -- steady: a button that changes does not stop the next touch
+    composed = view
     w.typing = view.typing
     view.compose(w, width, height)
 end
@@ -97,34 +100,55 @@ local function was_wallpaper(paths)          -- the setting must not name a pict
     end
     return ""
 end
-local function save_rotated(p, quarters)      -- a copy beside it
+local function copy_beside(p, o)            -- a program makes a file out of a picture, which is then put beside it. o: title, word (at the end of its name), program, args, problems (by exit code)
     if taken() then return end
-    local temp = kindle.here .. "/rotated"
+    local temp = kindle.here .. "/" .. o.word
     local from, stopped = temp .. ".new", false
-    local pid = kindle.change({ here .. "/luajit", here .. "/rotate.lua", p.path, temp, quarters }, function(code)
+    local argv = { here .. "/luajit", here .. "/" .. o.program, p.path, temp }
+    for _, a in ipairs(o.args) do argv[#argv + 1] = a end
+    local pid = kindle.change(argv, function(code)
         if stopped or code ~= 0 then
             os.remove(from)
-            if view ~= away then if stopped then open_grid("Nothing was saved") else problem("Rotate", code == 3 and "This picture is too large to turn here." or "This picture could not be turned.") end end
+            if view ~= away then if stopped then open_grid("Nothing was saved") else problem(o.title, o.problems[code] or o.problems[1]) end end
             return
         end
         if taken() then os.remove(from); return end
         local folder, stem = p.path:match("^(.*)/([^/]*)$")
-        local name = stem:gsub("%.[%w_]+$", "") .. " rotated" .. ((kindle.read(from, 3) or "") == "\255\216\255" and ".jpg" or ".png")
+        local name = stem:gsub("%.[%w_]+$", "") .. " " .. o.word .. ((kindle.read(from, 3) or "") == "\255\216\255" and ".jpg" or ".png")
         if fs.look(folder .. "/" .. name) then name = fs.free_name(folder, name) end
         local started, why = places.change({ what = "put", from = from, to = folder .. "/" .. name, like = p.path }, function(result)          -- with the time of the first one, so that it stands beside it
-            if result ~= 0 then return problem("Rotate", "The copy could not be saved. Is the drive full?") end
+            if result ~= 0 then return problem(o.title, "The copy could not be saved. Is the drive full?") end
             after_change("Saved as " .. name)
         end)
-        if not started then os.remove(from); problem("Rotate", why or "It could not be started.") end
+        if not started then os.remove(from); problem(o.title, why or "It could not be started.") end
     end)
-    show(screens.busy(ui, { title = "Rotate", icon = ICON, text = "Saving a copy...", stop = function() stopped = true; kindle.stop(pid) end }))
+    show(screens.busy(ui, { title = o.title, icon = ICON, text = "Saving a copy...", stop = function() stopped = true; kindle.stop(pid) end }))
 end
+local function too_large(p, w, h) return w and w * h > 12600000 or p.size > 40 * 1048576 end          -- the limits of rotate.lua and cut.lua
 local function rotate(p)
     if taken() then return end
     local before = view
-    local w, h = photo.size(kindle.read(p.path, 2 * 1048576) or "")
-    if w and w * h > 12600000 or p.size > 40 * 1048576 then return problem("Rotate", "This picture is too large to turn here.", function() show(before) end) end          -- the limits of rotate.lua
-    local v = rotate_page(ui, win, { photo = p, icon = ICON, change = change, cancel = function() show(before) end, save = function(quarters) save_rotated(p, quarters) end })
+    if too_large(p, photo.size(kindle.read(p.path, 2 * 1048576) or "")) then return problem("Rotate", "This picture is too large to turn here.", function() show(before) end) end
+    local v = rotate_page(ui, win, { photo = p, icon = ICON, change = change, cancel = function() show(before) end, save = function(quarters)
+        copy_beside(p, { title = "Rotate", word = "rotated", program = "rotate.lua", args = { quarters }, problems = { "This picture could not be turned.", [3] = "This picture is too large to turn here." } })
+    end })
+    show(v); v.start()
+end
+local function crop(p)
+    if taken() then return end
+    local before = view
+    local function back() show(before) end
+    local w, h = photo.upright(kindle.read(p.path, 2 * 1048576) or "")
+    local was = fs.look(p.path)
+    if too_large(p, w, h) then return problem("Crop", "This picture is too large to crop here.", back) end
+    if not w or w < 1 or h < 1 or not was then return problem("Crop", "This picture cannot be shown.", back) end
+    local CHANGED = "This picture has changed meanwhile. Nothing was saved."
+    local v = crop_page(ui, win, { photo = p, width = w, height = h, icon = ICON, change = change, cancel = back, save = function(f)
+        if taken() then return end
+        local is = fs.look(p.path)
+        if not is or is.size ~= was.size or is.time ~= was.time then return scan(function() if view ~= away then problem("Crop", CHANGED) end end) end
+        copy_beside(p, { title = "Crop", word = "cropped", program = "cut.lua", args = { f.x, f.y, f.w, f.h, w, h }, problems = { "This picture could not be cropped.", [3] = "This picture is too large to crop here.", [4] = CHANGED } })
+    end })
     show(v); v.start()
 end
 local function rename(p)
@@ -226,7 +250,8 @@ local function menu(p)
     wallpaper = paper.file(kindle.settings())
     local shut = places.why(p.path)          -- a protected place: its pictures can be looked at and copied
     local rows = { p.path == wallpaper and { label = "No wallpaper", fn = no_wallpaper } or { label = "Set as wallpaper", fn = function() set_wallpaper(p) end },
-        not shut and { label = "Rotate", fn = function() rotate(p) end, note = "saves a copy" } or false, not shut and { label = "Rename", fn = function() rename(p) end } or false,
+        not shut and { label = "Rotate", fn = function() rotate(p) end, note = "saves a copy" } or false, not shut and { label = "Crop", fn = function() crop(p) end, note = "saves a copy" } or false,
+        not shut and { label = "Rename", fn = function() rename(p) end } or false,
         { label = shut and "Copy" or "Move or copy", fn = function() move({ p }) end }, { label = "Details", fn = function() details(p) end }, not shut and { label = "Delete", fn = function() delete({ p }) end } or false }
     for n = #rows, 1, -1 do if not rows[n] then table.remove(rows, n) end end
     local v = { compose = function(w, width, height)
@@ -274,30 +299,8 @@ local function lay_out(width, height)        -- pages of things with a place: a 
     TODAY, YESTERDAY = os.date("%Y-%m-%d"), os.date("%Y-%m-%d", os.time() - 86400)
     set_order()
     local side = math.floor((width - px(112) - (ACROSS - 1) * px(GAP)) / ACROSS)
-    local top, line = px(ui.style.head) + px(3) + px(4), px(16)
-    local function fill(bottom)
-        local out, y, n = {}, nil, 1
-        while n <= #order do
-            local group, first = order[n].group, true
-            while n <= #order and order[n].group == group do
-                local needed = (first and px(HEADING) or 0) + side
-                if not y or y + needed > bottom then out[#out + 1] = { first = n }; y, first = top, true end
-                local on = out[#out]
-                if first then on[#on + 1] = { heading = order[n].heading, y = y }; y = y + px(HEADING); first = false end
-                for column = 0, ACROSS - 1 do
-                    if n <= #order and order[n].group == group then
-                        on[#on + 1] = { photo = order[n], x = px(56) + column * (side + px(GAP)), y = y }
-                        n = n + 1
-                    end
-                end
-                y = y + side + line
-            end
-        end
-        return out
-    end
-    local bottom = list.bottom(ui, height)
-    local out = fill(bottom)
-    if #out > 1 then out = fill(bottom - px(84) - px(4)) end
+    local out = page_maker(order, { top = px(ui.style.head) + px(3) + px(4), bottom = list.bottom(ui, height), buttons = px(84) + px(4), side = side, high = side, heading = px(HEADING),
+        line = px(16), gap = px(GAP), left = px(56), across = ACROSS })
     out.side, out.width, out.height = side, width, height
     return out
 end
@@ -388,28 +391,28 @@ grid = { where = function() return page end, busy = function() return small.job 
         w:button("Close", ui.quit); w:button("Find wallpapers", find); w:button("Menu", folder_menu); return
     end
     page = math.max(1, math.min(page, #pages))
-    local side, wanted = pages.side, {}
+    local side, high, wanted = pages.side, pages.high, {}
     for _, i in ipairs(pages[page]) do
         if i.heading then
             w:put({ x = px(56), y = i.y, w = width - px(112), h = px(HEADING), key = "day " .. i.heading, paint = function(p, o)
                 p:text({ label = i.heading, size = 30, bold = true, cut = "start", x = o.x, y = o.y, w = o.w, h = o.h }) end })
         else
             local p0 = i.photo
-            local key = p0.path .. "|" .. p0.changed .. "|" .. p0.size
+            local key = p0.path .. "|" .. p0.changed .. "|" .. p0.size .. "|" .. high          -- the window changes its height once at the start
             local state, is, picked = small:state(key), p0.path == wallpaper, marked and marked[p0.path]
             wanted[#wanted + 1] = { key = key, make = function(file, done, started)
-                started(kindle.picture(p0.path, file, side, side, "cover", function(code) done(code == 0) end)) end }
-            w:put({ x = i.x, y = i.y, w = side, h = side, fn = tap_of(p0.path), hold = hold_of(p0.path),
+                started(kindle.picture(p0.path, file, side, high, "cover", function(code) done(code == 0) end)) end }
+            w:put({ x = i.x, y = i.y, w = side, h = high, fn = tap_of(p0.path), hold = hold_of(p0.path),
                 key = table.concat({ "photo", p0.path, tostring(state and "ready" or state), is and "wallpaper" or "", marked and (picked and "picked" or "free") or "" }, "|"), paint = function(p, o)
                 local pressed = o.pressed
                 p.swap = false
                 if state then p:picture(state, o.x, o.y)
-                else p:text({ label = state == false and "Cannot be shown\n" .. p0.name or p0.name, size = 26, wrap = true, x = o.x + px(16), w = side - px(32), y = o.y, h = side }) end
+                else p:text({ label = state == false and "Cannot be shown\n" .. p0.name or p0.name, size = 26, wrap = true, x = o.x + px(16), w = side - px(32), y = o.y, h = high }) end
                 if is then
-                    p:box(o.x, o.y + side - px(48), side, px(48), { fill = "page", border = "border" })
-                    p:text({ label = "Wallpaper", size = 26, bold = true, align = "center", x = o.x, w = side, y = o.y + side - px(48), h = px(48) })
+                    p:box(o.x, o.y + high - px(48), side, px(48), { fill = "page", border = "border" })
+                    p:text({ label = "Wallpaper", size = 26, bold = true, align = "center", x = o.x, w = side, y = o.y + high - px(48), h = px(48) })
                 end
-                p:box(o.x, o.y, side, side, { border = "border", line = pressed and px(20) or picked and px(10) or px(3) })
+                p:box(o.x, o.y, side, high, { border = "border", line = pressed and px(20) or picked and px(10) or px(3) })
                 if marked then
                     p:box(o.x + px(20), o.y + px(20), px(56), px(56), { fill = picked and "text" or "page", border = picked and "page" or "border", corner = px(10) })
                     if picked then p:icon({ field = 28, { { "move_to", 5, 15 }, { "line_to", 12, 22 }, { "line_to", 23, 7 }, stroke = "page", width = 4 } }, o.x + px(28), o.y + px(28), px(40)) end

@@ -123,11 +123,14 @@ end
 function screens.starting(w) w:title("Remote"); w:text("Starting...") end
 function screens.stopping(w) w:title("Remote"); w:text("Turning off...") end
 function screens.on(w, s)
-    local n = tonumber(s.laptops) or 0
-    w:title("Remote is on")
-    w:text("On the laptop, in the Inktop folder, run:")
-    w:command("./laptop/connect.sh " .. (s.link == "cable" and "cable" or s.address or "?"))
-    if s.link == "cable" then w:row("Connect over", "USB cable") else w:row("Wi-Fi", s.wifi ~= "" and s.wifi or "Unknown") end
+    local n, waits = tonumber(s.laptops) or 0, tonumber(s.waiting)          -- waits: for the Wi-Fi, until then
+    w:title(waits and "Remote is waiting" or "Remote is on")
+    if waits then w:text("The Wi-Fi is gone. If the same one comes back before " .. clock(waits) .. ", Remote goes on. If not, it turns off.")
+    else
+        w:text("On the laptop, in the Inktop folder, run:")
+        w:command("./laptop/connect.sh " .. (s.link == "cable" and "cable" or s.address or "?"))
+    end
+    if s.link == "cable" then w:row("Connect over", "USB cable") elseif waits then w:row("Waiting for", s.wifi) else w:row("Wi-Fi", s.wifi ~= "" and s.wifi or "Unknown") end
     w:row("Connected", n == 0 and "No laptop" or count(n))
     local limit, idle = tonumber(s["until"]), tonumber(s.ends)
     w:row(limit and "Turns off at " .. clock(limit) or "Turns off by itself", limit and idle and idle >= limit and "Time limit"
@@ -135,7 +138,7 @@ function screens.on(w, s)
     laptops_row(w)
     if s.link == "cable" then w:small("Plug the cable in now, if it is not in yet.") end
     if s.button == "off" then w:small("The power button does not lock the Kindle while Remote is on.") end
-    w:small("A new laptop asks first: a popup opens here with a 6-digit code to compare.")
+    if not waits then w:small("A new laptop asks first: a popup opens here with a 6-digit code to compare.") end
     w:button("Close, keep it on", close)
     w:main("Turn off", turn_off)
 end
@@ -197,6 +200,7 @@ function refresh()
     if calm then
         for _, l in ipairs(laptops) do key[#key + 1] = l.key .. l.name end
         key[#key + 1] = wifi .. tostring(by_cable) .. (tonumber(s["until"]) and clock(tonumber(s["until"])) or "") .. (tonumber(s.ends) and clock(tonumber(s.ends)) or "")
+            .. (tonumber(s.waiting) and clock(tonumber(s.waiting)) or "")
     end
     if view.name ~= "main" then key[1], key[2] = view.name .. (view.page or view.laptop.key), ""; name = view.name end
     key = table.concat(key, "\n")

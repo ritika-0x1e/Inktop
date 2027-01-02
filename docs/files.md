@@ -53,8 +53,10 @@ of its functions.
   - A picture that is in two folders is shown in both here. In Date it is still shown once. Otherwise a drawing that was set as wallpaper would be missing under Drawings, because the copy in Wallpapers is the one that is shown.
   - Previous, Next and a swipe follow the order of the view from which the picture was opened, on into the next group.
 - A tap opens one on the full page. A swipe or Previous and Next show the next one.
+- Three pictures in a row, and three rows on every page but the last, in Date and Folder. Their height is calculated from the page, so that three rows and three headings fit above the page buttons: 273 on a page 1347 high. It is the same on all pages.
+- **Crop** is offered wherever Rotate is. Its page has the file's name below the title, the picture with the same frame as in [Draw](draw.md), and at the bottom Cancel, Free, Screen, Square and Save copy, which is grey while the frame is the whole picture. It always makes a copy, "<name> cropped", beside the original and with its file time. A JPEG stays a JPEG, all else becomes a PNG. The frame counts after the camera's orientation. Limits as for Rotate: 12.6 million pixels, 40 MB.
 - The title is always Gallery. Messages stand on a small line below it and go by themselves.
-- The menu of a picture: Set as wallpaper, Rotate (a page with a preview, Turn left, Turn right and Save copy), Rename, Move or copy, Details (name, size, date, folder), Delete.
+- The menu of a picture: Set as wallpaper, Rotate (a page with a preview, Turn left, Turn right and Save copy), Crop, Rename, Move or copy, Details (name, size, date, folder), Delete.
 - A long press starts selecting several, for Delete or Move.
 - Delete always asks first and says how many, or which one. There is no recycle bin, and the question says so.
 - It says which picture is the wallpaper. Deleting that one gives the plain page. "No wallpaper" stays possible.

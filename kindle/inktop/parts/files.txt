@@ -3,6 +3,7 @@ inktop/files/actions.lua
 inktop/files/zip.lua
 inktop/files/save-link.lua
 inktop/gallery/gallery.lua
+inktop/gallery/pages.lua
 inktop/gallery/photo-page.lua
 inktop/gallery/folder-page.lua
 inktop/gallery/find-page.lua
@@ -42,4 +43,5 @@ inktop/icons/lock.svg
 inktop/lib/message.lua
 inktop/gallery/turn.lua
 inktop/gallery/rotate-page.lua
+inktop/gallery/crop-page.lua
 inktop/lib/glass.lua

@@ -185,6 +185,14 @@ function fill.find(l, x, y)                 -- l: the drawing at 100 %. Returns 
     spans(s, w, h, list, box)
     return fill.area(n, list, { box[0], box[1], box[2], box[3] }), seed
 end
+function fill.shift(area, x, y)             -- found in a part of the sheet: to its place on the whole one
+    for n = 0, area.n - 1 do
+        local s = area.spans + 3 * n
+        s[0], s[1], s[2] = s[0] + y, s[1] + x, s[2] + x
+    end
+    local b = area.box
+    return fill.area(area.n, area.spans, { b[1] + x, b[2] + y, b[3] + x, b[4] + y })
+end
 function fill.has(area, x, y)
     local n = area.start[y]
     while n and n < area.n and area.spans[3 * n] == y do

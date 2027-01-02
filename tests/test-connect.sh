@@ -3,13 +3,13 @@
 # It checks the scripts' logic, not a real Kindle.
 # First, once: tests/build-dropbear.sh /some/folder
 # Usage: INKTOP_TEST_DROPBEAR=/some/folder INKTOP_TEST_LUAJIT=/path/to/luajit tests/test-connect.sh [part]
-# Parts: refuse login ask cable fail watch limit values end wake guard stuck lock taps files short awake press refused ends old page. No name runs all, side by side. page opens Remote's page in a nested screen.
+# Parts: refuse login ask cable fail watch lost limit values end wake guard stuck lock taps files short awake press refused ends old page. No name runs all, side by side. page opens Remote's page in a nested screen.
 
 cd "$(dirname "$0")/.." || exit 1
 DB="$INKTOP_TEST_DROPBEAR"
 [ -x "$DB/dropbear" ] && [ -x "$DB/dbclient" ] || { echo "Set INKTOP_TEST_DROPBEAR to a folder made by tests/build-dropbear.sh"; exit 1; }
 
-PARTS="refuse login ask cable fail watch limit values end wake guard stuck lock taps files short awake press refused ends old page"
+PARTS="refuse login ask cable fail watch lost limit values end wake guard stuck lock taps files short awake press refused ends old page"
 [ -x "$INKTOP_TEST_LUAJIT" ] || { echo "Set INKTOP_TEST_LUAJIT to a luajit program"; exit 1; }
 if [ -z "$1" ]; then
     OUT="$(mktemp -d)"; bad=0; jobs=""
@@ -24,7 +24,7 @@ if [ -z "$1" ]; then
     rm -rf "$OUT"; exit $bad
 fi
 
-case "$1" in refuse) N=1 ;; login) N=2 ;; fail) N=3 ;; watch) N=4 ;; files) N=5 ;; page) N=6 ;; ask) N=7 ;; cable) N=8 ;; short) N=9 ;; limit) N=10 ;; guard) N=11 ;; lock) N=12 ;; end) N=13 ;; wake) N=14 ;; stuck) N=15 ;; taps) N=16 ;; values) N=17 ;; awake) N=18 ;; press) N=19 ;; refused) N=20 ;; ends) N=21 ;; old) N=22 ;; *) echo "No part named $1"; exit 1 ;; esac
+case "$1" in refuse) N=1 ;; login) N=2 ;; fail) N=3 ;; watch) N=4 ;; files) N=5 ;; page) N=6 ;; ask) N=7 ;; cable) N=8 ;; short) N=9 ;; limit) N=10 ;; guard) N=11 ;; lock) N=12 ;; end) N=13 ;; wake) N=14 ;; stuck) N=15 ;; taps) N=16 ;; values) N=17 ;; awake) N=18 ;; press) N=19 ;; refused) N=20 ;; ends) N=21 ;; old) N=22 ;; lost) N=23 ;; *) echo "No part named $1"; exit 1 ;; esac
 P=$((22020 + N)); AP=$((22050 + N)); IP="127.0.7.$N"; CABLE="127.0.8.$N"; ME="$(id -un)"
 SH="${TEST_SH:-dash}"                                  # not busybox: its built-in commands would bypass the stand-ins
 T="$(mktemp -d)"; B="$T/bin"; US="$T/us"; IK="$US/inktop"
@@ -62,7 +62,7 @@ fi
 a="$(cat "$T/addr")"; echo "wlan0  Link encap:Ethernet"; [ -n "$a" ] && echo "  inet addr:$a  Bcast:0.0.0.0  Mask:255.0.0.0"; exit 0'
 # keeps the list of rules in a file; -D fails when the rule is not there, as the real one does
 stub date '[ -e "$T/shift" ] && set -- -d "$(cat "$T/shift")" "$@"; exec /bin/date "$@"'
-stub iwgetid 'echo "Test network"'
+stub iwgetid 'if [ -e "$T/network" ]; then cat "$T/network"; else echo "Test network"; fi'
 stub iptables 'o="$1"; shift; touch "$T/fw"
 case "$o" in -I) [ -e "$T/nofw" ] && exit 1; echo "$*" >> "$T/fw" ;;
 -D) [ -e "$T/stuckfw" ] && exit 1; grep -qxF -- "$*" "$T/fw" || exit 1; grep -vxF -- "$*" "$T/fw" > "$T/fw2"; mv "$T/fw2" "$T/fw" ;; esac'
@@ -179,7 +179,7 @@ part_fail() {
 part_watch() {
     add_laptop; run on; trust
     echo 127.0.7.99 > "$T/addr"; ok "a new address turns it off" 'wait_off && says "address changed" && all_undone'; echo "$IP" > "$T/addr"
-    run on; : > "$T/addr"; ok "losing Wi-Fi turns it off" 'wait_off && says "Wi-Fi was lost" && all_undone'; echo "$IP" > "$T/addr"
+    INKTOP_WIFI_WAIT_SECONDS=4 run on; : > "$T/addr"; ok "losing Wi-Fi turns it off" 'wait_off && says "Wi-Fi was lost" && all_undone'; echo "$IP" > "$T/addr"
     run on; laptop "$IP" "sleep 60" 2>/dev/null & sleep 6; before="$(cksum "$IK/connect.log")"
     echo configured > "$T/root/sys/class/udc/x/state"
     ok "the cable in a computer turns it off" 'wait_off && says "cable was connected" && all_undone'
@@ -427,6 +427,28 @@ part_awake() {  # a minute of the Kindle is a second here: it would sleep after 
     run off; n="$(grep -c x "$T/touches")"; sleep 11; ok "after off it falls asleep as before" 'all_undone && [ "$(grep -c x "$T/touches")" = "$n" ] && [ "$(powerd state)" = screenSaver ]'
 }
 
+part_lost() {  # the Wi-Fi goes for a while. The three minutes are 20 seconds here, the one minute 7
+    export INKTOP_WIFI_WAIT_SECONDS=20; add_laptop; run on; trust; ok "the page does not speak of waiting" 'is on && grep -qx "waiting=" "$RUN.state"'
+    gone() { : > "$T/addr"; : > "$T/network"; }; back() { echo "${1:-Test network}" > "$T/network"; echo "$IP" > "$T/addr"; }
+    waits() { soon grep -q "^waiting=[0-9]" "$RUN.state"; }
+    until_="$(cat "$RUN/end")"; gone; since="$(now)"; sleep 4; ok "the Wi-Fi is gone: it waits, and says so, with the name" 'waits && is on && says "wifi=Test network" && [ "$(run status)" = on ]'
+    left=$(($(sed -n 's/^waiting=//p' "$RUN.state") - since)); ok "until 20 s after it went ($left)" '[ $left -ge 19 ] && [ $left -le 22 ]'
+    ok "nobody gets in meanwhile" '! laptop "$IP" echo in > "$T/in" 2> "$T/err" && [ ! -s "$T/in" ] && grep -q "lost its Wi-Fi" "$T/err"'
+    sleep 2; back; sleep 3; ok "the same one is back: it goes on" 'is on && grep -qx "waiting=" "$RUN.state" && [ ! -e "$RUN/waiting" ] && grep -q "the same Wi-Fi is back" "$RUN/log"'
+    ok "and a laptop gets in again" '[ "$(laptop "$IP" echo hello 2>/dev/null)" = hello ]'
+    ok "the other limits have not moved" '[ "$(cat "$RUN/end")" = "$until_" ] && says "until=$until_"'
+    sleep 18; ok "and it stays on after the time of the wait" '[ "$(run status)" = on ]'
+    gone; sleep 4; : > "$T/network"; echo "$IP" > "$T/addr"; sleep 3; ok "the address is back, but not yet the name: it waits on" 'waits && [ -e "$RUN/waiting" ]'; back; sleep 3; ok "then the name" 'grep -qx "waiting=" "$RUN.state" && [ "$(run status)" = on ]'
+    gone; since="$(now)"; ok "it does not come back: off" 'wait_off 30 && says "Wi-Fi was lost" && all_undone'; took=$(($(now) - since)); ok "after about 20 s ($took)" '[ $took -ge 19 ] && [ $took -le 28 ]'
+    back; run on; gone; sleep 4; back "Another network"; ok "another network with the same address: off at once" 'wait_off 6 && says "another Wi-Fi" && all_undone'
+    back; run on; gone; sleep 4; echo Other > "$T/network"; echo 127.0.7.98 > "$T/addr"; ok "another network with another address: off" 'wait_off 6 && says "address changed" && all_undone'
+    back; run on; back "Another network"; ok "another network without a gap: off" 'wait_off 6 && says "another Wi-Fi" && all_undone'
+    back; run on; gone; sleep 4; powerd press; ok "locked while it waits: off" 'wait_off 6 && says "The Kindle was locked" && all_undone'; rm "$T/locked"
+    back; run on; gone; sleep 4; since="$(now)"; run off; ok "turned off by hand while it waits" 'is off && grep -qx "reason=" "$RUN.state" && all_undone && [ $(($(now) - since)) -le 8 ]'
+    back; INKTOP_LIMIT_SECONDS=12 run on; gone; ok "the time limit comes while it waits: off" 'wait_off 18 && says "Remote was on for" && all_undone'
+    : > "$T/network"; echo "$IP" > "$T/addr"; run on; : > "$T/addr"; ok "a Wi-Fi whose name was never known is not waited for" 'wait_off 8 && says "Wi-Fi was lost" && all_undone'
+}
+
 part_press() {
     add_laptop; run on; trust; run off; rm -f "$T/prevented"; unset INKTOP_POLL_SECONDS           # the real time between two looks
     INKTOP_AWAKE_SECONDS=1 run on; laptop "$IP" "sleep 98$N" 2>/dev/null & soon grep -qx "laptops=1" "$RUN.state"
@@ -458,7 +480,7 @@ part_ends() {  # preventScreenSaver was 1 before, from something else
     add_laptop; one() { echo 1 > "$T/awake"; run on; ok "it was 1, and is 0 while on" 'is on && [ "$(cat "$T/awake")" = 0 ]'; }
     one; run off; ok "off: 0" all_undone
     one; powerd press; ok "locked: 0" 'closed 15 && all_undone'; rm "$T/locked"
-    one; : > "$T/addr"; ok "Wi-Fi lost: 0" 'closed 15 && all_undone'; echo "$IP" > "$T/addr"
+    INKTOP_WIFI_WAIT_SECONDS=4 one; : > "$T/addr"; ok "Wi-Fi lost: 0" 'closed 15 && all_undone'; echo "$IP" > "$T/addr"
     one; kill -KILL "$(cat "$RUN/watcher.pid")"; ok "the watcher dies: 0" 'closed 15 && all_undone'
     one; kill -KILL "$(cat "$RUN/monitor.pid")" "$(cat "$RUN/watcher.pid")"; run on; ok "both die, then on: 0, and on" 'is on && [ "$(cat "$T/awake")" = 0 ]'; run off
     INKTOP_IDLE_SECONDS=4 one; ok "nobody connected: 0" 'closed 20 && all_undone'

@@ -1,5 +1,6 @@
 -- Draw: drawing with a finger. docs/draw.md. This file is the page: the tools, what a touch does, and what is kept.
 --   engine.lua  how strokes look      shapes.lua, fill.lua  the shapes and the area of a fill      sheet.lua  the picture on the page
+--   crop-page.lua  the page Crop
 --   doc.lua     a drawing and its file      look.lua, boxes.lua, open-page.lua  the design      to-png.lua  the picture for the Gallery
 local here = arg[0]:match("^(.*)/[^/]*$") or "."
 package.path = here .. "/?.lua"
@@ -10,7 +11,7 @@ local engine, doc, look, shapes = require("engine"), require("doc"), require("lo
 if os.getenv("INKTOP_UI_TRACE") then dofile(os.getenv("INKTOP_UI_TRACE"))(ui) end          -- for tests
 local px = ui.px
 local SETTINGS = "draw.conf"                -- beside the drawings, so it stays when Draw is uninstalled
-local NAME, FULL_NAME = "L:A_N:application_PC:T_ID:org.inktop.draw", "L:A_N:application_PC:N_ID:org.inktop.draw"
+local NAME = "L:A_N:application_PC:T_ID:org.inktop.draw"
 local SAVE_AFTER, SAY = 1.2, 4              -- seconds: from lifting the finger until the strokes are written; how long a message stays
 local SMALLEST, JUMP = 8, 200               -- pixels on the glass: a shape; and how far a finger cannot really move from one place to the next in 25 ms
 local RECENT, USED = 12, 4
@@ -20,7 +21,7 @@ local function icon(name) drawings[name] = drawings[name] or icons.load(here .. 
 local win = ui.page()
 win.name, win.holds, win.buffered, win.steady, win.no_home = NAME, true, true, true, true
 local boxes = require("boxes")(ui, icon)
-local sheet = require("sheet")(ui, win)
+local sheet = require("sheet")(ui, win, px(look.bar))
 
 -- The tools as they were left -------------------------------------------------------------------------------------------------------------------------
 local tools = {
@@ -109,14 +110,15 @@ local box, lit, control, moving, full, question, page          -- the open box; 
 local message, trouble, unsaved             -- what the strip says now; that the strokes are not saved; and that the last Save failed. These two stay until it is saved
 local bar, boxed = {}, {}
 local function compose(w, width, height)
-    local tall = full and 0 or px(look.bar)
-    sheet.covered = full and 0 or sheet.top() + tall
+    local tall = px(look.bar)
+    sheet.window(width, height)
     if page then
-        boxes.bar(w, bar, "more")
+        if page.bar then page.bar(w) else boxes.bar(w, bar, "more") end
         page.compose(w, width, height)
     else
         w:put({ x = 0, y = tall, w = width, h = height - tall, key = "sheet", paint = function(p, i) sheet.paint(p, i) end })
-        if not full then boxes.bar(w, bar, box or lit or tool) end
+        if full then w:put({ x = 0, y = 0, w = width, h = tall, key = "no bar", paint = function(p, i) p:box(i.x, i.y, i.w, i.h, { fill = "around" }) end })          -- the sheet stays where it is
+        else boxes.bar(w, bar, box or lit or tool) end
     end
     local bottom = height / ui.scale
     if question then                        -- nothing else can be tapped while it waits; a touch beside it closes it
@@ -142,8 +144,9 @@ local function compose(w, width, height)
     if full then
         local closes = boxes.box(w, "full", 1072 - 16 - 92, bottom - 16 - 92, 92, 92)
         boxes.button(w, 1072 - 16 - 80, bottom - 16 - 80, 68, 68, "Show the bar", function() win.canvas(false) end, { icon = "draw-full", slip = 12 }); closes()
-    elseif control then
-        local x, y = 712, bottom - 108
+    end
+    if control then
+        local x, y = full and 604 or 712, bottom - 108
         local closes = boxes.box(w, "zoom", x, y, 344, 92)
         boxes.sign(w, x + 12, y + 12, "Zoom out", false, function() win.zoom(sheet.z / 2) end)
         boxes.part(w, x + 88, y + 12, 92, 68, { key = "zoom " .. sheet.z * 100 .. " %", slip = 6, fn = function() win.zoom(1) end, paint = function(p, X, Y, W, H)
@@ -163,6 +166,16 @@ function win.again()
     local before = win.items
     win.items, win.buttons = {}, {}
     compose(win, win.width, win.height)
+    for n, i in ipairs(win.items) do        -- what is still there stays the same part: a tap on a tile counts a moment after the finger lifts, and the page may have changed meanwhile
+        for _, o in ipairs(i.hold and before or {}) do
+            if o.hold and same(o, i) then
+                local pressed = o.pressed
+                for k in pairs(o) do o[k] = nil end
+                for k, v in pairs(i) do o[k] = v end
+                o.pressed = pressed; win.items[n] = o; break
+            end
+        end
+    end
     win:place(win.width, win.height, true)
     local list = {}
     local function differs(from, to)
@@ -250,7 +263,7 @@ local function show_photo()                 -- the photo below the sheet, as soo
     local mine, path, file = photo_turn, sheet.doc.about.trace, here .. "/trace-photo"
     if not path then return end
     if not fs.look(path) then return say("The photo to trace is not there any more") end
-    kindle.picture(path, file, sheet.size.w, sheet.size.h, "fit", function(code)
+    kindle.picture(path, file, sheet.doc.size.w, sheet.doc.size.h, "fit", function(code)
         if mine ~= photo_turn or ui.ended then return end
         local w, h = ui.picture_size(file)
         local text = code == 0 and w and kindle.read(file)
@@ -275,11 +288,11 @@ local function other(fn)                    -- what leaves the present drawing: 
     if not leave_drawing() then return win.again() end
     fn()
 end
-local function new_drawing() other(function() take(doc.new(sheet.size)) end) end
+local function new_drawing() other(function() take(doc.new(sheet.room())) end) end
 local function open_drawing(id)
     if id == sheet.doc.id then page = nil; win.again(); return end
     other(function()
-        local d = doc.open(id, sheet.size)
+        local d = doc.open(id)
         if d then take(d) else say("This drawing cannot be opened") end
     end)
 end
@@ -287,12 +300,12 @@ local function copy_drawing(id)
     box = nil
     local good, why = leave_drawing()
     if not good then return win.again() end
-    local from = id == sheet.doc.id and sheet.doc or doc.open(id, sheet.size)
+    local from = id == sheet.doc.id and sheet.doc or doc.open(id)
     if not from then return say("This drawing cannot be opened") end
     if from == sheet.doc and not from:used() then return say("There is nothing to copy yet") end
     local new
     new, why = from:copy()
-    local d = new and doc.open(new, sheet.size)
+    local d = new and doc.open(new)
     if not d then return say("Not copied: " .. (why or "it cannot be read"):gsub("^%u", string.lower)) end
     take(d); small_due = true
     say("This is the copy")
@@ -372,7 +385,7 @@ local function save()
     win.again(); save_picture()
 end
 local function remove_drawing(id)           -- asks first
-    local d = id == sheet.doc.id and sheet.doc or doc.open(id, sheet.size)
+    local d = id == sheet.doc.id and sheet.doc or doc.open(id)
     local picture = d and picture_of(d.about)
     local function go(with_picture)
         local good, why = places.drawing("delete", id .. ".draw")
@@ -380,7 +393,7 @@ local function remove_drawing(id)           -- asks first
         places.drawing("delete", id .. ".small")
         if id == sheet.doc.id then
             local back = page
-            take(doc.new(sheet.size)); page = back; page.chosen = nil
+            take(doc.new(sheet.room())); page = back; page.chosen = nil
         end
         if page then page.again() else win.again() end
         if not (with_picture and picture) then return say("Deleted") end
@@ -466,11 +479,14 @@ local trace_page = show_page(function() return pages.trace({ now = sheet.doc.abo
     sheet.doc:set("trace", path); sheet.photo(nil); sheet.below(); changed()
     win.again(); show_photo()
 end }) end)
+local crop_page = show_page(function() return require("crop-page")(ui, win, boxes, { picture = sheet.all(), now = sheet.doc.crop, change = function() win.again() end, back = back, done = function(c)
+    local new = sheet.crop(c)
+    back()
+    if new then changed(); clean() end
+end }) end)
 function win.canvas(on)                     -- Full canvas
     full, box, lit, moving = on, nil, nil, false
-    if not on and sheet.z == 1 then control = false end
-    win:rename(on and FULL_NAME or NAME, on)
-    win.again(); sheet.fit()                -- with the bars gone, Move does not reach as far
+    win.again()
 end
 local stop_drawing
 local function leave(go)                    -- Close and the house. It asks only when the strokes cannot be saved
@@ -482,13 +498,13 @@ local function leave(go)                    -- Close and the house. It asks only
         { "Leave anyway", go } } }
     win.again()
 end
-boxed.more = { high = 356, put = function(w)
+boxed.more = { high = 434, put = function(w)
     for n, i in ipairs({ { "Save", save }, { "Clear", clear }, { "New", new_drawing }, { "Open", open_page }, { "Copy", function() copy_drawing(sheet.doc.id) end },
-        { "Trace a photo", trace_page }, { "Full canvas", function() win.canvas(true) end }, { "Close", function() leave(ui.quit) end } }) do
-        boxes.button(w, 38 + (n - 1) % 4 * 252, 118 + math.floor((n - 1) / 4) * 78, 240, 66, i[1], i[2], { corner = 18 })
+        { "Trace a photo", trace_page }, { "Crop", crop_page }, { "Full canvas", function() win.canvas(true) end }, { "Close", function() leave(ui.quit) end } }) do
+        boxes.button(w, 38 + (n - 1) % 3 * 336, 118 + math.floor((n - 1) / 3) * 78, 324, 66, i[1], i[2], { corner = 18 })
     end
-    boxes.choice(w, 278, "Paper", { { "plain", "Plain" }, { "dots", "Dots" }, { "lines", "Lines" }, { "grid", "Grid" } }, sheet.doc.about.paper, about("paper"))
-    boxes.choice(w, 364, "Mirror", { { "1", "Off" }, { "2", "2" }, { "4", "4" }, { "6", "6" }, { "12", "12" } }, sheet.doc.about.mirror, about("mirror"))
+    boxes.choice(w, 356, "Paper", { { "plain", "Plain" }, { "dots", "Dots" }, { "lines", "Lines" }, { "grid", "Grid" } }, sheet.doc.about.paper, about("paper"))
+    boxes.choice(w, 442, "Mirror", { { "1", "Off" }, { "2", "2" }, { "4", "4" }, { "6", "6" }, { "12", "12" } }, sheet.doc.about.mirror, about("mirror"))
 end }
 
 -- The bar ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -564,6 +580,7 @@ local function line_eraser(x, y)
     local function try(nx, ny)
         if at and math.max(math.abs(nx - at[1]), math.abs(ny - at[2])) < px(24) then return end
         at = { nx, ny }
+        if not sheet.on(nx, ny) then return end
         local op = sheet.under_finger(sheet.place(nx, ny))
         if op then sheet.erase(op); changed() end
     end
@@ -574,8 +591,10 @@ function win.finger(x, y)
     touched_at = ui.now()
     if question or box then question, box = nil, nil; message = nil; win.again(); return nothing end          -- closes the box and draws nothing
     quiet()
-    if not full and y < px(look.bar) then return nothing end
+    if y < px(look.bar) then return nothing end
     if moving then return sheet.drag(x, y) end
+    local line = tool == "pen" or tool == "marker" or tool == "shade" or tool == "eraser" and tools.eraser.style == "Spot"
+    if not line and not sheet.on(x, y) then return nothing end          -- only a line can come from beside the sheet
     if tool == "shapes" then return shape_finger(x, y) end
     if tool == "fill" then
         return { move = function() end, lift = function()
@@ -589,7 +608,7 @@ function win.finger(x, y)
     local stroke = sheet.begin(op)
     local last_x, last_y, last_at = x, y, nil
     local function take_place(nx, ny)
-        if nx < 0 or nx >= win.width or ny >= win.height or ny < (full and 0 or px(look.bar)) then return stroke.away() end          -- over a bar. The line goes on when it comes back
+        if not sheet.on(nx, ny) then return stroke.away() end          -- over the bar, or beside the sheet. The line goes on when it comes back
         stroke.add(sheet.place(nx, ny))
     end
     take_place(x, y)
@@ -610,7 +629,7 @@ function win.finger(x, y)
 end
 function stop_drawing() win.drag = nil; if drawing then drawing() end end
 function win.on_lock(yes) if yes then stop_drawing(); save_turn = save_turn + 1; save_now() end end
-function win.swipe(way) if page and not question then page.swipe(way) end end
+function win.swipe(way) if page and page.swipe and not question then page.swipe(way) end end
 
 -- Begin and end --------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 kindle.events(ui, {
@@ -629,13 +648,14 @@ end
 ui.inverted = kindle.dark(); look.set(ui)
 read_settings()
 make_bar()
-pages = require("open-page")(ui, boxes, { size = sheet.size, change = function() win.again() end, now = function() return page end })
-local start = current and doc.open(current, sheet.size)
+pages = require("open-page")(ui, boxes, { change = function() win.again() end, now = function() return page end })
+local start = current and doc.open(current)
 if not start and not current then           -- the settings are gone, but drawings may be there
     local list = doc.list()
-    start = list[1] and doc.open(list[1].id, sheet.size)
+    start = list[1] and doc.open(list[1].id)
 end
-sheet.set(start or doc.new(sheet.size))
+sheet.on_size = show_photo
+sheet.set(start or doc.new(sheet.room()))
 show_photo()
 ui.every(30000, function() if trouble and not win.drag then save_now() end end)          -- also what makes ui.lua listen for the lock
 win:show()

@@ -9,8 +9,8 @@ local look = {
 }
 -- What the eye should see. In dark mode the display turns round all that is on the screen, so there the opposite is handed over.
 local COLOURS = {
-    light = { bar = 0xEE, box = 0xFF, edge = 0xBB, button = 0xEE, on = 0xCC, words = 0x22, quiet = 0x66 },
-    dark = { bar = 0x22, box = 0x33, edge = 0x55, button = 0x44, on = 0x66, words = 0xEE, quiet = 0xAA },
+    light = { bar = 0xEE, box = 0xFF, edge = 0xBB, button = 0xEE, on = 0xCC, words = 0x22, quiet = 0x66, around = 0xCC },
+    dark = { bar = 0x22, box = 0x33, edge = 0x55, button = 0x44, on = 0x66, words = 0xEE, quiet = 0xAA, around = 0x44 },
 }
 function look.set(ui)                       -- after dark mode was switched
     local from, c = ui.inverted and COLOURS.dark or COLOURS.light, {}

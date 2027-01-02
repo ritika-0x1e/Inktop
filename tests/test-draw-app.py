@@ -13,24 +13,25 @@ DRAWINGS, PICTURES = IK + "/drawings", US + "/pictures/Drawings"
 LOG = TMP + "/inktop-draw.log"
 logs += [LOG]
 TOP = BAR + 88                                  # where the sheet can be seen on the screen
+HIGH = 1448 - TOP                               # of a new drawing. An old one is 1448 high, and its top lies under the bars
 BREAK = 2 ** 30
 
 
 # The page -----------------------------------------------------------------------------------------------------------------------------------------------------
-def open_draw():
+def open_draw(shrink=True):
     """Starts Draw. A write that does not fit gives an error in it, as on a full drive, and does not end it."""
     for f in (T + "/trace", T + "/trace.drawn"):
         os.path.exists(f) and os.remove(f)
     p = subprocess.Popen(["sh", "-c", "trap '' XFSZ; exec sh \"$0\" draw", IK + "/app.sh"], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     ok("Draw opens", wait(lambda: shows("touch"), 10))
-    ks.shrink(); time.sleep(0.5)
+    if shrink: ks.shrink(); time.sleep(0.5)
     return p
 
 
 def pid(): return processes("/draw.lua")[0]
 def closed(p): return wait(lambda: p.poll() is not None, 8)
 def stop(p, how=signal.SIGTERM): os.kill(pid(), how); return closed(p)
-def leave(p): press("home", exact=True); return closed(p)
+def leave(p): press("home", exact=True); return closed(p) and wait(lambda: shows("draw.app|"), 8)          # the home that opens then writes to the same trace: not over that of the next Draw
 
 
 def tap(key, exact=True):                       # by the exact name in the trace, whatever its state is
@@ -44,10 +45,11 @@ def tap(key, exact=True):                       # by the exact name in the trace
 
 
 def option(tool, *keys):                        # opens the options of a tool, taps some of them, and closes the box again
+    wait(lambda: not shows("free\tbox "), 5)          # the trace may still show a box that a tap has closed, and then another tool seems to be lit
     if not shows("free\t" + tool + " lit"): tap(tool)
     tap(tool); wait(lambda: shows("box " + tool))
-    for k in keys: tap(k)
-    ks.quick(1066, 1200); time.sleep(0.12)
+    for k in keys: tap(k); wait(lambda: shows("free\t" + k + " on\t"), 5)          # rows come and go with a style: the next one is looked for when Draw has followed
+    ks.quick(1066, 1200); wait(lambda: not shows("box " + tool), 5); time.sleep(0.12)
 
 
 def grey(n): tap("grey " + bar_grey(), True); tap("grey %d" % n) if n != int(bar_grey()) else None; ks.quick(1066, 1200); time.sleep(0.12)
@@ -77,18 +79,17 @@ def pour(x, y):                                 # a tap with Fill: it takes a mo
     before = ks.look(); ks.quick(x, y); wait(lambda: differ(before, ks.look()), 5)
 
 
-def busy():                                     # Draw has something to do, and perhaps waits for its turn on a busy computer: nothing has to move on the page then
-    for n in processes("/draw.lua"):
-        if read("/proc/%d/stat" % n).rsplit(")", 1)[-1].split()[:1] == ["R"]: return True
-    return False
+def busy():                                     # Draw or its screen runs, waits for its turn (R) or for the drive (D): on a busy computer nothing has to move on the page then
+    return any(read("/proc/%d/stat" % n).rsplit(")", 1)[-1].split()[:1] in (["R"], ["D"]) for n in processes("/draw.lua") + [fk.server.pid])
 
 
-def sheet():                                    # what can be seen of it, once nothing moves any more
-    before = None
-    for _ in range(60):
-        now = ks.look().crop((0, TOP, 1072, 1448))
-        if before and not busy() and not ImageChops.difference(before, now).getbbox(): return now
-        before = now; time.sleep(0.06)
+def sheet(quiet=0.3):                           # what can be seen of it, once nothing has moved and nobody was busy for a while
+    before, since, end = None, time.time(), time.time() + 20
+    while time.time() < end:
+        work = busy(); now = ks.look().crop((0, TOP, 1072, 1448))
+        if not before or work or busy() or ImageChops.difference(before, now).getbbox(): since = time.time()
+        elif time.time() - since >= quiet: return now
+        before = now; time.sleep(0.04)
     return now
 
 
@@ -113,6 +114,7 @@ def ops(path=None):                             # what shows in a drawing, worke
             out = out + [o]; steps.append(out); undone = []
         elif what == "d": out = [o for o in out if o is not by[int(rest)]]; steps.append(out); undone = []
         elif what == "c": out = []; steps.append(out); undone = []
+        elif what == "k": steps.append(out); undone = []
         elif what == "u": undone.append(steps.pop()); out = steps[-1] if steps else []
         elif what == "r": out = undone.pop(); steps.append(out)
     return out
@@ -123,8 +125,8 @@ def conf(): return dict(l.split("=", 1) for l in read(DRAWINGS + "/draw.conf").s
 def recent(): return [l[7:] for l in read(DRAWINGS + "/draw.conf").splitlines() if l.startswith("recent=")]
 
 
-def journal(list_, about=""):                   # the file of a drawing. list_: (tool, style, grey, width, opacity, density, spread, points)
-    out = ["inktop-draw 1 1072 1448 ."]
+def journal(list_, about="", high=1448):                   # the file of a drawing. list_: (tool, style, grey, width, opacity, density, spread, points)
+    out = ["inktop-draw 1 1072 %d ." % high]
     for n, (tool, style, v, w, opacity, density, spread, points) in enumerate(list_, 1):
         words, x, y = [], 0, 0
         for p in points:
@@ -218,7 +220,7 @@ def look():                                     # the twelve screens of the desi
         tap("more"); tap("Full canvas"); shoot("full"); tap("Show the bar")
         tap("pen")
     for name, (a, b) in shots.items():
-        y = {"pen": 660, "marker": 640, "shade": 760, "shapes": 680, "recent": 700, "fill": 420, "eraser": 520, "grey": 500, "more": 640, "open": 900, "zoom": TOP, "full": BAR}[name]
+        y = {"pen": 660, "marker": 640, "shade": 760, "shapes": 680, "recent": 700, "fill": 420, "eraser": 520, "grey": 500, "more": 640, "open": 900, "zoom": TOP, "full": TOP}[name]
         end = {"zoom": 1330, "full": 1330}.get(name, 1448)
         if name == "open": continue
         ok("the sheet is the same in light and dark: " + name, dark(a, (0, y, 1072, end)) > 5000 and not differ(a.crop((0, y, 1072, end)), b.crop((0, y, 1072, end))))
@@ -292,8 +294,8 @@ local W, H = 1072, 1448
 local drawn, draw = 0, engine.draw
 engine.draw = function(...) drawn = drawn + 1; return draw(...) end
 local ui = { screen_size = function() return W, H end, now = function() return 0 end, after = function() end, scale = 1 }
-local s = require("sheet")(ui, { width = W, height = H - 60, redraw = function() end, out = function() end })
-local d = { about = { paper = "plain" }, ops = {}, steps = {}, undone = {} }
+local s = require("sheet")(ui, { width = W, height = H - 60, redraw = function() end, out = function() end }, 88)
+local d = { size = { w = W, h = H }, resize = function() end, about = { paper = "plain" }, ops = {}, steps = {}, undone = {} }
 function d:add(op) self.ops[#self.ops + 1] = op; self.steps[#self.steps + 1] = { what = "add", op = op }; return self.steps[#self.steps] end
 function d:undo() local o = table.remove(self.steps); if o then table.remove(self.ops); self.undone[#self.undone + 1] = o end; return o end
 function d:redo() local o = table.remove(self.undone); if o then self.ops[#self.ops + 1] = o.op; self.steps[#self.steps + 1] = o end; return o end
@@ -446,7 +448,43 @@ def covers():                                   # a light marker over dark shadi
     ok("it ends", leave(p)); ok("nothing went wrong", "stack traceback" not in read(LOG))
 
 
+TRACES = """package.path = "%s/?.lua;%s/ui/?.lua;%s/lib/?.lua"
+local ffi, engine = require("ffi"), require("engine")
+local W, H, BAR = 1072, 1259, 88
+local ui = { screen_size = function() return W, H + BAR end, now = function() return 0 end, after = function() end, scale = 1 }
+local s = require("sheet")(ui, { width = W, height = H + BAR, redraw = function() end, out = function() end }, BAR)
+s.set({ size = { w = W, h = H }, resize = function() end, about = { paper = "plain" }, ops = {}, steps = {}, undone = {} })
+local white = string.rep("\\255", s.flat.stride * H)
+local R, last = math.random, nil
+math.randomseed(7)
+local function left(draws)                  -- how many of the drags leave something behind. draws(n): the shape and its places on the way
+    local bad = 0
+    for n = 1, 300 do
+        local kind, x, y, mirror, places = draws(n)
+        local o = s.outline()
+        for _, p in ipairs(places) do o.draw({ mirror = mirror, shape = { kind = kind, x0 = x, y0 = y, x1 = p[1], y1 = p[2], w = 6 } }) end
+        o.stop(true)
+        if ffi.string(s.flat.data, #white) ~= white then bad = bad + 1; engine.wipe(s.flat, engine.whole(s.flat)) end
+    end
+    return bad
+end
+print(left(function(n)                      -- as the finger goes in this test, caught at other places each time
+    local x, y, places = 60 + n %% 7 * 145, 640 - 189 + n %% 2 * 300, {}
+    for i = 1, 6 do local k = (i - R()) / 6; places[i] = { x + 90 * k, y + 150 * k } end
+    return n %% 3 == 0 and "Box" or "Oval", x, y, 1, places
+end))
+print(left(function(n)
+    local kinds, places = { "Line", "Arrow", "Box", "Round box", "Oval", "Triangle", "Star" }, {}
+    for i = 1, 4 do places[i] = { R(0, W), R(0, H) } end
+    return kinds[n %% 7 + 1], R(0, W), R(0, H), ({ 1, 2, 6 })[n %% 3 + 1], places
+end))
+"""
+
+
 def shapes():
+    write(T + "/traces.lua", TRACES % (ROOT + "/apps/draw", ROOT + "/kindle/inktop", ROOT + "/kindle/inktop"))
+    out = subprocess.run([os.environ["INKTOP_TEST_LUAJIT"], T + "/traces.lua"], capture_output=True, text=True); got = out.stdout.split()
+    ok("the thin outline of 600 dragged shapes leaves nothing behind: %s %s" % (got, out.stderr[-300:]), got == ["0", "0"])
     p = open_draw()
     option("shade", "style Smooth", "Opacity 100 %"); option("marker"); grey(6)
     n = 0
@@ -471,7 +509,7 @@ def shapes():
     tap("more"); tap("Mirror 4"); ks.quick(1066, 1200); time.sleep(0.2)
     grey(0); stroke(line((100, 400), (300, 600))); now = sheet()
     full = Image.new("L", (1072, 1448), 255); full.paste(now, (0, TOP))
-    ok("a shape follows Mirror", all(full.getpixel(c) < 60 for c in ((100, 500), (971, 500), (100, 947), (971, 947))))
+    ok("a shape follows Mirror", all(full.getpixel(c) < 60 for c in ((100, 500), (971, 500), (100, 1137), (971, 1137))))
     stroke(wave(200, 800, 150)); ok("a stroke too", dark(sheet(), (680, 780 - TOP, 900, 830 - TOP)) > 100)
     option("eraser", "Erase Whole line"); dot(971, 500); ok("Whole line takes all copies of one", at(100, 500) > 250 and at(971, 500) > 250)
     ok("it ends", leave(p)); ok("nothing went wrong", "stack traceback" not in read(LOG))
@@ -542,11 +580,8 @@ def zoom():
     tap("undo"); tap("undo"); tap("undo"); tap("redo"); tap("redo"); tap("redo"); ok("Undo and Redo while zoomed in", not differ(here, sheet()))
     tap("Move"); before = sheet(); stroke(line((800, 900), (600, 700), 10), 0.02); time.sleep(1.2); im = sheet()
     ok("Move moves the sheet and draws nothing", saved(6) and ImageChops.difference(before.crop((420, 420, 1000, 900)), im.crop((220, 220, 800, 700))).getextrema()[1] <= 1)          # it is drawn again there: rounding may be one grey of 255 off
-    tap("zoom 200 %"); time.sleep(1.2); tap("Move"); before = sheet(); stroke(line((800, 500), (800, 900), 10), 0.02); time.sleep(0.6); im = sheet()
-    ok("at 100 % Move reaches the part under the bars, and not further", not differ(before.crop((0, 0, 1072, 900)), im.crop((0, TOP, 1072, 900 + TOP))))
-    tap("Move"); tap("pen"); stroke(line((700, TOP + 20), (900, TOP + 20))); tap("zoom"); time.sleep(0.4)
-    ok("what was drawn there goes below the bars again", not differ(before.crop((0, 0, 1072, 1100)), sheet().crop((0, 0, 1072, 1100))) and not shows("Zoom in"))
-    ok("and is in the file at its place", saved(7) and int(ops()[-1]["text"].split(" : ")[1].split()[1]) == 20 * 16)
+    tap("zoom 200 %"); time.sleep(1.2); tap("Move"); before = sheet(); stroke(line((800, 500), (800, 900), 10), 0.02); time.sleep(0.6)
+    ok("at 100 % a new drawing is all there, so Move moves nothing", not differ(before.crop((0, 0, 1072, 1100)), sheet().crop((0, 0, 1072, 1100))) and saved(6))
     ok("it ends", leave(p)); ok("nothing went wrong", "stack traceback" not in read(LOG))
 
 
@@ -560,12 +595,12 @@ def more():
     stroke(wave(200, 600)); tap("more"); tap("Save")
     ok("Save says so", wait(lambda: shows("message Saved in Drawings"), 10)); picture("saved")
     pngs = lambda: sorted(glob.glob(PICTURES + "/*"))
-    ok("there is one PNG as large as the screen", len(pngs()) == 1 and Image.open(pngs()[0]).size == (1072, 1448))
-    ok("with exactly what the sheet shows", not differ(Image.open(pngs()[0]).convert("L").crop((0, TOP, 1072, 1300)), sheet().crop((0, 0, 1072, 1300 - TOP))))
+    ok("there is one PNG as large as the sheet, without an empty strip", len(pngs()) == 1 and Image.open(pngs()[0]).size == (1072, HIGH))
+    ok("with exactly what the sheet shows", not differ(Image.open(pngs()[0]).convert("L").crop((0, 0, 1072, 1100)), sheet().crop((0, 0, 1072, 1100))))
     first = pngs()[0]
     before = sheet(); stroke(wave(200, 800)); ok("the message goes at the next touch", not shows("message"))
     tap("more"); tap("Save"); wait(lambda: shows("message Saved in Drawings"), 10)
-    ok("saving again replaces its own picture", pngs() == [first] and dark(Image.open(first).convert("L"), (0, 760, 1072, 850)) > 200)
+    ok("saving again replaces its own picture", pngs() == [first] and dark(Image.open(first).convert("L"), (0, 760 - TOP, 1072, 850 - TOP)) > 200)
     os.rename(first, PICTURES + "/renamed.png"); tap("more"); tap("Save"); wait(lambda: len(pngs()) == 2, 10); time.sleep(0.5)
     ok("a picture that was renamed is left alone, and made anew", len(pngs()) == 2 and first in pngs())
     write(first, b"somebody else's"); tap("more"); tap("Save"); wait(lambda: len(pngs()) == 3, 10); time.sleep(0.5)
@@ -573,7 +608,7 @@ def more():
     # Paper
     tap("more"); tap("Paper Dots"); tap("Save"); ok("with paper, Save asks", wait(lambda: shows("Only the drawing", "With paper"))); picture("question")
     tap("With paper"); wait(lambda: shows("message Saved"), 10); time.sleep(0.4)
-    im = Image.open(max(pngs(), key=os.path.getmtime)).convert("L"); ok("the paper is in the picture", dark(im, (700, 900, 1000, 1300)) > 300)
+    im = Image.open(max(pngs(), key=os.path.getmtime)).convert("L"); ok("the paper is in the picture", dark(im, (700, 900 - TOP, 1000, 1300 - TOP)) > 300)
     tap("more"); tap("Save"); wait(lambda: shows("message Saved"), 10); ok("and it asks only once", not shows("Only the drawing"))
     tap("eraser"); before = sheet(); stroke(line((700, 900), (900, 1100))); ok("paper is not erased", not differ(before.crop((600, 600, 1000, 1000)), sheet().crop((600, 600, 1000, 1000)))); tap("undo")
     tap("more"); tap("Paper Grid"); tap("zoom"); tap("Zoom in"); time.sleep(0.8); picture("grid-200"); ok("paper is there when zoomed in too", dark(sheet(), (700, 900, 1000, 1200)) > 2000); tap("zoom 200 %"); time.sleep(0.6); tap("zoom")
@@ -581,10 +616,10 @@ def more():
     ok("plain is white again", dark(sheet(), (700, 900, 1000, 1200)) == 0)
     # Trace
     tap("more"); tap("Trace a photo"); ok("Trace shows the pictures of the Gallery", wait(lambda: shows("photo " + US + "/pictures/house.png true"), 10)); picture("trace")
-    tap("photo " + US + "/pictures/house.png true"); wait(lambda: at(536, 500) < 200, 8); time.sleep(0.3); picture("traced")
-    ok("the photo lies faint below the sheet", 140 < at(536, 500) < 200)
+    tap("photo " + US + "/pictures/house.png true"); wait(lambda: at(536, 600) < 200, 8); time.sleep(0.3); picture("traced")
+    ok("the photo lies faint below the sheet", 140 < at(536, 600) < 200)
     tap("more"); tap("Save"); wait(lambda: shows("message Saved"), 10); time.sleep(0.4)
-    ok("and is never in the picture", Image.open(max(pngs(), key=os.path.getmtime)).convert("L").getpixel((536, 500)) == 255)
+    ok("and is never in the picture", Image.open(max(pngs(), key=os.path.getmtime)).convert("L").getpixel((536, 600 - TOP)) == 255)
     # Copy
     first = newest(); text, shown = read(first), sheet()
     tap("more"); tap("Mirror 2"); tap("Copy"); wait(lambda: len(files()) == 2); time.sleep(0.8)
@@ -607,12 +642,14 @@ def more():
     tap("more"); tap("Open"); time.sleep(0.4); tap("Delete"); ok("a drawing with a picture asks about it too", wait(lambda: shows("Delete its picture too"))); tap("Delete its picture too"); time.sleep(1.0)
     ok("and then both are gone", files() == [] and len(pngs()) == count - 1 and own not in pngs())
     tap("Back"); tap("more"); tap("Trace a photo"); time.sleep(0.5); tap("Back"); ok("the sheet is empty", wait(lambda: shows("free\tsheet")) and dark(sheet(), (0, 0, 1072, 1100)) == 0)
-    # Full canvas. There is no window manager here, so only our own bar goes
-    tap("pen"); grey(0); stroke(line((100, 700), (300, 700))); tap("more"); tap("Full canvas"); wait(lambda: shows("Show the bar"))
-    stroke(line((100, BAR + 30), (600, BAR + 30))); ok("in Full canvas one can draw where the bar was", at(300, BAR + 30) < 60); picture("full")
-    tap("Show the bar"); wait(lambda: shows("free\tpen")); ok("the bar comes back over it", at(300, BAR + 60) in (0xEE, 0x22))
+    # Full canvas hides only our own bar
+    tap("pen"); grey(0); stroke(line((100, 700), (300, 700))); stroke(line((100, TOP + 4), (600, TOP + 4))); here = sheet()
+    tap("more"); tap("Full canvas"); wait(lambda: shows("Show the bar")); picture("full")
+    ok("in Full canvas the sheet stays where it is, with plain grey in place of the bar", not differ(here.crop((0, 0, 1072, 1100)), sheet().crop((0, 0, 1072, 1100))) and ks.look().crop((0, BAR, 1072, TOP)).getextrema() == (0xCC, 0xCC))
+    stroke(line((100, BAR + 30), (600, BAR + 30))); ok("and the strip takes no strokes", ks.look().crop((0, BAR, 1072, TOP)).getextrema() == (0xCC, 0xCC) and saved(2))
+    tap("Show the bar"); wait(lambda: shows("free\tpen")); ok("the bar comes back", at(300, BAR + 60) == 0xEE)
     tap("more"); tap("Save"); wait(lambda: shows("message Saved"), 10); time.sleep(0.4)
-    ok("Save writes that strip too", Image.open(max(pngs(), key=os.path.getmtime)).convert("L").getpixel((300, BAR + 30)) < 60)
+    ok("the picture begins where the sheet does", Image.open(max(pngs(), key=os.path.getmtime)).convert("L").getpixel((300, 4)) < 60)
     tap("more"); tap("Close"); ok("Close closes", closed(p)); ok("nothing went wrong", "stack traceback" not in read(LOG))
 
 
@@ -685,8 +722,10 @@ OUTSIDE = """package.path = "%s/?.lua;%s/ui/?.lua;%s/lib/?.lua"
 local W, H = 107, 145
 local ui = { screen_size = function() return W, H end, now = function() return 0 end, after = function() end, scale = 1 }
 local win = { width = W, height = H - 10, redraw = function() end, out = function() end }
-local s = require("sheet")(ui, win)
-s.set({ about = { paper = "plain" }, ops = {}, steps = {}, undone = {} })
+local BAR = 9
+local s = require("sheet")(ui, win, BAR)
+s.window(W, H - 10)
+s.set({ size = { w = W, h = H }, resize = function() end, about = { paper = "plain" }, ops = {}, steps = {}, undone = {} })
 local bad, holes, n = 0, 0, 0
 local seen
 local p = { grey = function(_, data, stride, fx, fy, x, y, w, h)
@@ -694,7 +733,7 @@ local p = { grey = function(_, data, stride, fx, fy, x, y, w, h)
     seen = seen + w * h
 end, box = function(_, x, y, w, h) seen = seen + w * h end }
 for _, ox in ipairs({ -5000, -106, -3, 0, 7, 106, 107, 5000 }) do for _, oy in ipairs({ -5000, -144, -11, -10, 0, 9, 134, 145, 5000 }) do
-    for _, i in ipairs({ { x = 0, y = 0, w = W, h = H - 10 }, { x = 0, y = 9, w = W, h = H - 19 }, { x = 0, y = 0, w = W, h = H + 40 } }) do
+    for _, i in ipairs({ { x = 0, y = 9, w = W, h = H - 19 }, { x = 5, y = 20, w = 50, h = 60 }, { x = 0, y = 9, w = W, h = H + 40 } }) do
         s.ox, s.oy, seen, n = ox, oy, 0, n + 1
         s.paint(p, i)
         if seen ~= i.w * i.h then holes = holes + 1 end
@@ -708,15 +747,51 @@ def canvas():                                   # Move, then Full canvas
     write(T + "/outside.lua", OUTSIDE % (ROOT + "/apps/draw", ROOT + "/kindle/inktop", ROOT + "/kindle/inktop"))
     out = subprocess.run([os.environ["INKTOP_TEST_LUAJIT"], T + "/outside.lua"], capture_output=True, text=True); got = out.stdout.split()
     ok("wherever the sheet stands, nothing outside the picture is read, and every point is drawn once: %s %s" % (got, out.stderr[-300:]), len(got) == 3 and int(got[0]) > 100 and got[1:] == ["0", "0"])
-    p = open_draw(); stroke(wave(200, 400)); stroke(wave(200, 900)); saved(2); screen = lambda: (sheet(), ks.look().crop((0, BAR, 1072, 1448)))[1]
-    tap("more"); tap("Full canvas"); wait(lambda: shows("Show the bar")); time.sleep(0.6); right = screen(); tap("Show the bar"); wait(lambda: shows("more")); time.sleep(0.6)
-    here = sheet(); tap("zoom"); tap("Move"); stroke(line((800, 500), (800, 900), 10), 0.02); time.sleep(0.6); ok("Move at 100 % shifts the sheet", differ(here.crop((0, 0, 1072, 900)), sheet().crop((0, 0, 1072, 900))))
-    tap("more"); tap("Full canvas"); wait(lambda: shows("Show the bar")); time.sleep(0.6); ok("Full canvas brings it back to its place", not differ(right, screen()))
-    stroke(line((300, 1200), (700, 1200))); ok("and a line comes where the finger is", at(500, 1200) < 60)
-    tap("Show the bar"); wait(lambda: shows("more")); time.sleep(0.6); ok("back with the bar it is in its place too", not differ(here.crop((0, 0, 1072, 900)), sheet().crop((0, 0, 1072, 900))))
-    tap("zoom"); tap("Zoom in"); time.sleep(1); tap("Move") if not shows("Move on") else None; stroke(line((500, 400), (500, 1400), 10), 0.02); stroke(line((500, 400), (500, 1400), 10), 0.02); time.sleep(1.2)
-    tap("more"); tap("Full canvas"); wait(lambda: shows("Show the bar")); time.sleep(1.5); im = screen()
-    ok("zoomed in: the top edge of the sheet is at the top edge of the screen", abs(first_dark(im) - ((400 - 24) * 2 - BAR)) < 14)
+    old = [("pen", "Fineliner", 0, 8, 100, 2, 0, line((100, 30), (900, 30))), ("pen", "Brush", 0, 20, 100, 2, 0, wave(200, 600, 600)), ("shade", "Grain", 68, 60, 100, 2, 0, wave(100, 1300, 800))]
+    path = DRAWINGS + "/2026-12-28 10.00.00.draw"; write(path, journal(old)); p = open_draw(); here = sheet()
+    ok("an old drawing stands where it was: its top is under the bars", abs(first_dark(here) - (600 - 24 - TOP)) < 14)
+    down = lambda: stroke(line((800, 500), (800, 900), 10), 0.02)
+    tap("zoom"); tap("Move"); down(); time.sleep(0.6); im = sheet(); picture("old-top")
+    ok("Move reaches its hidden top, and not further", abs(first_dark(im) - 26) < 2 and not differ(here.crop((0, 0, 1072, 900)), im.crop((0, TOP, 1072, 900 + TOP))))
+    tap("more"); tap("Full canvas"); wait(lambda: shows("Show the bar")); time.sleep(0.4)
+    ok("in Full canvas it stays there", not differ(im.crop((0, 0, 1072, 1050)), sheet().crop((0, 0, 1072, 1050))))
+    tap("Move"); stroke(line((800, 900), (800, 500), 10), 0.02); time.sleep(0.5); low = sheet(); down(); time.sleep(0.5); picture("old-full")
+    ok("and there Move reaches it too", not differ(here.crop((0, 0, 1072, 1050)), low.crop((0, 0, 1072, 1050))) and not differ(im.crop((0, 0, 1072, 1050)), sheet().crop((0, 0, 1072, 1050))))
+    tap("Move"); stroke(line((500, TOP + 90), (900, TOP + 90))); ok("a line comes where the finger is", at(700, TOP + 90) < 60 and saved(4, path) and ops(path)[-1]["text"].split(" : ")[1].split()[1] == str(90 * 16))
+    tap("undo") if shows("free\tundo") else None; tap("Show the bar"); wait(lambda: shows("more")); tap("undo"); tap("zoom"); time.sleep(0.5); ok("and it goes home again", not differ(here.crop((0, 0, 1072, 1050)), sheet().crop((0, 0, 1072, 1050))))
+    tap("zoom"); tap("Zoom in"); time.sleep(1); tap("Move") if not shows("Move on") else None; down(); down(); down(); time.sleep(1.2)
+    ok("zoomed in, its upper edge is at that of the sheet", abs(first_dark(sheet()) - 26 * 2) < 4)
+    tap("Move"); tap("zoom 200 %"); time.sleep(0.6); tap("zoom")
+    # old and new in turn, each in its own size
+    pixels = lambda: Image.open(max(glob.glob(PICTURES + "/*"), key=os.path.getmtime)).convert("L")
+    def save(): tap("more"); tap("Save"); wait(lambda: shows("message Saved"), 10); time.sleep(0.3); return pixels()
+    one = save(); ok("the old one is saved in its size, with its top", one.size == (1072, 1448) and one.getpixel((500, 30)) < 20 and not differ(one.crop((0, TOP, 1072, 1300)), here.crop((0, 0, 1072, 1300 - TOP))))
+    tap("more"); tap("New"); time.sleep(0.5); tap("more"); tap("Mirror 4"); ks.quick(1066, 1200); time.sleep(0.2); stroke(wave(200, TOP + 100)); ok("the new one has its own", saved(1) and read(newest()).startswith("inktop-draw 1 1072 %d .\n" % HIGH)); new_path = newest()
+    im = sheet(); ok("its mirror has the middle of its own sheet", not differ(im.crop((0, 0, 1072, 300)).transpose(Image.FLIP_LEFT_RIGHT).crop((20, 60, 1050, 140)).point(lambda v: 0 if v < 128 else 255), im.crop((20, 60, 1050, 140)).point(lambda v: 0 if v < 128 else 255)) and im.crop((0, HIGH - 140, 1072, HIGH - 60)).getextrema()[0] < 20)
+    option("fill"); grey(8); pour(536, 700); two = save(); ok("Fill reaches every edge, and the picture has no empty strip", two.size == (1072, HIGH) and {two.getpixel(c) for c in ((2, 2), (1069, 2), (2, HIGH - 3), (1069, HIGH - 3))} == {136})
+    tap("more"); tap("Open"); wait(lambda: not shows(" waits"), 8); time.sleep(0.4); picture("old-and-new"); tap("drawing 2026-12-28 10.00.00"); time.sleep(0.8)
+    ok("back in the old one, nothing has moved", not differ(here.crop((0, 0, 1072, 1050)), sheet().crop((0, 0, 1072, 1050))) and not differ(one, save()))
+    tap("more"); tap("Mirror 4"); ks.quick(1066, 1200); time.sleep(0.2); tap("pen"); stroke(line((300, 800), (400, 800))); im = sheet(); ok("its mirror has the middle of the old sheet", im.getpixel((350, 648 - TOP)) == im.getpixel((722, 648 - TOP)) == 136); tap("undo")
+    option("fill"); grey(8); pour(536, 800); im = save(); ok("Fill reaches its hidden top", im.getpixel((5, 5)) == 136); tap("undo"); tap("more"); tap("Mirror Off"); ks.quick(1066, 1200)
+    photo(US + "/pictures/tall.png", (1072, 1448)); tap("more"); tap("Trace a photo"); wait(lambda: shows("photo " + US + "/pictures/tall.png true"), 10); tap("photo " + US + "/pictures/tall.png true"); wait(lambda: shows("free\tsheet") and at(95, 400) == 255 and at(110, 400) < 200, 8); time.sleep(0.3)
+    picture("tall"); ok("a photo to trace fits the old sheet", at(536, 660) < 200 and at(536, 730) == 255 and at(110, 400) < 200 and at(95, 400) == 255)
+    tap("more"); tap("Open"); wait(lambda: not shows(" waits"), 8); tap("drawing " + os.path.basename(new_path)[:-5]); time.sleep(0.8); ok("and the new one as it was", not differ(two, save()))
+    ok("it ends", stop(p)); ok("nothing went wrong", "stack traceback" not in read(LOG))
+
+
+def size():                                     # the window gets shorter once, at the start: before the first stroke, and after it
+    full = lambda: ks.look()
+    p = open_draw(False); time.sleep(0.4); ks.shrink(); time.sleep(0.6); stroke(line((100, TOP + 3), (900, TOP + 3)))
+    ok("untouched, it has the size of the page below the bar", saved(1) and read(newest()).startswith("inktop-draw 1 1072 %d .\n" % HIGH) and ops()[0]["text"].split(" : ")[1].split()[1] == "48")
+    ok("it ends", stop(p)); [os.remove(f) for f in files()]; os.remove(DRAWINGS + "/draw.conf")
+    p = open_draw(False); time.sleep(0.4); stroke(wave(200, 600)); before = full(); ks.shrink(); time.sleep(0.6)
+    ok("after the first stroke: what was drawn stays where the finger was", not differ(before.crop((0, 400, 1072, 1400)), full().crop((0, 400, 1072, 1400))))
+    stroke(line((600, 900), (900, 900))); ok("and the next one comes where the finger is", at(750, 900) < 60)
+    ok("the file has the size that the sheet had then", saved(2) and read(newest()).startswith("inktop-draw 1 1072 1360 .\n")); now = sheet(); stop(p); p = open_draw(); ok("opened again it is the same", not differ(now, sheet()))
+    tap("more"); tap("New"); time.sleep(0.4); stroke(wave(200, 600)); ok("a new one has the size of now", saved(1) and read(newest()).startswith("inktop-draw 1 1072 %d .\n" % HIGH)); ok("it ends", stop(p)); [os.remove(f) for f in files()]; os.remove(DRAWINGS + "/draw.conf")
+    # the window gets shorter while the first line is drawn
+    p = open_draw(False); time.sleep(0.4); ks.finger(200, 700, 1); [ks.move(200 + 20 * i, 700) for i in range(10)]; ks.shrink(); time.sleep(0.4); [ks.move(400 + 20 * i, 700) for i in range(10)]; ks.finger(580, 700, 0); time.sleep(0.3)
+    ok("shorter in the middle of the first line: it is one straight line", saved(1) and all(at(x, 700) < 60 for x in range(210, 570, 20)) and dark(sheet(), (0, 720 - TOP, 1072, 1150)) == 0)
     ok("it ends", stop(p)); ok("nothing went wrong", "stack traceback" not in read(LOG))
 
 
@@ -727,6 +802,177 @@ def first_dark(im):                             # the first row with something d
 
 
 def memory(): return {k: int(v) for k, v in re.findall(r"(Vm\w+|Rss\w+):\s+(\d+)", read("/proc/%d/status" % pid()))}
+
+
+CROPS = r"""package.path = "%s/?.lua;%s/lib/?.lua"
+local ffi = require("ffi")
+local drive = {}                             -- the files
+package.preload.kindle = function() return { read = function(path) return drive[path:match("[^/]*$")] end } end
+package.preload.fs = function() return { look = function() end } end
+package.preload.places = function() return { DRAWINGS = "/d", drawing = function(what, name, text) drive[name] = (what == "add" and drive[name] or "") .. text; return true end } end
+local engine, doc = require("engine"), require("doc")
+local W, H = 536, 724
+math.randomseed(tonumber(arg[1])); local R = math.random
+local ui = { screen_size = function() return W, H end, now = function() return 0 end, after = function() end, scale = 1 }
+local s = require("sheet")(ui, { width = W, height = H, redraw = function() end, out = function() end }, 44)
+local d = doc.new({ w = W, h = H }, "one"); d.loose = nil; s.set(d)
+local bad, did = {}, {}
+local function wrong(what) bad[what] = (bad[what] or 0) + 1 end
+local function look(l) return ffi.string(l.data, l.stride * H) end
+local function anew(x) local l = engine.layer(W, H); for _, op in ipairs(x.ops) do engine.draw(op, l, x.size) end; return look(l) end
+local function key() local c = d.crop; return look(s.flat) .. (c and table.concat({ c.x, c.y, c.w, c.h }, " ") or "") end
+local function outside(a, b, c)              -- is anything else than the crop another one?
+    if not c then return false end
+    for y = 0, H - 1 do
+        local r = y * s.flat.stride
+        if y < c.y or y >= c.y + c.h then if a:sub(r + 1, r + W) ~= b:sub(r + 1, r + W) then return true end
+        elseif a:sub(r + 1, r + c.x) ~= b:sub(r + 1, r + c.x) or a:sub(r + c.x + c.w + 1, r + W) ~= b:sub(r + c.x + c.w + 1, r + W) then return true end
+    end
+end
+local LINES = { { "pen", "Brush" }, { "pen", "Fineliner" }, { "pen", "Calligraphy" }, { "marker", "Flat" }, { "marker", "Dry" }, { "marker", "Solid" }, { "shade", "Grain" }, { "shade", "Soft edge" }, { "shade", "Dots" }, { "spot" } }
+local MIRRORS = { 1, 2, 4, 6, 12 }
+local function new_op()
+    local l = LINES[R(#LINES)]
+    return { tool = l[1], style = l[2], v = l[1] == "spot" and 255 or R(0, 12) * 17, opacity = 25 * R(4), w = R(4, 60), density = l[1] == "shade" and 2 or nil, spread = l[1] == "shade" and 20 or nil, mirror = MIRRORS[R(5)] }
+end
+local acts = {
+    line = function() local st, x, y = s.begin(new_op()), R(0, W), R(0, H); for n = 1, 12 do x, y = x + R(-60, 60), y + R(-60, 60); if s.on(x - s.ox, y - s.oy + 44) or not d.crop then st.add(x, y) else st.away() end end; return st.lift() end,
+    shape = function() local op = new_op(); if op.tool == "spot" then return end; op.shape = { kind = ({ "Box", "Oval", "Star", "Arrow" })[R(4)], x0 = R(0, W), y0 = R(0, H), x1 = R(0, W), y1 = R(0, H), filled = R(2) == 1, w = op.w }; s.put(op) end,
+    fill = function() local c = d.crop or { x = 0, y = 0, w = W, h = H }; s.fill({ tool = "fill", v = R(0, 15) * 17, opacity = 25 * R(4), mirror = 1 }, c.x + R(0, c.w - 1), c.y + R(0, c.h - 1)) end,
+    crop = function() local w, h = R(20, W), R(20, H); s.crop(R(5) == 1 and { x = 0, y = 0, w = W, h = H } or { x = R(0, W - w), y = R(0, H - h), w = w, h = h }) end,
+    erase = function() local op = #d.ops > 0 and d.ops[R(#d.ops)]; if op then s.erase(op) end end,
+    clear = function() if #d.ops > 12 then s.clear() end end,
+    zoom = function() s.zoom(s.z == 1 and 2 or 1) end,
+}
+local names = { "line", "line", "line", "shape", "shape", "fill", "crop", "crop", "erase", "clear", "zoom" }
+local states = { key() }                     -- one for each step that can be taken back
+local function changed() while #states > #d.steps do table.remove(states) end; states[#d.steps + 1] = key() end
+for n = 1, 130 do
+    local r = R(10)
+    if r <= 2 then for k = 1, R(4) do if s.undo() then if key() ~= states[#d.steps + 1] then wrong("undo") end; did.undo = (did.undo or 0) + 1 end end
+    elseif r == 3 then for k = 1, R(3) do if s.redo() and key() ~= states[#d.steps + 1] then wrong("redo") end end
+    else
+        local name, before, c, steps = names[R(#names)], look(s.flat), d.crop, #d.steps
+        acts[name](); did[name] = (did[name] or 0) + 1
+        if #d.steps ~= steps then changed() end
+        if name ~= "crop" and name ~= "erase" and name ~= "clear" and outside(before, look(s.flat), c) then wrong("drawn outside: " .. name) end
+        if name == "crop" and before ~= look(s.flat) then wrong("a crop changes the picture") end
+    end
+    if anew(d) ~= look(s.flat) then wrong("not the same when drawn again") end
+    local p, c = s.picture(false), d.crop or { w = W, h = H }
+    if p.w ~= c.w or p.h ~= c.h then wrong("size of the picture") end
+    if n %% 6 == 0 then
+        d:save(); local text = drive["one.draw"]
+        drive["two.draw"] = text; local e = doc.open("two")
+        local function crops(x) local c = x.crop; return c and table.concat({ c.x, c.y, c.w, c.h }, " ") or "" end
+        if crops(e) ~= crops(d) or anew(e) ~= look(s.flat) then wrong("opened again") end
+        e = doc.open("two"); if crops(e) ~= crops(d) or anew(e) ~= look(s.flat) then wrong("opened twice") end
+        drive["two.draw"] = d:whole(true); e = doc.open("two"); if crops(e) ~= crops(d) or anew(e) ~= look(s.flat) then wrong("the copy") end
+        local copy = drive["two.draw"]; if copy ~= d:whole(true) then wrong("opening a copy changes its file") end
+    end
+end
+-- cut off inside the crop line, at every byte
+local first = "inktop-draw 1 536 724 .\n1 m paper dots .\n2 k 10 20 300 400 .\n"
+local last = "3 k 100 200 300 400 .\n"
+for n = 0, #last do
+    drive["cut.draw"] = first .. last:sub(1, n)
+    local e = doc.open("cut"); local c = e.crop
+    if (c.x == 100) ~= (n >= #last - 1) or c.w ~= 300 then wrong("cut off at " .. n) end
+    e:cut({ x = 1, y = 2, w = 3, h = 4 }); e:save(); e = doc.open("cut"); if e.crop.x ~= 1 or e.crop.h ~= 4 or e.about.paper ~= "dots" then wrong("and the next crop, after " .. n) end
+end
+for _, t in ipairs({ "0 0 0 5", "0 0 537 5", "530 0 10 10", "-1 0 10 10", "1.5 0 10 10", "1 2 3", "x" }) do
+    drive["cut.draw"] = first .. "3 k " .. t .. " .\n4 u .\n"; local e = doc.open("cut"); if e.crop then wrong("a crop that cannot be: " .. t) end
+end
+for what, n in pairs(bad) do io.write(what, ": ", n, "; ") end
+io.write("done ", did.crop or 0, " ", did.undo or 0, " ", did.fill or 0, "\n")
+"""
+
+
+def crops():                                    # without the page: crop, draw, Undo, Redo, zoom, Whole line, Clear and opening again in any order
+    write(T + "/crops.lua", CROPS % (ROOT + "/apps/draw", ROOT + "/kindle/inktop"))
+    jobs = [subprocess.Popen([fk.LUA, T + "/crops.lua", str(n)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) for n in range(1, 5)]
+    for n, j in enumerate(jobs, 1):
+        out, err = j.communicate(timeout=150); ok("run %d, 130 steps (crops, steps taken back, fills: %s) %s" % (n, out.strip(), err[-400:]), re.fullmatch(r"done \d+ \d+ \d+\n", out) is not None)
+
+
+def crop():                                     # the page
+    K = (1347 - 88 - 134 - 96) / HIGH           # how large the sheet is shown there
+    X0 = (1072 - round(1072 * K)) / 2; Y0 = TOP + 48
+    on = lambda x, y: (X0 + x * K, Y0 + y * K)  # from the sheet to the Crop page
+    def drag(a, b): stroke(line(on(*a), on(*b), 12), 0.02); time.sleep(0.25)
+    crops_ = lambda path=None: [l.split(" k", 1)[1][:-2].strip() for l in read(path or newest()).splitlines() if re.match(r"\d+ k", l)]
+    def near(text, *want): got = [int(v) for v in text.split()]; return len(got) == 4 and all(abs(a - b) <= 3 for a, b in zip(got, want))
+    def page(): tap("more"); tap("Crop"); wait(lambda: shows("title Crop")); time.sleep(0.3)
+    def done(): tap("Done"); wait(lambda: not shows("title Crop")); time.sleep(0.3)
+    photo(US + "/pictures/tall.png", (1072, 1259)); p = open_draw(); stroke(wave(200, 500)); stroke(line((100, 1000), (900, 1000))); plain = sheet(); tap("more"); picture("more"); ks.quick(1066, 1200); time.sleep(0.2)
+    page(); picture("crop"); im = ks.look()
+    ok("the whole sheet with a free margin around it", near("%d %d 0 0" % on(0, 0), 98, 237, 0, 0) and im.getpixel((20, 700)) == 0xCC and im.getpixel((round(X0) + 40, 700)) == 255)
+    ok("at the start the frame is all of it", im.getpixel((round(X0), 600)) == 0 and im.getpixel((round(X0 + 1072 * K), 600)) == 0)
+    drag((0, 0), (200, 250)); drag((1072, 1259), (972, 1059)); im = ks.look(); picture("crop-frame"); x, y = on(200, 250)
+    ok("outside the frame the grey cover lies on the picture", im.getpixel((round(x) - 30, round(y) + 90)) == im.getpixel((round(x) + 90, round(y) - 30)) == round(255 * 0.38 + 0x77 * 0.62) and im.getpixel((round(x) + 60, round(y) + 60)) == 255)
+    ok("the line is black, 3 wide, with a white rim", [im.getpixel((round(x) + dx, round(y) + 130)) for dx in range(-3, 5)] in ([255, 255, 0, 0, 0, 255, 255, 255], [255, 0, 0, 0, 255, 255, 255, 255], [im.getpixel((round(x) - 30, round(y) + 90)), 255, 255, 0, 0, 0, 255, 255]))
+    n = len(read(T + "/trace.drawn").splitlines()); drag((972, 700), (900, 700)); rects = [tuple(map(int, l.split())) for l in read(T + "/trace.drawn").splitlines()[n:]]
+    ok("dragging an edge draws only small parts: %s" % rects, rects and max(r[2] * r[3] for r in rects) < 60000 and sum(r[2] * r[3] for r in rects) < 250000); drag((900, 700), (972, 700))
+    tap("Done"); wait(lambda: not shows("title Crop")); time.sleep(0.5); picture("cropped"); now = sheet()
+    ok("the file has the crop: %s" % crops_(), wait(lambda: len(crops_()) == 1, 4) and near(crops_()[0], 200, 250, 772, 809)); cx, cy, cw, ch = map(int, crops_()[0].split())
+    inside = (cx, cy, cx + cw, cy + ch)
+    ok("inside, nothing has moved or grown; outside is plain grey", not differ(now.crop(inside), plain.crop(inside)) and all(now.crop(b).getextrema() == (0xCC, 0xCC) for b in ((0, 0, 1072, cy), (0, cy + ch, 1072, HIGH), (0, 0, cx, HIGH), (cx + cw, 0, 1072, HIGH))))
+    stroke(line((cx - 150, TOP + 500), (cx - 50, TOP + 500))); ok("outside takes no strokes", not differ(now, sheet()) and saved(2))
+    option("marker", "style Solid", "Opacity 100 %"); grey(0); stroke(line((cx + 60, TOP + cy + 5), (cx + 400, TOP + cy + 5))); over = sheet(); ok("a wide one at the edge ends there", saved(3) and over.crop((0, 0, 1072, cy)).getextrema() == (0xCC, 0xCC) and over.getpixel((cx + 200, cy)) < 30 and "clip=%d,%d,%d,%d" % inside in ops()[2]["text"])
+    tap("more"); tap("Mirror 2"); ks.quick(1066, 1200); time.sleep(0.2); stroke(line((cx + 20, TOP + 700), (cx + 60, TOP + 700))); im = sheet()
+    ok("Mirror keeps the middle of the whole sheet", im.getpixel((1072 - cx - 60, 700)) < 30 and im.getpixel((cx + 40, 700)) < 30); tap("undo"); tap("undo"); tap("more"); tap("Mirror Off"); ks.quick(1066, 1200); time.sleep(0.2)
+    option("fill", "Opacity 100 %"); grey(8); pour(cx + 300, TOP + cy + 300); im = sheet(); ok("Fill stops at the crop", saved(3) and im.getpixel((cx + 1, cy + 1)) == 136 and im.crop((0, 0, cx, HIGH)).getextrema() == (0xCC, 0xCC)); picture("cropped-fill")
+    tap("more"); tap("Save"); wait(lambda: shows("message Saved"), 10); time.sleep(0.3); png = Image.open(max(glob.glob(PICTURES + "/*"), key=os.path.getmtime)).convert("L")
+    ok("the saved picture has only the part inside", png.size == (cw, ch) and not differ(png.crop((0, 0, cw, ch - 200)), im.crop((cx, cy, cx + cw, cy + ch - 200))))
+    tap("more"); tap("Open"); wait(lambda: not shows(" waits"), 8); small = Image.open(files()[0][:-5] + ".small"); ok("so has the small picture", abs(small.width / small.height - cw / ch) < 0.01); picture("open-cropped"); tap("Back")
+    first = newest(); tap("more"); tap("Copy"); wait(lambda: len(files()) == 2); time.sleep(0.8); second = next(f for f in files() if f != first)
+    ok("Copy takes it along", crops_(second) == crops_(first)[:1] and not differ(im.crop((0, 0, 1072, 1100)), sheet().crop((0, 0, 1072, 1100)))); text = read(second)
+    ok("it ends", stop(p)); p = open_draw(); ok("opened again: the same", not differ(im.crop((0, 0, 1072, 1100)), sheet().crop((0, 0, 1072, 1100))) and read(second).startswith(text))
+    page(); drag((500, 650), (400, 650)); tap("Done"); time.sleep(0.5); moved = sheet(); ok("the inside moves the frame", wait(lambda: len(crops_()) == 2, 4) and near(crops_()[1], cx - 100, cy, cw, ch)); ok("and shows what was hidden", moved.getpixel((cx - 50, 1000 - TOP)) < 60)
+    tap("undo"); ok("Undo knows the crop", not differ(im.crop((0, 0, 1072, 1100)), sheet().crop((0, 0, 1072, 1100)))); tap("redo"); ok("Redo too", not differ(moved.crop((0, 0, 1072, 1100)), sheet().crop((0, 0, 1072, 1100))))
+    page(); tap("Whole picture"); im = ks.look(); ok("Whole picture resets the frame", im.getpixel((round(X0), 600)) == 0 and im.getpixel((round(X0) + 40, 700)) not in (0xCC, 168)); tap("Done"); time.sleep(0.5); wide = sheet(); picture("wide-again"); ok("no stroke was lost: the line goes on to its end", all(wide.getpixel((x, 1000 - TOP)) < 60 for x in (110, cx - 60, cx + cw + 30 if cx + cw + 30 < 895 else 890))); ok("without a crop: %s" % crops_(), wait(lambda: crops_()[-1] == "", 4))
+    tap("more"); tap("Clear"); page(); tap("Shape Square"); im = ks.look(); picture("crop-square"); done(); wait(lambda: crops_()[-1] != "", 4); got = [int(v) for v in crops_()[-1].split()]; ok("Square: %s" % got, got[2] == got[3] == 1072 and got[0] == 0)
+    page(); tap("Shape Screen"); tap("Cancel"); time.sleep(0.4); n = len(crops_()); ok("Cancel changes nothing", [int(v) for v in crops_()[-1].split()] == got)
+    page(); tap("Whole picture"); tap("Shape Screen"); done(); wait(lambda: len(crops_()) > n, 4); got = [int(v) for v in crops_()[-1].split()]; ok("Screen: %s" % got, abs(got[2] / got[3] - 1072 / 1448) < 0.002 and got[3] == HIGH)
+    page(); tap("Done"); time.sleep(0.4); ok("Done without a change writes nothing", len(crops_()) == n + 1)
+    stroke(wave(300, 800)); tap("more"); tap("Clear"); ok("Clear keeps the crop", sheet().getpixel((got[0] - 20, 500)) == 0xCC and sheet().getpixel((got[0] + 20, 500)) == 255); tap("undo")
+    page(); day = ks.look().crop((0, TOP, 1072, 1448)); tap("Cancel"); tap("zoom"); tap("Zoom in"); tap("Zoom in"); time.sleep(1); tap("Move"); [(stroke(line((200, 800), (900, 800), 10), 0.02), time.sleep(0.5)) for _ in range(3)]; time.sleep(1); im = sheet(); picture("cropped-400"); e = next(x for x in range(1072) if im.getpixel((x, 500)) != 0xCC); ok("zoomed in, the crop ends at the same place: %d, %s" % (e, got), abs(e - got[0] * 4) < 3)
+    page(); ok("and the page Crop shows the whole sheet then too", not differ(day, ks.look().crop((0, TOP, 1072, 1448)))); tap("Cancel")
+    tap("zoom 400 %"); time.sleep(0.6); tap("zoom"); [(tap("undo"), time.sleep(0.1)) for _ in range(12)]; tap("more"); tap("Trace a photo"); wait(lambda: shows("photo " + US + "/pictures/tall.png true"), 10); tap("photo " + US + "/pictures/tall.png true"); wait(lambda: shows("free\tsheet") and sheet().getpixel((536, 300)) < 200, 8); page(); tap("Whole picture"); done(); im = sheet(); time.sleep(1.4)
+    n = len(crops_()); page(); drag((0, 600), (300, 600)); picture("crop-trace"); done(); now = sheet(); wait(lambda: len(crops_()) > n, 4); c = [int(v) for v in crops_()[-1].split()]; box = (c[0], 0, 1072, 1100)
+    ok("the traced photo stays with the whole sheet: %s" % c, 150 < c[0] and not differ(im.crop(box), now.crop(box)) and now.crop((0, 0, c[0], HIGH)).getextrema() == (0xCC, 0xCC))
+    m = memory()["VmRSS"]; page(); n = memory()["VmRSS"]; tap("Cancel"); ok("memory: %d MB, %d MB on the page Crop" % (m / 1024, n / 1024), n < 160 * 1024)
+    # dark mode: the picture, the frame and the handles look the same
+    page(); day = ks.look(); night(True); time.sleep(0.6); dark_ = ks.look(); picture("crop-dark"); b = tuple(round(v) for v in (*on(0, 0), *on(1072, HIGH))); ok("dark mode: the picture and the frame look as in light", not differ(day.crop(b), dark_.crop(b))); night(False); time.sleep(0.4); tap("Cancel")
+    ok("it ends", stop(p)); ok("nothing went wrong", "stack traceback" not in read(LOG))
+
+
+def cropold():                                  # Crop on a drawing from before, which is higher than the page; and on a full drive
+    K = (1347 - 88 - 134 - 96) / 1448; X0 = (1072 - round(1072 * K)) / 2; Y0 = TOP + 48
+    on = lambda x, y: (X0 + x * K, Y0 + y * K)
+    def drag(a, b): stroke(line(on(*a), on(*b), 12), 0.02); time.sleep(0.25)
+    def page(): tap("more"); tap("Crop"); wait(lambda: shows("title Crop")); time.sleep(0.3)
+    def done(): tap("Done"); wait(lambda: not shows("title Crop")); time.sleep(0.3)
+    crops_ = lambda: [l.split(" k", 1)[1][:-2].strip() for l in read(path).splitlines() if re.match(r"\d+ k", l)]
+    path = DRAWINGS + "/2026-12-28 10.00.00.draw"
+    write(path, journal([("pen", "Fineliner", 0, 8, 100, 2, 0, line((100, 30), (900, 30))), ("pen", "Brush", 0, 20, 100, 2, 0, wave(200, 600, 600)), ("pen", "Fineliner", 0, 300, 100, 2, 0, line((100, 1300), (900, 1300), 400))]))
+    p = open_draw(); plain = sheet(); page(); im = ks.look(); picture("crop-old")
+    ok("Crop shows all of an old drawing, its hidden top too", im.getpixel(tuple(round(v) for v in on(500, 30))) < 120 and abs((1072 - 2 * X0) / (1448 * K) - 1072 / 1448) < 0.002)
+    drag((0, 1448), (0, 1000)); done(); ok("its lower part away", wait(lambda: len(crops_()) == 1, 4)); c = [int(v) for v in crops_()[0].split()]; im = sheet()
+    ok("nothing has moved: %s" % c, c[:3] == [0, 0, 1072] and abs(c[3] - 1000) < 4 and not differ(im.crop((0, 0, 1072, c[3] - TOP)), plain.crop((0, 0, 1072, c[3] - TOP))) and im.crop((0, c[3] - TOP, 1072, HIGH)).getextrema() == (0xCC, 0xCC))
+    tap("more"); tap("Save"); wait(lambda: shows("message Saved"), 10); time.sleep(0.3); f = Image.open(glob.glob(PICTURES + "/*")[0]).convert("L"); ok("the picture has the hidden top and ends at the crop", f.size == (1072, c[3]) and f.getpixel((500, 30)) < 20)
+    ok("the strokes are all in the file", len(ops(path)) == 3); ok("it ends", stop(p)); p = open_draw(); ok("opened again: the same", not differ(im, sheet())); size = os.path.getsize(path)
+    # no room for the line of the crop
+    os.sync(); subprocess.run(["prlimit", "--pid", str(pid()), "--fsize=%d:unlimited" % (size + 5)], check=True)
+    page(); tap("Whole picture"); drag((0, 0), (300, 0)); done(); ok("a full drive: it says that it is not saved", wait(lambda: shows("message Not saved: the drive is full."), 4)); now = sheet()
+    ok("the file is not torn, and the page shows the crop", os.path.getsize(path) == size and now.crop((0, 300, 290, 900)).getextrema() == (0xCC, 0xCC))
+    subprocess.run(["prlimit", "--pid", str(pid()), "--fsize=unlimited:unlimited"], check=True); stroke(line((600, 900), (700, 900))); ok("with room again it is written", wait(lambda: len(crops_()) == 2 and not shows("message Not"), 5) and len(ops(path)) == 4)
+    now = sheet(); stop(p, signal.SIGKILL); p = open_draw(); ok("and it is there after a crash", not differ(now, sheet()))
+    # a crop in the file that cannot be
+    stop(p); good = read(path)
+    for what, bad in (("outside the sheet", "k 0 0 5000 10"), ("empty", "k 5 5 0 0"), ("without its end", "k 1 2")):
+        write(path, good + "%d %s .\n" % (900, bad)); p = open_draw(); ok("a crop that is %s is left out" % what, not differ(now, sheet())); stop(p)
+    ok("nothing went wrong", "stack traceback" not in read(LOG))
 
 
 def many():                                     # 500 strokes: how much memory, how long
@@ -773,4 +1019,4 @@ def garden():                                   # one drawing with every tool, b
     ok("it ends", stop(p)); p = open_draw(); ok("and it opens again as it was", not differ(im, sheet())); ok("it ends again", stop(p))
 
 
-run_parts({"garden": garden, "look": look, "tools": tools, "undo": undo, "over": over, "covers": covers, "shapes": shapes, "recents": recents, "zoom": zoom, "more": more, "trouble": trouble, "leaving": leaving, "canvas": canvas, "many": many}, 5)
+run_parts({"garden": garden, "look": look, "tools": tools, "undo": undo, "over": over, "covers": covers, "shapes": shapes, "recents": recents, "zoom": zoom, "more": more, "trouble": trouble, "leaving": leaving, "canvas": canvas, "size": size, "crop": crop, "crops": crops, "cropold": cropold, "many": many}, 5)

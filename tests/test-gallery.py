@@ -82,9 +82,9 @@ def menu_of(name):
 def part_show():
     content(); settings("wallpaper=old.png\ngallery_folders=Trip\n"); p = tf.start("gallery")
     ok("every picture in its folders, newest first: %s" % photos(), wait(lambda: len(photos()) >= 2, 5) and photos()[0] == "today.png")
-    ok("grouped by day, the camera's date before the file's: %s" % days(), wait(lambda: days() == ["Today", "Yesterday"], 3)); wait(lambda: all(tile(n)[2] != "nil" for n in photos()), 6); time.sleep(0.4); fk.picture("gallery")
+    ok("grouped by day, the camera's date before the file's: %s" % days(), wait(lambda: days() == ["Today", "Yesterday", "2 January 2025"], 3)); wait(lambda: all(tile(n)[2] != "nil" for n in photos()), 6); time.sleep(0.4); fk.picture("gallery")
     seen, dates = photos(), days(); squares = [l for l in trace() if l[1].startswith("photo|")]
-    ok("previews are square, three fit in a row", abs(float(squares[0][2]) - 208) < 2)
+    ok("three previews fit in a row", abs(float(squares[0][2]) - 208) < 2)
     while any(l[1] == "Next" for l in trace()):
         press("Next", 0.7); time.sleep(0.4); wait(lambda: all(tile(n)[2] != "nil" for n in photos()), 6); seen += photos(); dates += days()
     ok("all of them, and none of the hidden ones: %s" % seen, seen == ["today.png", "yesterday.png", "no date.jpg", "lake.gif", "camera.jpg", "old.png", "broken.png"]); ok("both of that day under one heading: %s" % dates, dates == ["Today", "Yesterday", "2 January 2025", "17 May 2024", "1 March 2023", "1 January 2022"])
@@ -92,7 +92,7 @@ def part_show():
     at = next(l[1] for l in trace() if l[1].startswith("Page ")); stroke(1); time.sleep(0.4); ok("a stroke to the right: the page before", shows("Page %d of" % (int(at.split()[1]) - 1))); stroke(-1); time.sleep(0.4); ok("and to the left: the next", shows(at)); go_to("yesterday.png")
     touch("yesterday.png"); ok("a tap shows one on the whole page", wait(lambda: shows("picture " + PICS + "/yesterday.png"), 4)); time.sleep(0.4); ok("in the middle", ks.look().getpixel((536, 700)) == 60); fk.picture("photo")
     press("Next", 0.7); ok("Next: the older one", wait(lambda: shows("picture " + PICS + "/no date.jpg"), 4)); press("Previous", 0.7); wait(lambda: shows("picture " + PICS + "/yesterday.png"), 4); stroke(-1); ok("a stroke does the same", wait(lambda: shows("picture " + PICS + "/no date.jpg"), 4)); stroke(1); wait(lambda: shows("picture " + PICS + "/yesterday.png"), 4); stroke(1); ok("back to the first", wait(lambda: shows("picture " + PICS + "/today.png") and not shows("button\tPrevious"), 4)); stroke(1); time.sleep(0.4); ok("where it ends", shows("picture " + PICS + "/today.png"))
-    press("Menu", 0.7); ok("the menu, in this order", wait(lambda: [l[1].split("|")[1] for l in trace() if l[1].startswith("row|")] == ["Set as wallpaper", "Rotate", "Rename", "Move or copy", "Details", "Delete"], 3)); time.sleep(0.3); fk.picture("photo-menu"); press("Back", 0.6); wait(lambda: shows("picture "), 3); press("Back", 0.7); ok("back to all of them", wait(lambda: days()[:1] == ["Today"], 3))
+    press("Menu", 0.7); ok("the menu, in this order", wait(lambda: [l[1].split("|")[1] for l in trace() if l[1].startswith("row|")] == ["Set as wallpaper", "Rotate", "Crop", "Rename", "Move or copy", "Details", "Delete"], 3)); time.sleep(0.3); fk.picture("photo-menu"); press("Back", 0.6); wait(lambda: shows("picture "), 3); press("Back", 0.7); ok("back to all of them", wait(lambda: days()[:1] == ["Today"], 3))
     dark = lambda on: (write(T + "/prop.epdcMode", "Y8INV\n" if on else "Y8\n"), event("winmgr", "nightModeStateChanged"), time.sleep(1.2))
     x, y = [int(float(v)) for v in next(l for l in trace() if "yesterday.png" in l[1])[2:4]]; dark(True); ok("dark mode: the page is black, the pictures are as they were", ks.look().getpixel((x, y + BAR)) == 60 and ks.look().getpixel((20, 1300)) == 0); fk.PICTURES and ks.look().save(fk.PICTURES + "/gallery-dark.png")
     touch("yesterday.png"); wait(lambda: shows("picture "), 4); time.sleep(0.4); ok("and so is one on the whole page", ks.look().getpixel((536, 700)) == 60); press("Back", 0.7); wait(lambda: days(), 3); dark(False)
@@ -275,6 +275,46 @@ def part_rotate():
     wait(lambda: photos(), 4); go_to("large.png"); touch("large.png"); wait(lambda: shows("button\tMenu"), 4); press("Menu", 0.8); press("row|Rotate", 0.8); ok("a huge one says so at once", wait(lambda: shows("too large to turn"), 3)); press("Back", 0.7); ok("the pictures themselves are as they were", all(open(PICS + "/" + f, "rb").read() == b for f, b in first.items())); press("Back", 0.7); wait(lambda: shows("button\tMenu"), 3); press("Back", 0.7); wait(lambda: photos(), 4); press("Close", 0.8); p.wait(4)
 
 
+def part_crop():
+    im = Image.new("RGB", (900, 600)); im.putdata([(x * 255 // 900, y * 255 // 600, 128) for y in range(600) for x in range(900)]); os.makedirs(PICS); im.save(PICS + "/a.png"); os.utime(PICS + "/a.png", (NOW - 7200,) * 2)
+    e = Image.Exif(); e[0x0112] = 6; im.transpose(Image.ROTATE_90).save(PICS + "/camera.jpg", exif=e, quality=95, subsampling=0); os.utime(PICS + "/camera.jpg", (NOW - 86400,) * 2)
+    write(PICS + "/large.png", b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR" + (4000).to_bytes(4, "big") * 2 + b"\x08\0\0\0\0" + b"\0" * 40); os.utime(PICS + "/large.png", (NOW - 2 * 86400,) * 2)
+    write(PICS + "/broken.jpg", open(PICS + "/camera.jpg", "rb").read()[:300]); os.utime(PICS + "/broken.jpg", (NOW - 3 * 86400,) * 2)
+    first = {f: open(PICS + "/" + f, "rb").read() for f in os.listdir(PICS)}; p = tf.start("gallery"); wait(lambda: len(photos()) >= 2, 5)
+    K = 976 / 900; X0, Y0 = 48, BAR + 133 + (1347 - 102 - 133 - round(600 * K)) // 2; on = lambda x, y: (round(X0 + x * K), round(Y0 + y * K))
+    def drag(a, b):
+        (ax, ay), (bx, by) = on(*a), on(*b); ks.finger(ax, ay, 1)
+        for n in range(1, 9): ks.move(ax + (bx - ax) * n // 8, ay + (by - ay) * n // 8)
+        ks.finger(bx, by, 0); time.sleep(0.15)
+    def page(name): go_to(name); menu_of(name); press("row|Crop", 0.7); return wait(lambda: shows("free\tcrop 1"), 6) and (time.sleep(0.6), True)[1]
+    def button(label): l = next((l for l in trace() if l[0] in ("button", "off") and l[1] == label), None); return [int(float(v)) for v in l[2:4]] if l else None
+    def small(): files = sorted(os.listdir(PICS)); return [f for f in files if "cropped" in f]
+    def out(name): return Image.open(PICS + "/" + name).convert("RGB")
+    def like(got, want, off=3): return got.size == want.size and max(abs(a - b) for a, b in zip(got.resize((9, 9)).tobytes(), want.resize((9, 9)).tobytes())) <= off
+    menu_of("a.png"); ok("the menu says that Crop makes a copy", shows("row|Crop|saves a copy") or "saves a copy" in next(l for l in trace() if l[1].startswith("row|Crop"))[1]); press("Back", 0.7); press("Back", 0.7); wait(lambda: photos(), 4)
+    ok("Crop opens with its title and the name of the file", page("a.png") and shows("head Crop", "message a.png")); fk.picture("crop"); day = ks.look()
+    places = [button(n) for n in ("Cancel", "Free", "Screen", "Square", "Save copy")]; ok("the bar at the bottom fits, in this order: %s" % places, all(places) and [x for x, _ in places] == sorted(x for x, _ in places) and places[0][0] > 40 and places[-1][0] < 1032 and min(b[0] - a[0] for a, b in zip(places, places[1:])) > 100)
+    ok("Save copy is grey while the frame is all of it", shows("off\tSave copy")); x, y = button("Save copy"); ks.tap(x, y + BAR); time.sleep(0.7); ok("a tap on it does nothing", shows("free\tcrop 1") and not small())
+    drag((0, 0), (200, 100)); ok("then it can be tapped", shows("button\tSave copy")); drag((900, 600), (700, 500)); fk.picture("crop-frame"); im_ = ks.look(); v = im_.getpixel(on(50, 50)); w = day.getpixel(on(50, 50)); ok("outside lies the cover: %d for %d" % (v, w), abs(v - (w * 0.38 + 0x77 * 0.62)) <= 1 and im_.getpixel(on(450, 300)) == day.getpixel(on(450, 300)))
+    press("Save copy", 0.7); ok("saved beside it", wait(lambda: small() == ["a cropped.png"] and shows("message Saved as a cropped.png", "head Gallery"), 8)); got = out("a cropped.png"); ok("only what was inside: %s" % (got.size,), abs(got.width - 500) < 5 and abs(got.height - 400) < 5 and abs(got.getpixel((0, 0))[0] - 200 * 255 // 900) < 3 and abs(got.getpixel((0, 0))[1] - 100 * 255 // 600) < 3)
+    ok("with the time of the first", abs(os.path.getmtime(PICS + "/a cropped.png") - (NOW - 7200)) <= 2)
+    page("a.png"); press("Square", 0.3); ok("Square", wait(lambda: shows("button\tSave copy"), 3)); time.sleep(0.2); fk.picture("crop-square"); drag((450, 300), (900, 300)); press("Save copy", 0.7); wait(lambda: len(small()) == 2, 8); ok("a name that is taken gets a number: %s" % small(), len(small()) == 2); got = out(next(f for f in small() if f != "a cropped.png")); ok("a square at the right edge", got.size == (600, 600) and got.tobytes() == im.crop((300, 0, 900, 600)).tobytes()); wait(lambda: shows("head Gallery"), 5)
+    page("a.png"); press("Screen", 0.3); wait(lambda: shows("button\tSave copy"), 3); press("Save copy", 0.7); wait(lambda: len(small()) == 3, 8); got = out(max((PICS + "/" + f for f in small()), key=os.path.getctime).split("/")[-1]); ok("Screen has the shape of the screen: %s" % (got.size,), got.height == 600 and abs(got.width - 600 * 1072 / 1448) < 1); wait(lambda: shows("head Gallery"), 5)
+    page("a.png"); drag((900, 600), (10, 10)); l = ks.look(); fk.picture("crop-smallest"); press("Save copy", 0.7); wait(lambda: len(small()) == 4, 8); got = out(max((PICS + "/" + f for f in small()), key=os.path.getctime).split("/")[-1]); ok("the smallest frame: %s" % (got.size,), got.size == (126, 126) and got.tobytes() == im.crop((0, 0, 126, 126)).tobytes()); wait(lambda: shows("head Gallery"), 5)
+    # a photo with an orientation of its own
+    page("camera.jpg"); drag((0, 0), (600, 0)); press("Save copy", 0.7); ok("a JPEG stays a JPEG", wait(lambda: "camera cropped.jpg" in small(), 8)); raw = Image.open(PICS + "/camera cropped.jpg"); ok("the frame counts as the photo is shown: %s" % (raw.size,), raw.format == "JPEG" and raw.getexif().get(0x0112, 1) == 1 and abs(raw.width - 300) < 4 and raw.height == 600 and like(raw.convert("RGB"), im.crop((900 - raw.width, 0, 900, 600)), 6)); wait(lambda: shows("head Gallery"), 5)
+    # what goes wrong
+    page("a.png"); drag((0, 0), (200, 100)); im.resize((500, 300)).save(PICS + "/a.png"); n = len(small()); press("Save copy", 0.7); ok("a picture that has changed meanwhile: it says so and saves nothing", wait(lambda: shows("has changed meanwhile"), 5) and len(small()) == n and not [f for f in os.listdir(TMP + "/inktop-app-gallery") if f.startswith("crop") and not f.endswith(".lua")]); press("Back", 0.7); write(PICS + "/a.png", first["a.png"]); wait(lambda: photos(), 4)
+    press("Close", 0.8); p.wait(4); p = tf.start("gallery"); wait(lambda: len(photos()) >= 2, 5)
+    page("a.png"); drag((0, 0), (200, 100)); stub("cp", 'case "$*" in *cropped*) exit 1 ;; esac; exec /bin/cp "$@"'); press("Save copy", 0.7); ok("a full drive: it says so, and leaves nothing", wait(lambda: shows("could not be saved. Is the drive full?"), 6) and len(small()) == n and len(os.listdir(PICS)) == n + 4); os.remove(T + "/bin/cp"); press("Back", 0.7); wait(lambda: photos(), 4)
+    page("a.png"); drag((0, 0), (200, 100)); press("Cancel", 0.7); ok("Cancel saves nothing", wait(lambda: shows("row|Crop"), 3) and len(small()) == n); press("Back", 0.7); wait(lambda: shows("button\tMenu"), 3); press("Back", 0.7); wait(lambda: photos(), 4)
+    def one(name): go_to(name); touch(name); wait(lambda: shows("button\tMenu"), 4); press("Menu", 0.8); press("row|Crop", 0.8)
+    one("large.png"); ok("a huge one says so at once", wait(lambda: shows("too large to crop"), 3)); press("Back", 0.7); press("Back", 0.7); wait(lambda: shows("button\tMenu"), 3); press("Back", 0.7); wait(lambda: photos(), 4)
+    one("broken.jpg"); ok("a broken one says so", wait(lambda: shows("cannot be shown"), 4)); press("Back" if shows("button\tBack") else "Cancel", 0.7); press("Back", 0.7); wait(lambda: shows("button\tMenu"), 3); press("Back", 0.7); wait(lambda: photos(), 4)
+    page("a.png"); day = ks.look().crop((X0, Y0, X0 + 976, Y0 + 650)); write(T + "/prop.epdcMode", "Y8INV\n"); tf.event("winmgr", "nightModeStateChanged 1"); time.sleep(1.4); fk.picture("crop-dark"); ok("dark mode: the picture and the frame look as in light", ks.look().crop((X0, Y0, X0 + 976, Y0 + 650)).tobytes() == day.tobytes()); write(T + "/prop.epdcMode", "Y8\n"); tf.event("winmgr", "nightModeStateChanged 0"); time.sleep(1)
+    press("Cancel", 0.7); ok("the pictures themselves are as they were", all(open(PICS + "/" + f, "rb").read() == b for f, b in first.items())); press("Back", 0.7); wait(lambda: shows("button\tMenu"), 3); press("Back", 0.7); wait(lambda: photos(), 4); press("Close", 0.8); p.wait(4)
+
+
 def part_message():                             # what was done stands below the title, and goes by itself
     n = 0
     for name in "abcdef": photo(PICS + "/" + name + ".png", NOW, colour=20 * (n := n + 1))
@@ -317,6 +357,52 @@ def part_switch():                              # Date | Folder
     os.remove(US + "/screenshot_1.png"); p = tf.start("gallery"); ok("without pictures there is no switch", wait(lambda: shows("There are no pictures yet"), 5) and not shows("show Date")); press("Close", 0.8); p.wait(4)
 
 
-parts = {"switch": part_switch, "rotate": part_rotate, "message": part_message, "show": part_show, "work": part_work, "folders": part_folders, "many": part_many, "find": part_find, "answers": part_answers}
+PAGES = """package.path = "%s/gallery/?.lua"
+local make = require("pages")
+local o = { top = 137, bottom = 1233, buttons = 88, side = 304, high = 304, heading = 52, line = 16, gap = 24, left = 56, across = 3 }
+local mixes, wrong = 0, {}
+local function try(sizes)
+    mixes = mixes + 1
+    local order = {}
+    for g, n in ipairs(sizes) do for i = 1, n do order[#order + 1] = { group = g, heading = g } end end
+    local pages, n, good = make(order, o), 0, true
+    for p, page in ipairs(pages) do
+        local rows, under = {}, nil
+        for _, i in ipairs(page) do
+            if i.heading then under = i.heading
+            else
+                n = n + 1
+                good = good and i.photo == order[n] and i.photo.heading == under and i.y + pages.high <= o.bottom - o.buttons and (page[2] ~= i or page.first == n)
+                if rows[#rows] ~= i.y then rows[#rows + 1] = i.y end
+            end
+        end
+        good = good and (#rows == 3 or p == #pages and #rows > 0) and page[1].heading ~= nil
+    end
+    if not good or n ~= #order or pages.high ~= 273 then wrong[#wrong + 1] = table.concat(sizes, " ") end
+end
+local function all(sizes) if sizes[1] then try(sizes) end; if #sizes < 4 then for n = 1, 7 do sizes[#sizes + 1] = n; all(sizes); sizes[#sizes] = nil end end end
+all({}); try({ 400 })
+print(mixes, #wrong, wrong[1] or "")
+"""
+
+
+def part_rows():                                # three rows on every page but the last
+    write(T + "/pages.lua", PAGES % IK); r = subprocess.run([LUA, T + "/pages.lua"], capture_output=True, text=True); got = r.stdout.split("\t")
+    ok("all mixes of 1 to 7 pictures in up to 4 groups: three rows, nothing too low, each once and in order: %s %s" % (got, r.stderr), got[:2] == ["2801", "0"])
+    names = []
+    for day_, count in ((0, 3), (1, 1), (2, 6)):
+        for n in range(count): names.append("%d%d.png" % (day_, n)); photo(PICS + "/" + names[-1], NOW - 86400 * day_ - n, colour=20 + 20 * len(names))
+    p = tf.start("gallery"); wait(lambda: len(photos()) >= 7, 5); ready = lambda: wait(lambda: all(tile(n)[2] == "ready" for n in photos()), 6); ready(); time.sleep(0.4); fk.picture("gallery-rows")
+    rows = lambda: sorted({float(l[3]) for l in trace() if l[1].startswith("photo|")})
+    ok("3, 1 and 6: three rows on the first page, the rest on the next", photos() == names[:7] and len(rows()) == 3 and len(days()) == 3 and shows("Page 1 of 2"))
+    button = float(next(l for l in trace() if l[1] == "Next")[3]) - 38; ok("above the page buttons", rows()[-1] + 136.5 <= button)
+    im = ks.look(); x, y = [int(float(v)) for v in next(l for l in trace() if "/00.png" in l[1])[2:4]]; ok("each fills its frame, and nothing is left from before the window got shorter", all(im.getpixel((x, y + BAR + d)) == 40 for d in (-130, 0, 130)))
+    press("Next", 0.7); time.sleep(0.4); ok("the last three on the second", photos() == names[7:]); press("Previous", 0.7); time.sleep(0.4)
+    menu_of("10.png"); press("row|Delete", 0.7); wait(lambda: shows("no recycle"), 3); press("Delete", 0.7); wait(lambda: shows("message Deleted"), 5); ready(); time.sleep(0.3); fk.picture("gallery-rows-2")
+    ok("without the single one all nine are on one page, in three rows", photos() == names[:3] + names[4:] and len(rows()) == 3 and not shows("Page 1"))
+    press("show Folder", 0.7); wait(lambda: shows("show Folder on"), 3); ready(); ok("in Folder they are as high", len(photos()) == 9 and abs((rows()[1] - rows()[0]) - 289) < 1); press("Close", 0.8); p.wait(4)
+
+
+parts = {"rows": part_rows, "switch": part_switch, "rotate": part_rotate, "crop": part_crop, "message": part_message, "show": part_show, "work": part_work, "folders": part_folders, "many": part_many, "find": part_find, "answers": part_answers}
 if __name__ == "__main__":
     run_parts(parts)

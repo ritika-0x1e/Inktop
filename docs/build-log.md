@@ -5,6 +5,9 @@ Written by Claude Code. Newest first. Say what was tested on the Kindle and what
 ## For the docs
 Corrections for the planning chat to make in the other docs. Remove a line once it is done.
 
+- **Lock Test, 2027-01-02.** Built, on the laptop only.
+  - daily-kindle.md: besides the fonts, four pictures of the design are copied to `inktop/state/lock-test/`, and Remove deletes them too. They come from `tests/kindle/lock-test/`, which the row in plan.md does not name. "Lock from the home" is a part of its own.
+  - daily-kindle.md: way B switches Amazon's lock screen off for each part, not for the whole test.
 - **Draw, and Date | Folder in the Gallery, 2026-12-28.** Built, on the laptop only. What the other docs do not say yet:
   - plan.md, README.md: Draw is built on the laptop. files.md: "To build: Date or Folder" is built. fixes.md: the open points for the Draw build are done.
   - draw.md: the page Open has Previous and Next when there are more drawings than fit. Questions (Delete, paper in the picture, leaving when nothing can be saved) stand in a box in the look of the others; the design has none.
@@ -87,6 +90,38 @@ Corrections for the planning chat to make in the other docs. Remove a line once 
 - device.md: the network driver is started by `volumd` with `modprobe g_ether`. The firewall already lets everything in over `usb0`.
 
 ## 2027-01-02
+### Lock Test, before the Kindle side of Daily
+On the laptop only. **Not copied to the Kindle and not tried there.** Amazon's lock screen, `eips`, `powerd` and sleep were stand-ins, so nothing is known yet about the real lock screen.
+
+- **Built:** `tests/kindle/Lock Test.sh`, one page with 9 parts, way B, Remove and Close. The next part is filled black, and a line says what to do. After a part it asks short questions; the answers go into the log. The next start knows what is done.
+- **Pictures:** screens 01 and 21 of the design, made by `tests/kindle/lock-test/make-pictures.py` and reduced to 16 greys. The dark clock is screen 22, because 21 exists only on a light picture. The test itself writes only the number and time where "Last synced" stands, and the clock's time.
+- **On the Kindle it needs** `documents/Lock Test.sh`, and in `inktop/state/lock-test/` the three `.ttf` of `apps/daily/kindle/fonts/` and the four `.png` of `tests/kindle/lock-test/`.
+- **Way A** paints with Amazon's `eips -f -g`, 0, 1, 3 and 10 s after the lock event, each picture with its number. In dark mode the picture is handed over turned round.
+- **Way B** opens only after the answers to Lock say that way A failed, and after a tap on "Run". Amazon's lock screen is off only from the start of a part until its end, not for the whole test.
+- **Passcode:** no proven way to read it. The file `/var/local/system/userpasswdenabled` is known from forums only: if it is there, the test does not run. If not, the page asks, and only "No passcode" goes on. The log says whether the file was there.
+- **Crash or hang:** the test's own script switches Amazon's lock screen on again, and if that is gone too, the watcher does. A hang is ended after 20 turns of 3 s without a sign of life, counted only while awake. If all three are killed, the next start does it first. Without way B nothing of Amazon's is touched.
+- **Found while testing:** making a picture took 0.7 s on the laptop, which could have looked like a hang on the Kindle. Cairo and zlib do it now, in about 12 ms. The log notes the times on the Kindle.
+- **Tests:** `tests/test-lock.py` 200 checks, `tests/test-install.sh` 91, all passed. Not covered: real sleep, and running out of battery.
+
+**Commit message:** `Lock Test: can our own picture stay on the lock screen; fonts for Daily on the Kindle`
+
+### Fix round 5: Draw's sheet, Gallery rows, Crop, Remote waits for the Wi-Fi
+On the laptop only. **Not tried on the Kindle.** Home and Draw are version 0.4; update the home first, Draw asks for it.
+
+- **Draw, the sheet:** a new drawing is as wide as the window and as high as the window without Draw's bar. An empty one follows the window, the first stroke fixes its size, and the file keeps it. Older drawings, 1072 x 1448, open as they were;
+  Move reaches their top, also in Full canvas. Full canvas hides only the bar: the sheet stays, with plain grey where the bar was.
+- **Gallery:** 3 rows on every page but the last, in Date and in Folder. The height of a small picture is calculated once for all pages and is part of its key, so the first look makes new small pictures.
+- **Crop,** in Draw (More) and in the Gallery (below Rotate). Shared: `lib/frame.lua`, the frame, and `lib/cut.lua`, the cutting. In Draw it is a step of its own in the file and takes nothing away. The Gallery always makes a copy beside the original.
+- **Remote** waits up to 3 minutes for a lost Wi-Fi and goes on only on the same network. Its page says so.
+- **The two Undo checks of Box and Oval were right: the fault was in Draw.** While a shape is dragged, its outline is drawn and taken away again. `sheet.lua` marked too few squares along a line, so now and then pixels stayed in the drawing,
+  and Undo did not know them. Of 300 random drags 214 left some; now none do. The guess below, that the test looks too early, was wrong.
+  The checks that read a trace too early in the same test now wait.
+- **Tests,** one file at a time. All passed: Draw 388 checks, with the part `shapes` 12 times out of 12; Gallery 232; Crop 35, with all 8 camera orientations, broken and too large pictures; Remote 221 in 22 parts, its page 67 and 14; home 505, Files 176,
+  Browser 104, dark mode 291, Home button 370, Dashboard 63, window 8, places 219, Commands 23, Draw Test 56, pages 46. Old drawings, a full drive and a crash are in Draw's part `cropold`.
+- **Only the Kindle can show:** whether the frame follows a finger well, how long Crop takes on a large photo, whether the sheet really fits below Amazon's status bar, and whether Wi-Fi comes back with the same address after a real loss.
+
+**Commit message:** `Draw: sheet as large as the window; Crop in Draw and Gallery; 3 rows in the Gallery; Remote waits for the Wi-Fi; version 0.4`
+
 ### Draw: Undo is quick again after large areas
 On the laptop only. **Not tried on the Kindle.** The lighter marker on dark areas is as it was.
 

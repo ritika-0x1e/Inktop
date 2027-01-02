@@ -2,7 +2,7 @@
 local ffi = require("ffi")
 local kindle, fs, places, folders = require("kindle"), require("fs"), require("places"), require("gallery-folders")
 local engine, doc, look, new_thumbs = require("engine"), require("doc"), require("look"), require("thumbs")
-return function(ui, boxes, o)               -- o: change() draws the page anew; size: of the sheet
+return function(ui, boxes, o)               -- o: change() draws the page anew
     local px, pages = ui.px, {}
     local COLUMNS, WIDE, HIGH, GAP, TOP, STEP = 3, 325.33, 438, 24, 202, 508
     local small = new_thumbs.new({ ui = ui, name = "photo", most = 24, change = function() o.change() end })
@@ -16,8 +16,10 @@ return function(ui, boxes, o)               -- o: change() draws the page anew; 
     -- Small pictures of the drawings: beside each drawing, made when it is left. One that is missing or older is made while the page shows
     local function small_name(id) return id .. ".small" end
     local function small_path(id) return places.DRAWINGS .. "/" .. small_name(id) end
-    function pages.keep_small(d, flat)
+    function pages.keep_small(d, flat)      -- as large as fits, in its own shape
         local w, h = inner()
+        local k = math.min(w / flat.w, h / flat.h)
+        w, h = math.max(1, math.min(w, math.floor(flat.w * k + 0.5))), math.max(1, math.min(h, math.floor(flat.h * k + 0.5)))
         local l = engine.shrink(flat, w, h)
         local lines = {}
         for y = 0, h - 1 do lines[y + 1] = ffi.string(l.data + y * l.stride, w) end
@@ -28,7 +30,7 @@ return function(ui, boxes, o)               -- o: change() draws the page anew; 
         if not f or f.time < d.time - 2 then return false end
         local w, h = ui.picture_size(small_path(d.id))
         local a, b = inner()
-        return w == a and h == b
+        return w == a and h <= b or h == b and (w or a) < a
     end
 
     local function grid(w, width, height, title, list, buttons, at, turn)        -- list: { key, label, paint(p, x, y, w, h), on, fn, hold }. Returns the pages there are
@@ -81,11 +83,11 @@ return function(ui, boxes, o)               -- o: change() draws the page anew; 
                     ui.after(30, function()
                         working = false
                         if o.now() ~= page or kindle.drive_taken() then return end
-                        local d = doc.open(i.id, o.size)
+                        local d = doc.open(i.id)
                         if d then
-                            local l = engine.layer(o.size.w, o.size.h)
-                            for _, op in ipairs(d.ops) do engine.draw(op, l, o.size) end
-                            pages.keep_small(d, l)
+                            local l = engine.layer(d.size.w, d.size.h)
+                            for _, op in ipairs(d.ops) do engine.draw(op, l, d.size) end
+                            pages.keep_small(d, engine.part(l, d.crop))
                         end
                         o.change()
                     end)
@@ -102,7 +104,12 @@ return function(ui, boxes, o)               -- o: change() draws the page anew; 
                 local good = fresh(d)
                 tiles[n] = { id = d.id, d = d, key = "drawing " .. d.id .. (good and "" or " waits"), label = when(d.time), on = d.id == page.chosen,
                     fn = function() a.open(d.id) end, hold = function() page.chosen = d.id; o.change() end,
-                    paint = function(p, x, y) if good then p:picture(small_path(d.id), x, y) end end }
+                    paint = function(p, x, y, pw, ph)
+                        if not good then return end
+                        local a, b = ui.picture_size(small_path(d.id))
+                        p:box(x, y, pw, ph, { fill = "around" })
+                        p:picture(small_path(d.id), x + math.floor((pw - (a or pw)) / 2), y + math.floor((ph - (b or ph)) / 2))
+                    end }
             end
             if not there then page.chosen = nil end
             local shown

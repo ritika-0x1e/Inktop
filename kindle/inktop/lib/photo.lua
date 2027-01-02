@@ -25,7 +25,7 @@ function photo.size(data)                   -- width and height, or nil if this 
         if m >= 0xC0 and m <= 0xCF and m ~= 0xC4 and m ~= 0xC8 and m ~= 0xCC then return be(data, at + 3, 2), be(data, at + 1, 2) end
     end)
 end
-function photo.taken(data)                  -- when a camera made it, as os.time gives it, or nil
+local function exif(data)                   -- what a camera wrote: number(offset, n), and entry(folder, tag), where the entry with this number is. Or nil
     if data:sub(1, 3) ~= "\255\216\255" then return nil end
     local start = segments(data, function(m, at) if m == 0xE1 and data:sub(at, at + 5) == "Exif\0\0" then return at + 6 end end)
     if not start then return nil end
@@ -35,12 +35,25 @@ function photo.taken(data)                  -- when a camera made it, as os.time
         if not little then return be(data, start + offset, n) end
         local v = 0; for i = n - 1, 0, -1 do v = v * 256 + (data:byte(start + offset + i) or 0) end; return v
     end
-    local function entry(folder, tag)       -- where the entry with this number is
+    local function entry(folder, tag)
         for i = 0, math.min(number(folder, 2), 200) - 1 do
             local at = folder + 2 + 12 * i
             if number(at, 2) == tag then return at end
         end
     end
+    return number, entry, start
+end
+function photo.upright(data)                -- width and height after the camera's orientation, as the picture is shown; or nil
+    local w, h = photo.size(data)
+    local number, entry = exif(data)
+    local at = w and number and entry(number(4, 4), 0x0112)
+    local turn = at and number(at + 2, 2) == 3 and number(at + 8, 2) or 1
+    if turn >= 5 and turn <= 8 then w, h = h, w end
+    return w, h
+end
+function photo.taken(data)                  -- when a camera made it, as os.time gives it, or nil
+    local number, entry, start = exif(data)
+    if not number then return nil end
     local function date(at)
         if not at or number(at + 2, 2) ~= 2 or number(at + 4, 4) < 19 then return nil end
         local y, mo, d, h, mi, s = data:sub(start + number(at + 8, 4)):match("^(%d%d%d%d):(%d%d):(%d%d) (%d%d):(%d%d):(%d%d)")

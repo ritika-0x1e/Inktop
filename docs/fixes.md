@@ -330,6 +330,16 @@ Small things from 2026-12-28, to be done together with [Draw](draw.md).
 - **Uninstall misses the test page:** add "Draw Test" to the list in `old_items` in `laptop/parts.sh`.
 - **The touch screen's name is known now:** it is `goodix-ts`, event2, read on the Kindle. The value in `device.conf` is right; its comment still says "Not seen on the Kindle yet".
 
+## Round 5, Draw, Gallery and Remote, 2027-01-02
+Built on the laptop, not yet on the Kindle.
+- **Draw left a white strip:** the top 189 pixels of a sheet lay under the bars and were empty in the saved picture. A new drawing now has the size of the page below Draw's bar, see [Draw](draw.md#the-page).
+- **Full canvas** no longer tries to hide the status bar.
+- **Gallery:** with two or more headings the third row moved to the next page. Every page but the last now has three rows, see [Files](files.md#gallery).
+- **Crop**, new in Draw and in the Gallery.
+- **Dragging a shape could leave a few dark pixels in the drawing,** and Undo did not take them away. The thin outline was erased in squares of 48 pixels, and a square of which a line only cut off a corner was missed. Now every square that it touches counts. This was also why the Undo checks of Box and Oval failed now and then.
+- **Remote turned off as soon as the Wi-Fi was lost.** It now waits up to 3 minutes, see [Remote](connect.md#on-the-kindle).
+- **To test on the Kindle:** how the frame follows the finger and how the glass looks while it is dragged; Save without the strip; three rows; Wi-Fi off and on again in the Kindle's own settings with Remote on.
+
 ## Later rounds
 New faults are added here by the planning chat.
 - **A Home button on Amazon's own pages:** a small window of ours above the status bar could be tried with a test page on the Kindle. Untested. kTerm and the readers hide the status bar, so it would not help there.

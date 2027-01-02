@@ -9,6 +9,7 @@
 --   tool    "pen", "marker", "shade", "spot" or "fill"          style   see STYLES          v   the grey, 0 to 255          opacity 0 to 100
 --   w       width on the sheet          density 1 to 3, spread 0 to 100, for shade          mirror  1, 2, 4, 6 or 12
 --   pts, n  its places on the sheet in 1/16 pixel, x and y in turn. BREAK in place of x: the finger was away from the sheet
+--   clip    { x0, y0, x1, y1 } on the sheet: nothing of it lies outside, because it was drawn while the sheet was cropped. Or nil
 --   shape   { kind, x0, y0, x1, y1, filled, even } in place of pts          area, seed   for fill, see fill.lua
 local ffi, bit = require("ffi"), require("bit")
 local floor, sqrt, min, max, abs = math.floor, math.sqrt, math.min, math.max, math.abs
@@ -848,9 +849,19 @@ function engine.box_in(layer, b)            -- the same part, in a layer
     local z = layer.z
     return common(engine.whole(layer), { floor(b[1] * z - layer.ox) - 1, floor(b[2] * z - layer.oy) - 1, math.ceil(b[3] * z - layer.ox) + 1, math.ceil(b[4] * z - layer.oy) + 1 })
 end
+local function cropped(op, layer, clip)     -- what is left of this box in a layer for an op that has a clip of its own
+    local c, z = op.clip, layer.z
+    if not c then return clip end
+    return common(clip, { c[1] * z - layer.ox, c[2] * z - layer.oy, c[3] * z - layer.ox, c[4] * z - layer.oy })
+end
+function engine.part(l, c)                  -- this part of a layer as a layer of its own, in the same memory. c: { x, y, w, h }, or nil for all of it
+    if not c then return l end
+    return { w = c.w, h = c.h, stride = l.stride, z = 1, ox = 0, oy = 0, data = l.data + c.y * l.stride + c.x, whole = l }          -- whole: so that the memory stays
+end
 -- Draws an op into a layer, only inside clip. size: of the sheet. Returns what changed
 engine.draw = fast(function(op, layer, size, clip)
     clip = common(engine.box_in(layer, engine.bounds(op, size)), clip or engine.whole(layer))
+    clip = cropped(op, layer, clip)
     if not clip then return nil end
     if op.tool == "fill" then return require("fill").draw(op, layer, clip) end
     local box
@@ -874,8 +885,9 @@ end)
 -- live.add(x, y), live.away() and live.lift() return a list of the boxes that changed, one for each copy. lift also returns the box around all of it
 function engine.live(op, layer, before, size)
     local live, copies, all = {}, {}, nil
+    local clip = cropped(op, layer, engine.whole(layer)) or { 0, 0, 0, 0 }
     for n, map in ipairs(engine.mirrors(op.mirror or 1)) do
-        copies[n] = { pen = new_pen(op, layer, engine.whole(layer), map, true), at = place(layer, map, size.w / 2, size.h / 2) }
+        copies[n] = { pen = new_pen(op, layer, clip, map, true), at = place(layer, map, size.w / 2, size.h / 2) }
     end
     local function show()
         local out = {}
@@ -907,6 +919,7 @@ end
 function engine.hit(op, size, x, y, near)
     local b = engine.bounds(op, size)
     if x < b[1] - near or y < b[2] - near or x > b[3] + near or y > b[4] + near then return false end
+    if op.clip and (x < op.clip[1] or y < op.clip[2] or x >= op.clip[3] or y >= op.clip[4]) then return false end
     if op.tool == "fill" then return require("fill").has(op.area, floor(x), floor(y)) end
     local r2, cx, cy = (op.w / 2 + near) ^ 2, size.w / 2, size.h / 2
     for _, m in ipairs(engine.mirrors(op.mirror or 1)) do

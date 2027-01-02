@@ -16,8 +16,6 @@ void gtk_window_set_decorated(void *, int);
 void gtk_window_set_default_size(void *, int, int);
 void gtk_window_set_resizable(void *, int);
 void gtk_window_maximize(void *);
-void gtk_window_fullscreen(void *);
-void gtk_window_unfullscreen(void *);
 unsigned int gtk_get_current_event_time(void);
 int gtk_get_current_event_state(int *);
 void gtk_window_set_type_hint(void *, int);
@@ -392,6 +390,9 @@ local function draw_button(cr, b)
         if filled then rounded(cr, b.x + px(6), b.y + px(16), b.w - px(12), b.h - px(32), px(style.corner)); ink(cr, "main"); cairo.cairo_fill(cr) end
         ink(cr, b.off and "faint" or filled and "main_text" or "text")
         return with_layout(cr, b, function(layout, w, h)
+            if b.one == "on" then           -- the chosen one of a few: with a line below it
+                cairo.cairo_new_path(cr); cairo.cairo_rectangle(cr, b.x + math.floor((b.w - w) / 2), b.y + math.floor((b.h + h) / 2) + px(2), w, px(4)); cairo.cairo_fill(cr)
+            end
             cairo.cairo_move_to(cr, b.x + math.floor((b.w - w) / 2), b.y + math.floor((b.h - h) / 2))
             pangocairo.pango_cairo_show_layout(cr, layout)
         end)
@@ -652,6 +653,7 @@ function window:picture(width, height, keep, draw) add(self.items, { picture = d
 -- A page that uses these sets window.compose(window, width, height), which adds all parts and runs again when the size changes.
 function window:put(item) item.free = true; add(self.items, item) end
 function window:button(label, fn) add(self.buttons, { label = label, size = style.text, fn = fn }) end       -- in the bottom bar, from the left
+function window:one_of(label, fn, chosen) add(self.buttons, { label = label, size = style.text, fn = fn, one = chosen and "on" or "off" }) end     -- one of a few to choose from: only the chosen one is bold, with a line below
 function window:off(label) add(self.buttons, { label = label, size = style.text, off = true, fn = function() end }) end          -- there, but grey: it does nothing now
 function window:main(label, fn) add(self.buttons, { label = label, size = style.text, fn = fn, main = true }) end    -- the same, filled
 
@@ -712,7 +714,7 @@ function window:place(width, height, composed)        -- where everything goes, 
     end
     self.content_end = y - gap
     for _, b in ipairs(self.buttons) do
-        if self.flat then b.flat, b.bold, b.size = true, true, style.foot_text end
+        if self.flat then b.flat, b.bold, b.size = true, b.one ~= "off", style.foot_text end
         with_layout(ruler, b, function(_, w) b.text_w = w end)
     end
     if self.flat then self:place_footer(width, height); return hook("placed", self) end
@@ -747,7 +749,7 @@ local function looks(self)                  -- what is on the page and where, as
     for _, group in ipairs({ self.items, self.buttons }) do
         for _, i in ipairs(group) do
             if i.y then
-                local key = table.concat({ i.x, i.y, i.w, i.h, i.size or "", tostring(i.mono), tostring(i.bold), tostring(i.main), tostring(i.off),
+                local key = table.concat({ i.x, i.y, i.w, i.h, i.size or "", tostring(i.mono), tostring(i.bold), tostring(i.main), tostring(i.off), i.one or "",
                     i.value or "", i.key or i.label or tostring(i) }, "|")
                 list[key] = i
             end
@@ -785,7 +787,7 @@ function window:change(build, whole)
                     for k, v in pairs(b) do o[k] = v end
                     group[n] = o; same = same + 1; break
                 elseif o.fn == b.fn and o.main == b.main and (o.value == nil) == (b.value == nil) and not (b.free or o.free) then
-                    o.label, o.value = b.label, b.value; group[n] = o; same = same + 1; break
+                    o.label, o.value, o.one = b.label, b.value, b.one; group[n] = o; same = same + 1; break
                 end
             end
         end
@@ -925,13 +927,6 @@ function window:drop(item)                  -- takes a part off the page, and dr
     for n, i in ipairs(self.items) do if i == item then table.remove(self.items, n); hook("placed", self); return self:redraw(i.x, i.y, i.w, i.h) end end
 end
 function window:out() out_now() end
--- Another title while the page is open. full: the whole screen, without Amazon's status bar. If the window manager does not follow, the page keeps its size
-function window:rename(name, full)
-    self.name = name
-    if not self.widget then return end
-    gtk.gtk_window_set_title(self.widget, name)
-    if full then gtk.gtk_window_fullscreen(self.widget) else gtk.gtk_window_unfullscreen(self.widget) end
-end
 function ui.finger()                        -- about the event that is handled now: its time in milliseconds, and whether a second finger is down
     local state = ffi.new("int[1]")
     gtk.gtk_get_current_event_state(state)

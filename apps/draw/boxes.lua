@@ -14,18 +14,19 @@ return function(ui, icon)                   -- icon(name): a drawing from inktop
     local part = b.part
     local function word(p, label, x, y, w, h, o) o = o or {}
         p:text({ label = label, size = o.size or 26, bold = o.bold, role = o.role or "words", align = o.align or "center", x = x, y = y, w = w, h = h, cut = o.cut }) end
-    function b.button(w, x, y, wide, high, key, fn, o)          -- o: label, icon or draw; on: selected; off: nothing to do now
+    function b.button(w, x, y, wide, high, key, fn, o)          -- o: label, icon or draw; on: selected; main: filled; off: nothing to do now
         o = o or {}
         part(w, x, y, wide, high, { key = key .. (o.on and " on" or "") .. (o.off and " off" or ""), fn = not o.off and fn or nil, slip = o.slip or 6, hold = o.hold, paint = function(p, X, Y, W, H)
-            p:box(X, Y, W, H, { fill = o.on and "on" or "button", corner = px(o.corner or 20) })
+            p:box(X, Y, W, H, { fill = o.main and "words" or o.on and "on" or "button", corner = px(o.corner or 20) })
             if o.draw then o.draw(p, X, Y)
             elseif o.icon then local s = px(o.size or 38); p:icon(icon(o.icon), X + (W - s) / 2, Y + (H - s) / 2, s)
-            else word(p, o.label or key, X, Y, W, H, { size = o.size, bold = o.on, role = o.off and "quiet" }) end
+            else word(p, o.label or key, X, Y, W, H, { size = o.size, bold = o.on or o.main, role = o.off and "quiet" or o.main and "box" }) end
         end })
     end
     local function name(w, y, high, label) part(w, L, y, ROW - L - 6, high, { key = "name " .. label, paint = function(p, X, Y, W, H) word(p, label, X, Y - px(1), W, H, { size = 25, role = "quiet", align = "left" }) end }) end
-    function b.choice(w, y, label, list, now, fn)               -- a row to choose one of a few. list: { value, word }
-        name(w, y, 70, label)
+    function b.choice(w, y, label, list, now, fn, bare)         -- a row to choose one of a few. list: { value, word }. bare: without the name, { where it begins, where it ends }
+        if not bare then name(w, y, 70, label) end
+        local ROW, R = bare and bare[1] or ROW, bare and bare[2] or R
         part(w, ROW, y, R - ROW, 70, { key = "row " .. label .. " " .. #list, paint = function(p, X, Y, W, H) p:box(X, Y, W, H, { fill = "button", corner = px(20) }) end })
         local wide = (R - ROW - 12) / #list
         for n, c in ipairs(list) do

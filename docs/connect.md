@@ -21,6 +21,8 @@ The icon is called **Remote**; the scripts keep the names `connect.sh`.
 - Keys only, no passwords. It listens only on the address of the connection in use. Over Wi-Fi the firewall opens for that
   interface and Remote's ports only, and the rules are removed when Remote turns off.
 - If the address changes, Remote turns off and says so.
+- **If the Wi-Fi is lost, Remote waits up to 3 minutes** and goes on when the same network comes back: the same name and the same address. Its page says "Remote is waiting", for which network and until when. Nobody gets in meanwhile, and not before the network is known to be the same. An open terminal can end in a longer gap; connect again then.
+  Another network, or no return in 3 minutes: it turns off. Locking, Turn off, the cable, the 30 minutes and the time limit end it while it waits too. A network whose name was never known is not waited for.
 - The Kindle does not fall asleep by itself while Remote is on: about once a minute its idle timer is started anew. The power button locks it as always, and locking turns Remote off with "The Kindle was locked." See the [hotfix](fixes.md#hotfix-the-power-button-does-not-lock-while-remote-is-on).
   Only if the timer cannot be written does Remote use `preventScreenSaver`, which blocks the button, and its page says so. However Remote ends, `preventScreenSaver` is 0 afterwards.
 - It turns off after 30 minutes in a row with nobody connected. The count starts at the last real login or when the last session ends.
@@ -80,7 +82,7 @@ Known limit: a program started over SSH that detaches itself completely can outl
 Asked for by the owner on 2026-12-27: Remote is on for 2 hours at most, then it has to be turned on by hand again. Details by the planning chat.
 
 **Today**, read in the code: there is no such limit. The 30 minutes count only while nobody is connected, so one open session keeps Remote on for as long as it lasts. It
-also ends when Wi-Fi or the address is lost, a computer takes the drive, or the SSH server stops. A restart leaves it off. If the monitor itself dies, nothing closes the
+also ends when the Wi-Fi is lost for more than 3 minutes or comes back as another network, a computer takes the drive, or the SSH server stops. A restart leaves it off. If the monitor itself dies, nothing closes the
 SSH server or the firewall: that must change too.
 
 - **The end is fixed when Remote is turned on.** Logins, open sessions, "Always allow" or tapping Turn on while it is on do not move it. Off and on again starts new 2 hours.

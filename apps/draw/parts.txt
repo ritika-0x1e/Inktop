@@ -7,6 +7,7 @@ inktop/draw/doc.lua
 inktop/draw/look.lua
 inktop/draw/boxes.lua
 inktop/draw/open-page.lua
+inktop/draw/crop-page.lua
 inktop/draw/to-png.lua
 inktop/apps/draw.app
 inktop/lib/fs.lua

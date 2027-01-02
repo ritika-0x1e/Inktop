@@ -20,6 +20,7 @@ FROM="$(cd "$(dirname "$0")" && pwd -P)"
 ROOT="${INKTOP_ROOT:-}"                          # tests put stand-ins for system files here
 IDLE_SECONDS="${INKTOP_IDLE_SECONDS:-1800}"
 POLL_SECONDS="${INKTOP_POLL_SECONDS:-3}"
+WIFI_WAIT_SECONDS="${INKTOP_WIFI_WAIT_SECONDS:-180}"        # so long it waits for a Wi-Fi that was lost
 AWAKE_SECONDS="${INKTOP_AWAKE_SECONDS:-60}"         # how often the Kindle's idle timer starts anew
 MOST_MINUTES=120                                 # the longest that Remote stays on. remote_minutes in settings.conf can make it shorter
 CHECK_SECONDS="${INKTOP_CHECK_SECONDS:-15}"         # how often each session is checked; a laptop that left is dropped after a few
@@ -76,7 +77,8 @@ limit_reason() {
     case "$m" in 120) m="2 hours" ;; 60) m="1 hour" ;; 1) m="1 minute" ;; *) m="${m:-?} minutes" ;; esac
     echo "Remote was on for $m and turned off."
 }
-may_enter() { ! past_end && { is_active || part_runs watcher; }; }             # asked for every login, so also right after a long sleep
+# While the Wi-Fi is lost, and until it is sure that the same one is back, $RUN/waiting is there and nobody gets in.
+may_enter() { ! past_end && [ ! -e "$RUN/waiting" ] && { is_active || part_runs watcher; }; }             # asked for every login, so also right after a long sleep
 
 link_address() {
     ifconfig "$1" 2>/dev/null | sed -n 's/.*inet \(addr:\)\{0,1\}\([0-9][0-9.]*\).*/\2/p' | head -n 1
@@ -380,6 +382,7 @@ decide() {  # decide <name> <key> <code>: asks the owner, and prints once, alway
 }
 
 login() {  # what the SSH server runs for every session of a laptop, in place of its command
+    [ -e "$RUN/waiting" ] && is_active && { echo "The Kindle had lost its Wi-Fi and looks whether it is the same again. Try again in a few seconds." >&2; exit 1; }
     may_enter || { echo "Remote has turned off. Turn it on again on the Kindle." >&2; exit 1; }
     wanted="$SSH_ORIGINAL_COMMAND"; unset SSH_ORIGINAL_COMMAND
     [ -z "$wanted" ] && exec "${SHELL:-/bin/sh}" -l
@@ -483,7 +486,7 @@ tell_on() {
     [ "$count" = 0 ] && [ "$logins" = "$logins_before" ] || quiet_since="$(uptime_seconds)"
     logins_before="$logins"
     ends=""; [ "$count" = 0 ] && ends="$((quiet_since + IDLE_SECONDS))"        # in seconds since the Kindle started
-    if [ "$link" = "$USB_LINK" ]; then set -- "link=cable"; else set -- "link=wifi" "wifi=$(wifi_name)"; fi
+    if [ "$link" = "$USB_LINK" ]; then set -- "link=cable"; else set -- "link=wifi" "wifi=${network:-$name}" "waiting=$waiting"; fi
     button=""; [ -e "$RUN/button-off" ] && button=off
     tell on "address=$address" "$@" "laptops=$count" "ends=$ends" "minutes=$((IDLE_SECONDS / 60))" "until=$(cat "$RUN/end")" "button=$button"
 }
@@ -492,6 +495,9 @@ monitor() {
     trap '' HUP
     address="$(cat "$RUN/address")"; link="$(cat "$RUN/link")"
     quiet_since="$(uptime_seconds)"; logins_before=""
+    # network: the name of the Wi-Fi it was turned on in. lost: since when it is gone. waiting: until when it is waited for, once the page should say so
+    name=""; network=""; lost=""; waiting=""
+    [ "$link" = "$USB_LINK" ] || { name="$(wifi_name)"; network="$name"; }
     tell_on
     echo $$ > "$RUN/monitor.pid"
     missing=0; locked=""; awake_since="$(uptime_seconds)"
@@ -507,6 +513,15 @@ monitor() {
             set_cable_address; now="$(link_address "$link")"        # volumd may give it another one when the cable is plugged in
         fi
         if [ -n "$now" ]; then missing=0; else missing=$((missing + 1)); fi
+        if [ "$link" != "$USB_LINK" ]; then
+            name="$(wifi_name)"
+            if [ -z "$now" ]; then
+                [ -n "$lost" ] || { touch "$RUN/waiting"; lost="$(uptime_seconds)"; log "the Wi-Fi is gone"; }
+                [ $missing -ge 2 ] && waiting=$((lost + WIFI_WAIT_SECONDS))             # not for a single look
+            elif [ -n "$lost" ] && [ "$now" = "$address" ] && [ -n "$name" ] && [ "$name" = "$network" ]; then
+                lost=""; waiting=""; rm -f "$RUN/waiting"; log "the same Wi-Fi is back"
+            elif [ -z "$lost" ] && [ -z "$network" ]; then network="$name"; fi          # the name can come a moment after the address
+        fi
         forget_unused
         [ -n "$(our_asking)" ] || { log "the part for new laptops had stopped"; start_asking "$address"; }
         tell_on
@@ -517,7 +532,9 @@ monitor() {
         elif drive_mode; then reason="The cable was connected to a computer."
         elif [ -n "$now" ] && [ "$now" != "$address" ]; then reason="The Wi-Fi address changed."; hint="Turn it on again to use the new one."
         elif [ $missing -ge 2 ] && [ "$link" = "$USB_LINK" ]; then reason="The network over the cable stopped."
-        elif [ $missing -ge 2 ]; then reason="Wi-Fi was lost."
+        elif [ -n "$network" ] && [ -n "$name" ] && [ "$name" != "$network" ]; then reason="The Kindle joined another Wi-Fi."; hint="Turn it on again to use the new one."
+        elif [ $missing -ge 2 ] && [ -z "$network" ]; then reason="Wi-Fi was lost."                 # its name was never known, so the same one could not be told from another
+        elif [ -n "$lost" ] && [ $(($(uptime_seconds) - lost)) -ge "$WIFI_WAIT_SECONDS" ]; then reason="Wi-Fi was lost."; hint="It did not come back in time."
         elif ! our_sshd | grep -qx "$(listener)"; then reason="The SSH server stopped by itself."
         elif [ $(($(uptime_seconds) - quiet_since)) -ge "$IDLE_SECONDS" ]; then reason="No laptop was connected for $((IDLE_SECONDS / 60)) minutes."
         fi

@@ -167,6 +167,11 @@ def with_stand_in():
     ok("on: a second laptop", wait(lambda: shows("Connected\t2 laptops")))
     on(0)
     ok("on: they leave", wait(lambda: shows("Connected\tNo laptop")))
+    end = int(float(open("/proc/uptime").read().split()[0])) + 170
+    on(waiting=end, until=end + 5000); at = [time.strftime("%H:%M", time.localtime(time.time() + 170 + d)) for d in (-2, -1, 0, 1)]
+    ok("waiting: it says so, until when and for which Wi-Fi", wait(lambda: shows("Remote is waiting", "Waiting for\tHome network")) and any(shows("comes back before " + t) for t in at) and not shows("laptop/connect.sh"))
+    ok("waiting: it can be turned off, and the page fits", buttons() == ["Close, keep it on", "Turn off"] and fits()); picture("waiting")
+    on(); ok("the Wi-Fi is back: on again", wait(lambda: shows("Remote is on", "./laptop/connect.sh 192.0.2.10")))
 
     x, y = where("Turn off")
     finger(x, y, 1)

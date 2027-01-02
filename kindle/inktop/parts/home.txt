@@ -24,6 +24,8 @@ inktop/lib/note.lua
 inktop/lib/paper.lua
 inktop/lib/picture.lua
 inktop/lib/photo.lua
+inktop/lib/frame.lua
+inktop/lib/cut.lua
 inktop/lib/readers.lua
 inktop/fonts/DMSerifDisplay-Regular.ttf
 inktop/fonts/OFL.txt
