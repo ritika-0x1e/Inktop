@@ -201,14 +201,20 @@ local lay = fast(function(row, x0, x1, v, seed, opa)
         row[x] = floor(d + (aim - d) * opa + 0.5)
     end
 end)
+local tint = fast(function(row, x0, x1, v, all) for x = x0, x1 - 1 do if all or v < row[x] then row[x] = v end end end)
 function fill.draw(op, l, clip)
     local area, z = op.area, l.z
+    require("engine").areas(l)
     for y = clip[2], clip[4] - 1 do
         local v = floor((y + l.oy) / z)
         local n = area.start[v]
         while n and n < area.n and area.spans[3 * n] == v do
             local x0, x1 = max(clip[1], area.spans[3 * n + 1] * z - l.ox), min(clip[3], area.spans[3 * n + 2] * z - l.ox)
-            if x1 > x0 then lay(l.data + y * l.stride, x0, x1, op.v, op.seed, (op.opacity or 100) / 100) end
+            if x1 > x0 then
+                local opa = (op.opacity or 100) / 100
+                lay(l.data + y * l.stride, x0, x1, op.v, op.seed, opa); lay(l.area + y * l.stride, x0, x1, op.v, op.seed, opa)
+                tint(l.tint + y * l.stride, x0, x1, op.v, opa == 1)
+            end
             n = n + 1
         end
     end

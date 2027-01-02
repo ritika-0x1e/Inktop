@@ -13,6 +13,7 @@ inktop/lib/fs.lua
 inktop/lib/places.lua
 inktop/lib/gallery-folders.lua
 inktop/lib/thumbs.lua
+inktop/icons/draw.svg
 inktop/icons/draw-eraser.svg
 inktop/icons/draw-fill.svg
 inktop/icons/draw-full.svg

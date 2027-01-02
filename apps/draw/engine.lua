@@ -2,6 +2,9 @@
 -- A layer is such a picture at one zoom: { data, stride, w, h, z, ox, oy }. A place x, y on the sheet is x * z - ox, y * z - oy in it.
 -- A stroke never goes straight into a layer. It is first drawn into a mask, how much of it there is at each pixel, and the mask is then blended with the picture as it was
 -- before the stroke. So a line that crosses itself is not darker there, and what is live under the finger is the same as what is drawn again later.
+-- Where something dark was drawn that is more than a line (Fill, a filled shape, shading, Solid), a layer has two more pictures: area, with only those places and no lines, and
+-- tint, the grey they were drawn with. Both are 255 for paper. A see-through marker needs them: over what is darker than itself it would not show, so there it covers. From then
+-- on that place is like paper again, and the next crossing is darker. Whatever copies a layer copies them too.
 -- An op is one thing that was drawn, see doc.lua:
 --   tool    "pen", "marker", "shade", "spot" or "fill"          style   see STYLES          v   the grey, 0 to 255          opacity 0 to 100
 --   w       width on the sheet          density 1 to 3, spread 0 to 100, for shade          mirror  1, 2, 4, 6 or 12
@@ -331,13 +334,13 @@ end)
 -- The mask onto the picture ---------------------------------------------------------------------------------------------------------------------------
 -- from: the picture as it was before; to: where it goes, may be the same. v: the grey, dark: "darker where it crosses" instead of covering. opa: 0 to 256.
 -- t, size: a tile, or nil; tx, ty: where the clip's corner is in it. how: 0 the tile decides where the mask is dark, 1 it only breaks the mask up (Pencil), 2 it only roughens it a little
--- (Soft edge). Returns what really changed: left, top, right, bottom, or nothing
-local blend = fast(function(from, to, m, stride, x0, y0, x1, y1, v, dark, opa, t, size, tx, ty, gain, how)
+-- (Soft edge). area0, tint0: from's, or nil; area1, tint1: to's. is: whether this is such an area itself. Returns what really changed: left, top, right, bottom, or nothing
+local blend = fast(function(from, to, m, stride, x0, y0, x1, y1, v, dark, opa, t, size, tx, ty, gain, how, area0, tint0, area1, tint1, is)
     local left, top, right, bottom = 1e9, 1e9, -1, -1
     for y = y0, y1 - 1 do
         local b, i, r = from + y * stride, to + y * stride, m + y * stride
         local line = t and t + (ty + y - y0) % size * size
-        local at = tx
+        local at, row = tx, y * stride
         for x = x0, x1 - 1 do
             local c = r[x] + 0
             local new = b[x] + 0
@@ -350,7 +353,22 @@ local blend = fast(function(from, to, m, stride, x0, y0, x1, y1, v, dark, opa, t
                     c = floor(c)
                 end
                 local a = bit.rshift(c * opa, 8)
-                local aim = dark and bit.rshift(new * v * 257 + 32768, 16) or v
+                local aim = v
+                if area0 then
+                    local g, k = area0[row + x] + 0, tint0[row + x] + 0
+                    if dark then
+                        if k >= v then aim = bit.rshift(new * v * 257 + 32768, 16)
+                        else                -- a line on the area stays as much darker as it was
+                            if new < g then aim = floor(v * new / g + 0.5) end
+                            g = g + bit.arshift((255 - g) * a * 257 + 32768, 16)
+                            if a >= 240 then k = 255 end
+                        end
+                    elseif is then
+                        g = g + bit.arshift((v - g) * a * 257 + 32768, 16)
+                        if a >= 240 or a > 0 and v < k then k = v end
+                    end
+                    area1[row + x], tint1[row + x] = g, k
+                elseif dark then aim = bit.rshift(new * v * 257 + 32768, 16) end
                 new = new + bit.arshift((aim - new) * a * 257 + 32768, 16)
             end
             if i[x] ~= new then
@@ -387,6 +405,12 @@ function engine.layer(w, h, z, ox, oy)
     return l
 end
 function engine.whole(l) return { 0, 0, l.w, l.h } end
+function engine.areas(l)                    -- gives a layer its two more pictures, if it has none yet
+    if l.area then return end
+    l.area, l.tint = ffi.new(u8, l.stride * l.h), ffi.new(u8, l.stride * l.h)
+    ffi.fill(l.area, l.stride * l.h, 255); ffi.fill(l.tint, l.stride * l.h, 255)
+end
+local EXTRA = { "area", "tint" }
 local scratch                               -- the mask. All of it is 0 between two strokes
 local function mask(l)
     if not scratch or scratch.size < l.stride * l.h then scratch = { size = l.stride * l.h, data = ffi.new(u8, l.stride * l.h) } end
@@ -394,6 +418,7 @@ local function mask(l)
 end
 function engine.wipe(l, box, value)         -- one grey into a part of a layer
     for y = box[2], box[4] - 1 do ffi.fill(l.data + y * l.stride + box[1], box[3] - box[1], value or 255) end
+    if l.area then for _, e in ipairs(EXTRA) do for y = box[2], box[4] - 1 do ffi.fill(l[e] + y * l.stride + box[1], box[3] - box[1], 255) end end end
 end
 local function clear_mask(l, box)
     local m = mask(l)
@@ -401,18 +426,132 @@ local function clear_mask(l, box)
 end
 function engine.copy(from, to, box)         -- between two layers of the same size
     for y = box[2], box[4] - 1 do ffi.copy(to.data + y * to.stride + box[1], from.data + y * from.stride + box[1], box[3] - box[1]) end
+    if not from.area and not to.area then return end
+    engine.areas(from); engine.areas(to)
+    for _, e in ipairs(EXTRA) do for y = box[2], box[4] - 1 do ffi.copy(to[e] + y * to.stride + box[1], from[e] + y * from.stride + box[1], box[3] - box[1]) end end
 end
-function engine.cut(l, box)                 -- a part of a layer, to put it back later
-    local w, h = box[3] - box[1], box[4] - box[2]
-    local p = { box = box, bytes = w * h, data = ffi.new(u8, w * h) }
-    for y = 0, h - 1 do ffi.copy(p.data + y * w, l.data + (box[2] + y) * l.stride + box[1], w) end
+-- Parts of a picture that Undo keeps, put away small, and exactly. Each row is a list of pieces: two bytes with what it is and how long, and for some the bytes themselves:
+--   0 these bytes      1 as the row above      2 as the pixel before      3 as it follows from another picture, which is put back first:
+-- area is mostly the same as data, and tint mostly what it was the last time that area had this grey. So the two cost next to nothing, and a filled sheet too.
+pcall(ffi.cdef, "int memcmp(const void *, const void *, size_t);")
+local compare = ffi.C.memcmp
+local LEAST, packed = 5, nil                -- shorter pieces than this do not pay; packed: room to work in
+local guess = ffi.new(u8, 256)              -- for each grey in area the tint it had last
+local pack = fast(function(from, other, rule, stride, w, h)        -- rule: 0 there is no other picture, 1 the same as in other, 2 tint from area
+    local most = (w + 2) * h
+    if not packed or packed.size < most then packed = { size = most, data = ffi.new(u8, most) } end
+    local out, n = packed.data, 0
+    ffi.fill(guess, 256, 255)
+    for y = 0, h - 1 do
+        local row, o = from + y * stride, other + y * stride
+        local up = row - stride
+        local x, open = 0, 0                -- open: from here on the bytes themselves, not written yet
+        while x < w do
+            while x > 0 and x + LEAST <= w do       -- grain: a piece from here would reach this pixel too. If nothing fits there, the next one can only begin after it
+                local e = x + LEAST - 1
+                local v = row[e]
+                if v == row[e - 1] or y > 0 and v == up[e] or rule == 1 and v == o[e] or rule == 2 and v == guess[o[e]] then break end
+                if rule == 2 then for i = x, e do guess[o[i]] = row[i] end end
+                x = e + 1
+            end
+            if x >= w then break end
+            local best, what = 0, 0
+            if x == 0 and y > 0 and compare(row, up, w) == 0 then best, what = w, 1          -- often, and much quicker than one by one
+            elseif x == 0 and rule == 1 and compare(row, o, w) == 0 then best, what = w, 3
+            elseif rule == 1 then
+                local e = x
+                while e < w and row[e] == o[e] do e = e + 1 end
+                best, what = e - x, 3
+            elseif rule == 2 then
+                local e = x
+                while e < w and row[e] == guess[o[e]] do e = e + 1 end
+                best, what = e - x, 3
+            end
+            if y > 0 and x + best < w then
+                local e = x
+                while e < w and row[e] == up[e] do e = e + 1 end
+                if e - x > best then best, what = e - x, 1 end
+            end
+            if x > 0 and x + best < w then
+                local e, v = x, row[x - 1]
+                while e < w and row[e] == v do e = e + 1 end
+                if e - x > best then best, what = e - x, 2 end
+            end
+            if best >= LEAST or best > 0 and x + best == w and open == x then
+                if x > open then
+                    out[n], out[n + 1] = bit.rshift(x - open, 8), bit.band(x - open, 255); n = n + 2
+                    ffi.copy(out + n, row + open, x - open); n = n + x - open
+                end
+                out[n], out[n + 1] = what * 64 + bit.rshift(best, 8), bit.band(best, 255); n = n + 2
+                if rule == 2 and what ~= 3 then for i = x, x + best - 1 do guess[o[i]] = row[i] end end
+                x = x + best; open = x
+            else
+                if rule == 2 then guess[o[x]] = row[x] end
+                x = x + 1
+            end
+        end
+        if x > open then
+            out[n], out[n + 1] = bit.rshift(x - open, 8), bit.band(x - open, 255); n = n + 2
+            ffi.copy(out + n, row + open, x - open); n = n + x - open
+        end
+    end
+    local part = ffi.new(u8, n)
+    ffi.copy(part, out, n)
+    return part, n
+end)
+local unpack_into = fast(function(part, to, other, rule, stride, w, h)
+    local n = 0
+    ffi.fill(guess, 256, 255)
+    for y = 0, h - 1 do
+        local row, o, x = to + y * stride, other + y * stride, 0
+        while x < w do
+            local what, long = bit.rshift(part[n], 6), bit.band(part[n], 63) * 256 + part[n + 1]
+            n = n + 2
+            if what == 0 then ffi.copy(row + x, part + n, long); n = n + long
+            elseif what == 1 then ffi.copy(row + x, row - stride + x, long)
+            elseif what == 2 then ffi.fill(row + x, long, row[x - 1])
+            elseif rule == 1 then ffi.copy(row + x, o + x, long)
+            else for i = x, x + long - 1 do row[i] = guess[o[i]] end end
+            if rule == 2 and what ~= 3 then for i = x, x + long - 1 do guess[o[i]] = row[i] end end
+            x = x + long
+        end
+    end
+end)
+local PLANES = { { "data", "data", 0 }, { "area", "data", 1 }, { "tint", "area", 2 } }          -- in this order
+local SMALL = 400000                        -- bytes: up to here they are kept as they are, which is quicker
+local exchange = fast(function(a, stride, b, w, h)
+    local row = ffi.new(u8, w)
+    for y = 0, h - 1 do ffi.copy(row, a + y * stride, w); ffi.copy(a + y * stride, b + y * w, w); ffi.copy(b + y * w, row, w) end
+end)
+function engine.cut(l, box)                 -- a part of a layer, to put it back later. bytes: how much room it takes
+    local w, h, at = box[3] - box[1], box[4] - box[2], box[2] * l.stride + box[1]
+    local p = { box = box, bytes = 0, plain = w * h * (l.area and 3 or 1) <= SMALL }
+    for _, e in ipairs(PLANES) do
+        local from, n = l[e[1]], w * h
+        if from and p.plain then
+            p[e[1]] = ffi.new(u8, n)
+            for y = 0, h - 1 do ffi.copy(p[e[1]] + y * w, from + at + y * l.stride, w) end
+        elseif from then p[e[1]], n = pack(from + at, l[e[2]] + at, e[3], l.stride, w, h) end
+        if from then p.bytes = p.bytes + n end
+    end
     return p
 end
-function engine.swap(l, p)                  -- puts it back, and keeps in it what was there
-    local now = engine.cut(l, p.box)
-    local box, w = p.box, p.box[3] - p.box[1]
-    for y = box[2], box[4] - 1 do ffi.copy(l.data + y * l.stride + box[1], p.data + (y - box[2]) * w, w) end
-    p.data = now.data
+function engine.swap(l, p)                  -- puts it back, and keeps in it what was there. That can take more room, or less
+    local box, at = p.box, p.box[2] * l.stride + p.box[1]
+    local w, h = box[3] - box[1], box[4] - box[2]
+    if p.plain and (p.area or not l.area) then
+        for _, e in ipairs(PLANES) do if p[e[1]] then exchange(l[e[1]] + at, l.stride, p[e[1]], w, h) end end
+        return
+    end
+    local now = engine.cut(l, box)
+    for _, e in ipairs(PLANES) do
+        local from, to = p[e[1]], l[e[1]]
+        if from and p.plain then for y = 0, h - 1 do ffi.copy(to + at + y * l.stride, from + y * w, w) end
+        elseif from then unpack_into(from, to + at, l[e[2]] + at, e[3], l.stride, w, h)
+        elseif to then for y = 0, h - 1 do ffi.fill(to + at + y * l.stride, w, 255) end end
+    end
+    for _, e in ipairs(PLANES) do p[e[1]] = now[e[1]] end
+    p.bytes, p.plain = now.bytes, now.plain
 end
 
 -- How a mirror repeats a stroke: { a, b, c, d } for x' = a x + b y, y' = c x + d y around the middle of the sheet
@@ -643,7 +782,10 @@ local function finish(op, layer, from, to, box)         -- the mask of this op, 
     end
     local v, dark = op.v, op.tool == "marker" and op.style ~= "Solid"
     if op.tool == "spot" then v = 255 end
-    local a, b, c, d = blend(from.data, to.data, mask(layer), layer.stride, box[1], box[2], box[3], box[4], v, dark, floor((op.opacity or 100) * 2.56 + 0.5), t, size, tx, ty, gain, how)
+    local is = not dark and (op.tool ~= "pen" or op.shape and op.shape.filled) or false
+    if from.area or to.area or is and v < 255 then engine.areas(from); engine.areas(to) end
+    local a, b, c, d = blend(from.data, to.data, mask(layer), layer.stride, box[1], box[2], box[3], box[4], v, dark, floor((op.opacity or 100) * 2.56 + 0.5), t, size, tx, ty, gain, how,
+        from.area, from.tint, to.area, to.tint, is)
     return a and { a, b, c, d } or nil
 end
 
@@ -810,13 +952,25 @@ engine.shrink = fast(function(from, w, h)     -- each pixel is the middle of tho
     end
     return to
 end)
-engine.preview = fast(function(from, to)      -- the sheet at another zoom, quickly: from the picture at 100 %, until the strokes are drawn sharp
+engine.preview = fast(function(from, to, areas)          -- the sheet at another zoom, quickly: from the picture at 100 %, until the strokes are drawn sharp
     local z, a, b = to.z, from.data, to.data
     for y = 0, to.h - 1 do
         local v = floor((y + to.oy) / z)
         for x = 0, to.w - 1 do
             local u = floor((x + to.ox) / z)
             b[y * to.stride + x] = (u >= 0 and v >= 0 and u < from.w and v < from.h) and a[v * from.stride + u] or 255
+        end
+    end
+    if not areas or not from.area and not to.area then return end          -- areas: something will be drawn on it
+    engine.areas(from); engine.areas(to)
+    for _, e in ipairs(EXTRA) do
+        a, b = from[e], to[e]
+        for y = 0, to.h - 1 do
+            local v = floor((y + to.oy) / z)
+            for x = 0, to.w - 1 do
+                local u = floor((x + to.ox) / z)
+                b[y * to.stride + x] = (u >= 0 and v >= 0 and u < from.w and v < from.h) and a[v * from.stride + u] or 255
+            end
         end
     end
 end)

@@ -74,20 +74,20 @@ done
 for part in files browser dashboard commands; do run install-$part.sh ""; done
 app() { script="$1"; printf "$3" | $SH "laptop/$script-app.sh" "$2" "$K" > "$T/out" 2>&1; }
 app install draw ""; ok "Draw installs" $?
-same_icons() {  # exactly the 37 files of docs/design/icons, byte for byte
-    [ "$(ls docs/design/icons)" = "$(ls "$K/inktop/icons")" ] && [ "$(ls "$K/inktop/icons" | wc -l)" = 37 ] || return 1
+same_icons() {  # exactly the 38 files of docs/design/icons, byte for byte
+    [ "$(ls docs/design/icons)" = "$(ls "$K/inktop/icons")" ] && [ "$(ls "$K/inktop/icons" | wc -l)" = 38 ] || return 1
     for i in docs/design/icons/*; do cmp -s "$i" "$K/inktop/icons/${i##*/}" || return 1; done
 }
 [ ! -e kindle/inktop/icons ]; ok "docs/design/icons is the only place with icons" $?
-same_icons; ok "a first install: the 37 icons are the files of docs/design/icons" $?
+same_icons; ok "a first install: the 38 icons are the files of docs/design/icons" $?
 for i in "$K"/inktop/icons/*; do echo old > "$i"; done; for part in home files browser dashboard commands; do run install-$part.sh ""; done          # the home also updates the apps
 same_icons; ok "an update over older ones: the same" $?
 named="$({ sed -n 's/^icon=//p' kindle/inktop/apps/*.app; grep -rhoE '/icons/[a-z-]+\.svg' kindle/inktop --include=*.lua | sed 's|.*/||'; sed -n 's/.*then return "\([a-z-]*\)", .*/weather-\1/p' kindle/inktop/lib/weather.lua; sed -n 's/.*local name = ({\(.*\)})\[kind\] or "\(.*\)"$/\1, x = "\2"/p' kindle/inktop/files/files.lua | grep -o '"[a-z-]*"' | tr -d '"' | sed 's/$/.svg/'; } | sed 's/\.svg$//' | sort -u)"
 missing=""; for i in $named; do [ -f "$K/inktop/icons/$i.svg" ] || missing="$missing $i"; done
 [ "$(echo "$named" | wc -l)" -ge 23 ] && [ -z "$missing" ]; ok "every icon that the code or an app file names is there: $(echo $named) $missing" $?
 if [ -x "$INKTOP_TEST_LUAJIT" ]; then
-    printf 'package.path = arg[1] .. "/?.lua"; local n = 0; for i = 2, #arg do assert(require("icons").load(arg[i])); n = n + 1 end; assert(n == 37)' > "$T/icons.lua"
-    "$INKTOP_TEST_LUAJIT" "$T/icons.lua" "$K/inktop/lib" "$K"/inktop/icons/*.svg > "$T/out" 2>&1; ok "icons.lua reads all 37" $?
+    printf 'package.path = arg[1] .. "/?.lua"; local n = 0; for i = 2, #arg do assert(require("icons").load(arg[i])); n = n + 1 end; assert(n == 38)' > "$T/icons.lua"
+    "$INKTOP_TEST_LUAJIT" "$T/icons.lua" "$K/inktop/lib" "$K"/inktop/icons/*.svg > "$T/out" 2>&1; ok "icons.lua reads all 38" $?
 else echo "FAIL set INKTOP_TEST_LUAJIT to read the icons"; bad=1; fi
 [ "$(cd "$K/inktop/apps" && ls | tr "\n" " ")" = "browser.app draw.app files.app gallery.app kindle-home.app mine.app read.app remote.app settings.app system.app terminal.app " ]; ok "with everything installed: these tiles, and none for Commands, Web or Wallpaper" $?
 echo x > "$K/inktop/links.txt"; mkdir -p "$K/inktop/commands" "$K/inktop/actions"; echo x > "$K/inktop/commands/own.sh"; echo x > "$K/inktop/actions/own.sh"

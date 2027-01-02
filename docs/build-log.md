@@ -11,7 +11,9 @@ Corrections for the planning chat to make in the other docs. Remove a line once 
     Drawing without a pause is saved after 5 seconds at the latest, not only a moment after lifting.
   - files.md: `lib/places.lua` also writes in `inktop/drawings/`, by `places.drawing`. The small pictures come from `lib/thumbs.lua`, which was `gallery/thumbs.lua`.
   - ui.md: `painter:grey`, `ui.house`, `ui.go_home`, `ui.finger`, `window:rename` and `on_lock`.
-  - credits.md: Draw brings 13 more icons, all in `docs/design/icons`.
+  - credits.md: Draw brings 14 more icons, all in `docs/design/icons`.
+  - draw.md, "Flat, Round, Dry": see-through on paper and over pen lines, but over a fill, shading or Solid in a darker grey they cover it.
+  - draw.md, "Icons": the tile on the home has its own icon, `draw`, a painter's palette with a brush, and no longer uses `draw-pen`. ui.md, "Home icons", can name it too.
 - **Hotfix, the power button while Remote is on, 2026-12-28.** Built, on the laptop only.
   - connect.md: "The Kindle stays awake while Remote is on" now works through the idle timer, and locking turns Remote off. `preventScreenSaver` is not restored to its
     earlier value any more, it is always 0 afterwards.
@@ -84,7 +86,52 @@ Corrections for the planning chat to make in the other docs. Remove a line once 
   icon should open a start page, not the bare app. Which page is the owner's choice; DuckDuckGo's light page for now.
 - device.md: the network driver is started by `volumd` with `modprobe g_ether`. The firewall already lets everything in over `usb0`.
 
+## 2027-01-02
+### Draw: Undo is quick again after large areas
+On the laptop only. **Not tried on the Kindle.** The lighter marker on dark areas is as it was.
+
+- **Cause:** since the marker work a kept Undo picture had three parts instead of one. Of 25 steps over the whole sheet only 5 fitted in the 24 MB, before it 16. For every older step, all strokes were drawn again.
+- **Now:** a large picture is kept packed, exactly. `area` is stored by how it differs from the picture, `tint` by how it follows from `area`, so the two take almost no room. Small pictures stay plain. The limit is still 24 MB.
+  When a picture is gone all the same, the strokes are drawn again once, and the steps before it get their pictures back on the way. Redo without a picture draws only its own stroke.
+- **Measured,** 25 steps each, without the window. Time is for all 25 steps back:
+
+| | Last commit | With the marker work | Now |
+| --- | --- | --- | --- |
+| Fills: size of a picture, how many are kept | 1516 KB, 16 | 4548 KB, 5 | 88 KB, 25 |
+| Fills: strokes drawn again, time | 225, 0.35 to 0.54 s | 610, 3.7 s | 0, 0.29 to 0.39 s |
+| Large shadings: size, kept | 1451 KB, 16 | 4354 KB, 5 | 1044 KB, 23 |
+| Large shadings: drawn again, time | 225, 1.9 to 2.6 s | 610, 12.2 s | 22, 1.1 to 1.4 s |
+| Pen strokes: size, drawn again, time | 28 KB, 0, 3 to 5 ms | 28 KB, 0, 2 ms | 28 KB, 0, 2 ms |
+| Strokes on a filled sheet: size, drawn again, time | 90 KB, 0, 8 to 13 ms | 269 KB, 0, 20 ms | 269 KB, 0, 5 to 7 ms |
+| Memory with 500 strokes, and zoomed in | 33 MB, 50 MB | 43 MB, 78 MB | 43 MB, 78 MB |
+
+- **Not better:** drawing a very large shading takes about twice as long as on the last commit, mostly the marker work and now also the packing. With 40 such shadings the measuring program, without the window, used 91 MB at most. It was 74 on the last commit and 83 with the marker work.
+- **The test "25 steps back"** looked at the sheet before Draw had caught up. Now it waits until Draw has written the 25 steps to its file. It compares the same as before.
+  New: a check that counts the strokes that Undo and Redo draw again, and compares every picture exactly. It fails without the fix.
+- **Tests:** all of Draw's test five times, 300 ok each time. The full run, once: 2772 checks passed and 5 failed.
+  - 2 in Draw: "one Undo takes it away" for Box and Oval with Shade. The part `shapes` passed in every other run that day that came to its end, and Undo and Redo of 126 shapes, compared byte by byte, were all exact.
+    The likely reason is that the test looks too early on a busy laptop (`sheet()` in the test), as on 2026-12-28. Not proven, and not changed.
+  - 3 in parts that were not touched: 2 in `test-connect.sh` (`limit`, `end`), 1 in `test-home.py` (`slow8`). All three passed when repeated. They measure seconds.
+
+**Commit message:** `Draw: a lighter marker shows on dark areas, Undo stays quick, and its own icon`
+
+## 2026-12-29
+### Draw: a lighter marker shows on dark areas
+Seen by the owner on the Kindle: after Fill, a marker did not show, and then the same over dark shading. Fixed and tested on the laptop. Not tried on the Kindle yet.
+
+- **Cause:** Flat, Round and Dry only darkened what was below, as on paper. A white one changed nothing, and one lighter than the area came out darker than the area.
+- **Now:** over anything drawn with a darker grey than the marker's (Fill, a shape with Inside Filled, every shading, Solid) it covers with the picked grey. Pen lines on it stay visible. That place is then like
+  paper: the next crossing is darker, evenly, without the pattern of the shading. On paper, over pen lines, and over areas in the same or a lighter grey, nothing changed.
+- **How:** a layer has two more pictures, `area` and `tint`, once there is such an area. They are copied, undone and zoomed with it.
+- **Cost, on the laptop:** drawing again takes as long as before. Memory with 500 strokes is 43 MB, zoomed in 78 MB. It was 33 and 50.
+- **Pen and Shade** did show on a fill in the test, before too. Shade starts at 50 % opacity, so black on a dark grey is only a little darker.
+- Tests: parts `over` and `covers` in `tests/test-draw-app.py`, which fail without the fix. All of Draw's test, run again on 2027-01-02: 295 ok and 1 failed, "25 steps back". Solved since, see above. Install: 91 ok.
+
 ## 2026-12-28
+### Draw's own icon, and 0.3 on the Kindle
+- **The tile Draw shows a painter's palette with a brush,** `docs/design/icons/draw.svg`, drawn for Inktop. The pencil `draw-pen` stays on Draw's bar. `lib/icons.lua` does not know the path steps S and T, so new icons use C.
+- **On the Kindle:** version 0.3 with Draw was copied over Wi-Fi, and after a restart its home started without an error in its log. Draw was opened there; what works in it is not checked yet. Draw Test was removed.
+
 ### Draw: fixes before it goes on the Kindle
 On the laptop only. **Nothing here was on the Kindle.**
 

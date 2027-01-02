@@ -91,17 +91,20 @@ return function(ui, win)
         if s.z == 1 then engine.copy(flat, before, all); s.below(); show(all, true); return s.on_sharp and s.on_sharp() end
         view = view or engine.layer(W, H)
         view.z, view.ox, view.oy = s.z, s.ox, s.oy
-        engine.preview(flat, view); engine.copy(view, before, all); s.below(); show(all, true)
+        engine.preview(flat, view, true); engine.copy(view, before, all); s.below(); show(all, true)
         job = { n = 1, ops = { unpack(s.doc.ops) }, layer = engine.layer(W, H, s.z, s.ox, s.oy) }
         go_on(job)
     end
     local kept = 0
+    local function room(list, but)          -- the first ones in the list are needed last
+        for _, old in ipairs(list) do
+            if kept <= BUDGET then return end
+            if old.patch and old ~= but then kept = kept - old.patch.bytes; old.patch = nil end
+        end
+    end
     local function keep(step, patch)
         step.patch = patch; kept = kept + patch.bytes
-        for _, old in ipairs(s.doc.steps) do
-            if kept <= BUDGET then break end
-            if old.patch and old ~= step then kept = kept - old.patch.bytes; old.patch = nil end
-        end
+        room(s.doc.undone, step); room(s.doc.steps, step)
     end
     local function forget(steps) for _, o in ipairs(steps) do if o.patch then kept = kept - o.patch.bytes; o.patch = nil end end end
     local function again(box)               -- this part of the sheet was changed in flat: also in what shows
@@ -164,7 +167,8 @@ return function(ui, win)
         keep(s.doc:add(op), patch)
         if s.z == 1 then engine.copy(flat, before, b); return show(b, true) end
         local c = engine.draw(op, view, s.size)
-        if c then engine.copy(view, before, c); show(c, true) end
+        engine.copy(view, before, engine.box_in(view, engine.bounds(op, s.size)) or { 0, 0, 0, 0 })
+        if c then show(c, true) end
     end
     function s.fill(op, x, y)
         op.area, op.seed = fill.find(flat, x, y)
@@ -236,19 +240,41 @@ return function(ui, win)
         keep(s.doc:clear(), engine.cut(flat, all))
         engine.wipe(flat, all); again(all)
     end
-    local function turn(step)
+    local function draw_anew(box)           -- the picture of this step is gone: the strokes once more. The steps before it get theirs back on the way, so that the next Undo has them
+        local ops, steps = s.doc.ops, s.doc.steps
+        local most = min(#ops, #steps, floor(BUDGET / (1.2 * (box[3] - box[1]) * (box[4] - box[2]))))
+        local first = #ops + 1              -- from this stroke on
+        local boxes = {}
+        while #ops - first + 1 < most do
+            local step, op = steps[#steps - #ops + first - 1], ops[first - 1]
+            local b = step.what == "add" and step.op == op and not step.patch and engine.box_in(flat, engine.bounds(op, s.size))
+            if not b or b[1] < box[1] or b[2] < box[2] or b[3] > box[3] or b[4] > box[4] then break end
+            first = first - 1; boxes[first] = b
+        end
+        engine.wipe(flat, box)
+        for n, op in ipairs(ops) do
+            if boxes[n] then keep(steps[#steps - #ops + n], engine.cut(flat, boxes[n])) end
+            engine.draw(op, flat, s.size, box)
+        end
+    end
+    local function turn(step, forward)
         if not step then return false end
         local b
-        if step.patch then engine.swap(flat, step.patch); b = step.patch.box
+        if step.patch then
+            b = step.patch.box; kept = kept - step.patch.bytes
+            engine.swap(flat, step.patch); keep(step, step.patch)
         else
             b = step.what == "clear" and all or engine.box_in(flat, engine.bounds(step.op, s.size))
-            if b then draw_all(flat, b, s.doc.ops) end
+            if b and forward and step.what == "add" then
+                local patch = engine.cut(flat, b)
+                engine.draw(step.op, flat, s.size); keep(step, patch)          -- it was the last one, so it lies on top
+            elseif b then draw_anew(b) end
         end
         again(b)
         return true
     end
     function s.undo() return turn(s.doc:undo()) end
-    function s.redo() return turn(s.doc:redo()) end
+    function s.redo() return turn(s.doc:redo(), true) end
 
     -- Zoom and move ----------------------------------------------------------------------------------------------------------------------------------------------------
     local function inside()                 -- not further than the edges of the sheet

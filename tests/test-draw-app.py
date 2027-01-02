@@ -286,6 +286,44 @@ def tools():                                    # every tool and style; and what
     ok("it ends", leave(p)); ok("nothing went wrong", "stack traceback" not in read(LOG))
 
 
+KEEPS = """package.path = "%s/?.lua;%s/ui/?.lua;%s/lib/?.lua"
+local ffi, engine = require("ffi"), require("engine")
+local W, H = 1072, 1448
+local drawn, draw = 0, engine.draw
+engine.draw = function(...) drawn = drawn + 1; return draw(...) end
+local ui = { screen_size = function() return W, H end, now = function() return 0 end, after = function() end, scale = 1 }
+local s = require("sheet")(ui, { width = W, height = H - 60, redraw = function() end, out = function() end })
+local d = { about = { paper = "plain" }, ops = {}, steps = {}, undone = {} }
+function d:add(op) self.ops[#self.ops + 1] = op; self.steps[#self.steps + 1] = { what = "add", op = op }; return self.steps[#self.steps] end
+function d:undo() local o = table.remove(self.steps); if o then table.remove(self.ops); self.undone[#self.undone + 1] = o end; return o end
+function d:redo() local o = table.remove(self.undone); if o then self.ops[#self.ops + 1] = o.op; self.steps[#self.steps + 1] = o end; return o end
+s.set(d); engine.areas(s.flat)
+local function now() local out = {}; for n, e in ipairs({ "data", "area", "tint" }) do out[n] = ffi.string(s.flat[e], s.flat.stride * H) end; return out end
+local function same(a, b) return a[1] == b[1] and a[2] == b[2] and a[3] == b[3] end
+local function there_and_back(count, step)          -- how many strokes Undo and Redo drew again, and how many pictures were not exactly as before
+    local states, wrong = { now() }, 0
+    for n = 1, count do step(n); states[n + 1] = now() end
+    drawn = 0
+    for n = count, 1, -1 do s.undo(); if not same(now(), states[n]) then wrong = wrong + 1 end end
+    local undo = drawn; drawn = 0
+    for n = 1, count do s.redo(); if not same(now(), states[n + 1]) then wrong = wrong + 1 end end
+    return undo, drawn, wrong
+end
+local function shade(n, low) s.put({ tool = "shade", style = "Grain", v = 90 + n, opacity = 50, density = 2, spread = 20, mirror = 1, w = 6, shape = { kind = "Oval", x0 = 20, y0 = 20, x1 = 1050, y1 = low or 1420, filled = true, w = 6 } }) end
+local function stroke(n)
+    local styles = { { "marker", "Flat", 250 }, { "pen", "Brush", 0 }, { "shade", "Grain", 200 }, { "marker", "Dry", 120 } }
+    local o = styles[n %% 4 + 1]
+    local line = s.begin({ tool = o[1], style = o[2], v = o[3], opacity = 100, w = 30, density = o[1] == "shade" and 2 or nil, spread = o[1] == "shade" and 20 or nil, mirror = 1 })
+    for i = 0, 30 do line.add(100 + 28 * i, 150 + n * 45 + 20 * math.sin(i / 4)) end
+    line.lift()
+end
+shade(0, 700)
+print(there_and_back(25, function(n) s.fill({ tool = "fill", v = n * 9, opacity = n %% 2 == 0 and 100 or 50, mirror = 1 }, 5, 1440) end))
+print(there_and_back(25, stroke))
+print(there_and_back(32, function(n) shade(n) end))          -- more than there is room for
+"""
+
+
 def undo():
     p = open_draw()
     states = [sheet()]
@@ -325,8 +363,86 @@ def undo():
     ok("Fill goes under a soft line without a white rim", im.getpixel((500, 1150 - TOP)) == 153 and im.getpixel((200, 1150 - TOP)) > 250 and max(row[20:]) <= 160)
     picture("fills")
     for _ in range(25): stroke(line((100, 1350), (300, 1350), 4))
+    steps = lambda: sum(l.endswith(" u .") for l in read(newest()).splitlines()); n = steps()
     for _ in range(25): tap("undo")
+    ok("25 quick taps are 25 steps", wait(lambda: steps() == n + 25, 15))          # Draw writes them when it has done them all: only then is the picture looked at
     ok("25 steps back", not differ(im, sheet()))
+    write(T + "/keeps.lua", KEEPS % (ROOT + "/apps/draw", ROOT + "/kindle/inktop", ROOT + "/kindle/inktop"))
+    out = subprocess.run([os.environ["INKTOP_TEST_LUAJIT"], T + "/keeps.lua"], capture_output=True, text=True); got = out.stdout.split()
+    got = [int(g) for g in got]; ok("and every picture is exactly the one that was there: %s %s" % (got, out.stderr[-300:]), len(got) == 9 and got[2::3] == [0, 0, 0])
+    ok("25 fills and 25 strokes: Undo and Redo draw no stroke again", len(got) == 9 and got[:2] + got[3:5] == [0, 0, 0, 0])
+    ok("32 large shadings, more than there is room for: Undo draws each about once again, not all of them at every step", len(got) == 9 and 0 < got[6] <= 2 * 83 and got[7] <= 32)
+    ok("it ends", leave(p)); ok("nothing went wrong", "stack traceback" not in read(LOG))
+
+
+def over():                                     # seen on the Kindle: what was drawn on a filled area did not show
+    p = open_draw()
+    option("fill"); grey(5); pour(500, 800)
+    ok("the sheet is filled", sheet().getextrema() == (85, 85))
+    n, wrong = 1, []
+    for shade, sign in ((0, -1), (12, 1)):      # darker and lighter than the area
+        for tool, styles in TOOLS.items():
+            for i, s in enumerate(styles):
+                option(tool, "style " + s); grey(shade)
+                before = sheet(); y = TOP + 60 + n % 13 * 95
+                stroke(line((60 if sign < 0 else 600, y), (460 if sign < 0 else 1000, y))); n += 1
+                now = sheet(); box = differ(before, now)
+                far = (min if sign < 0 else max)(now.crop(box).getdata()) if box else 85
+                if (far - 85) * sign < 30: wrong.append((s, shade, far))
+    ok("every pen, marker and shade shows on it, darker and lighter %s" % wrong, not wrong)
+    picture("over-a-fill")
+    tap("more"); tap("Clear"); option("pen", "style Fineliner"); grey(0); stroke(line((300, 500), (300, 900)))
+    option("shapes", "With Pen", "style Box", "Inside Filled"); grey(4); stroke(line((500, 600), (900, 1000))); n = 2
+    option("fill"); grey(4); pour(500, 1300)
+    option("marker", "style Flat"); grey(12)
+    stroke(line((100, 700), (950, 700)))
+    ok("a lighter marker has the picked grey on a fill and on a filled shape", at(200, 700) == 204 and at(700, 700) == 204)
+    ok("and a black line on the fill stays", at(300, 700) < 20)
+    stroke(line((700, 650), (700, 750))); ok("crossing it is darker, as on paper", 155 < at(700, 700) < 170)
+    grey(0); stroke(line((800, 1100), (800, 1200))); ok("a darker one is dark", at(800, 1150) == 0)
+    now = sheet(); tap("undo"); tap("undo"); tap("redo"); tap("redo"); ok("Undo and Redo keep it", not differ(now, sheet()))
+    ok("it is in the file", saved(6)); stop(p); p = open_draw()
+    ok("opened again, every pixel is the same", not differ(now, sheet()))
+    tap("zoom"); tap("Zoom in"); time.sleep(1.5); tap("marker"); grey(15)
+    stroke(line((300, 1000), (800, 1000))); at200 = at(500, 1000); tap("zoom 200 %"); time.sleep(1)
+    ok("zoomed in too, and back at 100 %", at200 == 255 and differ(now, sheet()) and sheet().crop(differ(now, sheet())).getextrema()[1] == 255)
+    ok("it ends", leave(p)); ok("nothing went wrong", "stack traceback" not in read(LOG))
+
+
+def covers():                                   # a light marker over dark shading and over a dark Solid
+    p = open_draw()
+    option("shade", "Opacity 100 %"); n = 0
+    for i, s in enumerate(TOOLS["shade"] + ("Solid",)):
+        option("marker" if s == "Solid" else "shade", "style " + s); grey(1); y = TOP + 70 + i * 90
+        stroke(line((100, y), (980, y))); stroke(line((100, y), (980, y))); n += 2
+    dark_ones = sheet(); wrong, uneven = [], []
+    def box(x0, x1, y): return (x0, y - TOP - 8, x1, y - TOP + 9)
+    for style, shade, x in (("Flat", 15, 250), ("Round", 12, 520), ("Flat", 10, 790)):
+        option("marker", "style " + style); grey(shade)
+        stroke(line((x, TOP + 30), (x, TOP + 840))); n += 1
+        im = sheet()
+        for i, s in enumerate(TOOLS["shade"] + ("Solid",)):
+            low, high = im.crop(box(x - 15, x + 15, TOP + 70 + i * 90)).getextrema()
+            if (low, high) != (shade * 17, shade * 17): wrong.append((s, shade, low, high))
+    ok("a lighter marker has the picked grey on every shading and on Solid %s" % wrong, not wrong)
+    picture("marker-over-shading")
+    stroke(line((790, TOP + 30), (790, TOP + 840))); n += 1; im = sheet()
+    for i, s in enumerate(TOOLS["shade"] + ("Solid",)):
+        low, high = im.crop(box(775, 805, TOP + 70 + i * 90)).getextrema()
+        if high - low > 1 or not 105 < low < 120: uneven.append((s, low, high))
+    ok("a second one over it is darker, evenly %s" % uneven, not uneven)
+    option("shade", "style Smooth"); grey(12); stroke(line((100, 1290), (980, 1290))); option("marker", "style Flat"); grey(6); stroke(line((520, 1240), (520, 1340))); n += 2
+    ok("a darker marker still lets light shading through", at(520, 1290) == round(204 * 102 / 255) and at(520, 1250) == 102)
+    now = sheet()
+    for _ in range(6): tap("undo")
+    ok("Undo takes the markers away", not differ(dark_ones, sheet()))
+    for _ in range(6): tap("redo")
+    ok("and Redo brings them back", not differ(now, sheet()))
+    ok("it is in the file", saved(n)); stop(p); p = open_draw()
+    ok("opened again, every pixel is the same", not differ(now, sheet()))
+    tap("eraser"); option("eraser", "Erase Whole line"); dot(400, TOP + 70); n -= 1; time.sleep(0.3); now = sheet()
+    ok("a line taken from below", saved(n)); stop(p); p = open_draw()
+    ok("is the same when opened again", not differ(now, sheet()))
     ok("it ends", leave(p)); ok("nothing went wrong", "stack traceback" not in read(LOG))
 
 
@@ -657,4 +773,4 @@ def garden():                                   # one drawing with every tool, b
     ok("it ends", stop(p)); p = open_draw(); ok("and it opens again as it was", not differ(im, sheet())); ok("it ends again", stop(p))
 
 
-run_parts({"garden": garden, "look": look, "tools": tools, "undo": undo, "shapes": shapes, "recents": recents, "zoom": zoom, "more": more, "trouble": trouble, "leaving": leaving, "canvas": canvas, "many": many}, 5)
+run_parts({"garden": garden, "look": look, "tools": tools, "undo": undo, "over": over, "covers": covers, "shapes": shapes, "recents": recents, "zoom": zoom, "more": more, "trouble": trouble, "leaving": leaving, "canvas": canvas, "many": many}, 5)
